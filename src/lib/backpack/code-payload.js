@@ -1,9 +1,9 @@
-import blockToImage from './block-to-image';
+import blockToImage, {blockSvgToImage} from './block-to-image';
 import createThumbnail from './thumbnail';
 import {BLOCKS_DEFAULT_SCALE} from '../layout-constants';
 import {Base64} from 'js-base64';
 
-const codePayload = ({blockObjects, topBlockId}) => {
+const codePayload = ({blockObjects, topBlockId, blockSvgRoot}) => {
     const payload = {
         type: 'script', // Needs to match backpack-server type name
         name: 'code', // All code currently gets the same name
@@ -13,7 +13,8 @@ const codePayload = ({blockObjects, topBlockId}) => {
         body: Base64.encode(JSON.stringify(blockObjects)) // Base64 encode the json
     };
 
-    return blockToImage(topBlockId)
+    const imagePromise = blockSvgRoot ? blockSvgToImage(blockSvgRoot) : blockToImage(topBlockId);
+    return imagePromise
         .then(createThumbnail)
         .then(thumbnail => {
             payload.thumbnail = thumbnail;

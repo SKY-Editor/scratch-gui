@@ -3,13 +3,15 @@
    设计语言对齐：SKYEditor-设计语言与铁律.md
    - 扁平化、无阴影或极浅阴影
    - 大圆角（卡片 12px / 按钮 8px / 输入框 6px）
-   - 强调色 #3b82f6（SKYEditor 品牌蓝），危险操作 #ef4444
+   - 强调色跟随编辑器主题色（--sky-accent），危险操作 #ef4444
    - 全程使用 scratch-gui CSS 变量，深色主题自动适配
    ============================================================ */
 
 .sa-remote-coop {
-  --rc-primary: #3b82f6;
-  --rc-primary-hover: #2f6fe0;
+  --rc-primary: var(--sky-accent, #3b82f6);
+  --rc-primary-hover: var(--sky-accent-strong, #2f6fe0);
+  --rc-on-primary: var(--sky-text-on-accent, #ffffff);
+  --rc-on-primary-hover: var(--sky-text-on-accent-strong, #ffffff);
   --rc-danger: #ef4444;
   --rc-danger-hover: #d83a3a;
   --rc-bg: var(--ui-modal-background, #ffffff);
@@ -76,7 +78,7 @@
   background:
     radial-gradient(circle at 30% 30%, var(--rc-primary) 0 3px, transparent 4px),
     radial-gradient(circle at 70% 70%, var(--rc-primary) 0 3px, transparent 4px),
-    linear-gradient(135deg, var(--rc-primary), rgba(59, 130, 246, 0.35));
+    linear-gradient(135deg, var(--rc-primary), var(--sky-accent-soft, rgba(59, 130, 246, 0.35)));
 }
 
 .rc-title {
@@ -150,7 +152,7 @@
   padding: 0 8px;
   border-radius: 999px;
   background: var(--rc-primary);
-  color: #fff;
+  color: var(--rc-on-primary);
   font-size: 11px;
   line-height: 18px;
 }
@@ -185,7 +187,7 @@
 
 .rc-input:focus {
   border-color: var(--rc-primary);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
+  box-shadow: 0 0 0 2px var(--sky-accent-soft, rgba(59, 130, 246, 0.18));
 }
 
 .rc-input::placeholder {
@@ -195,8 +197,8 @@
 .rc-room-id {
   padding: 8px 10px;
   border-radius: 8px;
-  background: rgba(59, 130, 246, 0.1);
-  border: 1px dashed rgba(59, 130, 246, 0.45);
+  background: var(--sky-accent-soft, rgba(59, 130, 246, 0.1));
+  border: 1px dashed color-mix(in srgb, var(--sky-accent, #3b82f6) 45%, transparent);
   color: var(--rc-primary);
   font-weight: 600;
   font-size: 13px;
@@ -222,11 +224,12 @@
 
 .rc-btn-primary {
   background: var(--rc-primary);
-  color: #fff;
+  color: var(--rc-on-primary);
 }
 
 .rc-btn-primary:hover:not(:disabled) {
   background: var(--rc-primary-hover);
+  color: var(--rc-on-primary-hover);
 }
 
 .rc-btn-secondary {
@@ -297,7 +300,7 @@
   height: 26px;
   border-radius: 50%;
   background: var(--rc-primary);
-  color: #fff;
+  color: var(--rc-on-primary);
   font-size: 12px;
   font-weight: 600;
   flex: 0 0 auto;
@@ -367,7 +370,7 @@
   padding: 0 6px;
   border-radius: 6px;
   background: var(--rc-primary);
-  color: #fff;
+  color: var(--rc-on-primary);
   font-size: 10px;
   line-height: 16px;
 }

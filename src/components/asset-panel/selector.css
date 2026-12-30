@@ -82,3 +82,98 @@ $fade-out-distance: 100px;
     background: white;
     filter: opacity(15%) brightness(0%);
 }
+
+/* ── 造型页变体：卡片式列表 ─────────────────────────────
+ * 只由 variant="modern" 命中，声音页与精灵列表沿用上面的原始样式。
+ */
+.wrapper-modern {
+    width: 176px;
+    background: $ui-tertiary;
+    border-right: 1px solid $ui-black-transparent;
+}
+
+.list-area-modern {
+    padding: 8px 0 4px;
+}
+
+.list-item-modern {
+    width: calc(100% - 16px);
+    height: auto;
+    margin: 0 auto 6px;
+}
+
+@media only screen and (max-width: $full-size-paint) {
+    .wrapper-modern {
+        width: 104px;
+        border-right: none;
+    }
+
+    .list-item-modern {
+        width: calc(100% - 8px);
+    }
+}
+
+/* ── 造型页 SE 版：文件管理器同款紧凑行 ─────────────────────
+ * 只由 variant="se" 命中。颜色变量与 SE 角色区保持一致，
+ * 行高 / 缩略图 / 字号均对齐 project-fs 的文件行。
+ */
+.wrapper-se {
+    width: 176px;
+    background: var(--se-panel-bg);
+    border-right: var(--sky-stroke-width) solid var(--se-border);
+    --se-panel-bg: #ffffff;
+    --se-border: #e4e5e8;
+    --se-text: #1e2024;
+    --se-text-2: #6b6f77;
+    --se-text-3: #8f939b;
+    --se-row-bg: transparent;
+    --se-row-hover-bg: #eceef0;
+    --se-row-selected-bg: #e8e9ec;
+    --se-row-selected-border: #b8bbc2;
+    --se-thumb-bg: #f0f1f2;
+    --se-folder: #8d7a5e;
+    --se-focus: #8a8f98;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .wrapper-se {
+    --se-panel-bg: #202124;
+    --se-border: #303238;
+    --se-text: #eceef1;
+    --se-text-2: #a2a7af;
+    --se-text-3: #7f848c;
+    --se-row-bg: transparent;
+    --se-row-hover-bg: #2a2c31;
+    --se-row-selected-bg: #2f3238;
+    --se-row-selected-border: #4c5058;
+    --se-thumb-bg: #e9eaec;
+    --se-folder: #b7a184;
+    --se-focus: #a9adb5;
+}
+
+.list-area-se {
+    padding: 4px 6px 4px;
+}
+
+.se-folder-count {
+    color: var(--se-text-3);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.list-item-se {
+    width: 100%;
+    height: 36px;
+    margin: 0 0 2px;
+}
+
+@media only screen and (max-width: $full-size-paint) {
+    .wrapper-se {
+        width: 104px;
+        border-right: none;
+    }
+
+    .list-item-se {
+        width: 100%;
+    }
+}

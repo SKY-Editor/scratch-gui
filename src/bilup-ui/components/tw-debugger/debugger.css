@@ -415,7 +415,6 @@
 
   .sa-debugger-thread-running {
     background: rgba(255, 193, 7, 0.12);
-    box-shadow: inset 2px 0 0 var(--control-primary, #ffab19);
   }
 
   .sa-debugger-thread-compiled {
@@ -602,4 +601,274 @@
     font-style: italic;
     color: var(--text-primary-transparent);
     background: var(--ui-secondary);
+  }
+
+  .sa-timing-tab-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: var(--ui-primary);
+  }
+
+  .sa-timing-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--ui-black-transparent);
+    flex-shrink: 0;
+  }
+
+  .sa-timing-toggle-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+  }
+
+  .sa-timing-toggle[aria-pressed="true"] {
+    background: var(--ui-tertiary);
+    border-color: var(--text-primary);
+  }
+
+  .sa-timing-toggle[aria-pressed="true"] .sa-timing-toggle-box::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+
+  .sa-timing-toggle-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .sa-timing-toggle-disabled:hover {
+    border-color: var(--ui-black-transparent);
+  }
+
+  .sa-timing-heatmap-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 96px;
+    height: 26px;
+    flex: 0 0 auto;
+    margin: 0 2px;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .sa-timing-heatmap-slider[hidden] {
+    display: none;
+  }
+
+  .sa-timing-heatmap-slider:focus-visible {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: 1px;
+    border-radius: 4px;
+  }
+
+  .sa-timing-heatmap-slider::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--ui-black-transparent);
+  }
+
+  .sa-timing-heatmap-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4.5px;
+    border: none;
+    border-radius: 50%;
+    background: var(--text-primary);
+  }
+
+  .sa-timing-heatmap-slider::-moz-range-track {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--ui-black-transparent);
+  }
+
+  .sa-timing-heatmap-slider::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: none;
+    border-radius: 50%;
+    background: var(--text-primary);
+  }
+
+  .sa-timing-notice {
+    padding: 0.375rem 0.75rem;
+    border-bottom: 1px solid var(--ui-black-transparent);
+    background: var(--ui-secondary);
+    color: var(--text-primary-transparent);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    flex-shrink: 0;
+  }
+
+  .sa-timing-link-btn {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .sa-timing-table-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 80px 72px 84px 72px;
+    column-gap: 8px;
+    align-items: center;
+    height: 28px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--ui-black-transparent);
+    background: var(--ui-secondary);
+    flex-shrink: 0;
+  }
+
+  .sa-timing-table-header[hidden] {
+    display: none;
+  }
+
+  .sa-timing-sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-primary-transparent);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .sa-timing-sort-btn:hover {
+    color: var(--text-primary);
+  }
+
+  .sa-timing-sort-active {
+    color: var(--text-primary);
+  }
+
+  .sa-timing-sort-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sa-timing-sort-arrow {
+    flex-shrink: 0;
+    font-size: 0.5rem;
+    line-height: 1;
+  }
+
+  .sa-timing-col-total-time,
+  .sa-timing-col-average-time,
+  .sa-timing-col-percent-time,
+  .sa-timing-col-call-count,
+  .sa-timing-number {
+    justify-content: flex-end;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sa-timing-table-outer {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--ui-primary);
+  }
+
+  .sa-timing-table-outer .sa-debugger-log-inner {
+    padding: 0;
+  }
+
+  .sa-timing-table-outer .sa-debugger-log-empty {
+    font-size: 0.8125rem;
+  }
+
+  .sa-timing-timer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 80px 72px 84px 72px;
+    column-gap: 8px;
+    align-items: center;
+    width: 100%;
+    height: 24px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--ui-black-transparent);
+    color: var(--text-primary);
+    font-size: 0.75rem;
+  }
+
+  .sa-timing-timer:hover {
+    background: var(--ui-tertiary);
+  }
+
+  .sa-timing-label-cell {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .sa-timing-timer .sa-timing-label-link {
+    display: inline-block;
+    flex: 0 1 auto;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 16px;
+  }
+
+  .sa-timing-timer .sa-timing-label-link.sa-debugger-block-preview {
+    padding: 0.125rem 0.375rem;
+    border: none;
+    border-radius: 4px;
+  }
+
+  .sa-timing-timer .sa-timing-label-link.sa-debugger-block-preview[data-shape="round"] {
+    border-radius: 12px;
+  }
+
+  .sa-timing-plain-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-primary);
+  }
+
+  .sa-timing-number {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    color: var(--text-primary-transparent);
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
   }

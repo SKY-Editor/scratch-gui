@@ -49,18 +49,38 @@
 .submenu {
     display: none;
     position: absolute;
-    top: -1px;
+    /* 上沿对齐所属菜单按钮 */
+    top: 0;
     min-width: 186px;
     height: max-content;
-    overflow: hidden;
+    overflow: visible;
 }
 
+/* 与主菜单外沿留出 4px 间距；浮层内需额外跨过主面板的 padding + 边框 */
 .submenu.right {
-    left: 100%;
+    left: calc(100% + 4px + var(--sky-ctx2-pad, 0px) + var(--sky-ctx2-bw, 0px));
 }
 
 .submenu.left {
+    right: calc(100% + 4px + var(--sky-ctx2-pad, 0px) + var(--sky-ctx2-bw, 0px));
+}
+
+/* 悬停桥：鼠标穿过二级菜单与主菜单之间的间隙时不丢失展开态 */
+.submenu::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: calc(4px + var(--sky-ctx2-pad, 0px) + var(--sky-ctx2-bw, 0px));
+    pointer-events: auto;
+}
+
+.submenu.right::before {
     right: 100%;
+}
+
+.submenu.left::before {
+    left: 100%;
 }
 
 .submenu > .menu {

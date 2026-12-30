@@ -1,0 +1,96 @@
+/* Dock 右键菜单：外观完全交给编辑器标准右键菜单类
+   （react-contextmenu + context-menu.css + sky-context-menu.css + sky-ctx-menu-unified.css），
+   这里只保留定位和内部横向排布，不再自绘底色、边框、圆角、阴影和悬停色。 */
+.menu {
+    position: fixed;
+    display: block;
+    z-index: 10100;
+    font-family: inherit;
+    pointer-events: auto;
+    user-select: none;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 30px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    cursor: default;
+}
+
+.headerIcon {
+    display: inline-flex;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    align-items: center;
+    justify-content: center;
+    color: inherit;
+}
+
+.headerIcon img {
+    display: block;
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+}
+
+.headerGlyph {
+    display: block;
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+}
+
+.headerTitle {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    cursor: default;
+}
+
+.item:disabled {
+    cursor: default;
+}
+
+.itemIcon {
+    display: inline-flex;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+    color: inherit;
+}
+
+.itemIcon svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+    flex: none;
+}

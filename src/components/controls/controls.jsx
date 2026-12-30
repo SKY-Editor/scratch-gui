@@ -34,6 +34,7 @@ const Controls = function (props) {
         framerate,
         interpolation,
         isSmall,
+        onFramerateClick,
         ...componentProps
     } = props;
     return (
@@ -58,6 +59,7 @@ const Controls = function (props) {
                 <FramerateIndicator
                     framerate={framerate}
                     interpolation={interpolation}
+                    onClick={onFramerateClick}
                 />
             )}
         </div>
@@ -73,6 +75,7 @@ Controls.propTypes = {
     framerate: PropTypes.number,
     interpolation: PropTypes.bool,
     isSmall: PropTypes.bool,
+    onFramerateClick: PropTypes.func,
     turbo: PropTypes.bool
 };
 

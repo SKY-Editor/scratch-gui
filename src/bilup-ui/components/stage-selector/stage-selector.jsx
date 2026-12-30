@@ -74,9 +74,9 @@ const StageSelector = props => {
             <div className={styles.header}>
                 <div className={styles.headerTitle}>
                     <FormattedMessage
-                        defaultMessage="Stage"
+                        defaultMessage="Preview Area"
                         description="Label for the stage in the stage selector"
-                        id="gui.stageSelector.stage"
+                        id="sky.stageSelector.previewArea"
                     />
                 </div>
             </div>
@@ -89,9 +89,9 @@ const StageSelector = props => {
             ) : null}
             <div className={styles.label}>
                 <FormattedMessage
-                    defaultMessage="Backdrops"
+                    defaultMessage="Backdrop Board"
                     description="Label for the backdrops in the stage selector"
-                    id="gui.stageSelector.backdrops"
+                    id="sky.stageSelector.backdropBoard"
                 />
             </div>
             <div className={styles.count}>{backdropCount}</div>

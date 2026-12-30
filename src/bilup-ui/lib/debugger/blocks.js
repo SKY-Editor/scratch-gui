@@ -14,8 +14,10 @@ const BREAKPOINT = `${ZW}breakpoint${ZW}`;
 const LOG = `${ZW}log${ZW} %s`;
 const WARN = `${ZW}warn${ZW} %s`;
 const ERROR = `${ZW}error${ZW} %s`;
+const START_TIMER = `${ZW}start timer${ZW} %s`;
+const STOP_TIMER = `${ZW}stop timer${ZW} %s`;
 
-const addBlock = (vm, procedureCode, {args, displayName, callback}) => {
+const addBlock = (vm, procedureCode, {args, defaults, displayName, callback}) => {
     const procCodeArguments = parseArguments(procedureCode);
     if (args.length !== procCodeArguments.length) {
         throw new Error('Procedure code and argument list do not match');
@@ -33,6 +35,7 @@ const addBlock = (vm, procedureCode, {args, displayName, callback}) => {
     vm.addAddonBlock({
         procedureCode,
         arguments: args,
+        argumentDefaults: defaults || [],
         callback: (a, util) => callback(a, util.thread),
         displayName
     });
@@ -101,7 +104,7 @@ const registerDebuggerBlocks = (vm, handlers) => {
     if (vm.__mwDebuggerBlocksInstalled) return;
     vm.__mwDebuggerBlocksInstalled = true;
 
-    const {onLog, onBreakpoint, onClearLogs, msg} = handlers;
+    const {onLog, onBreakpoint, onClearLogs, onStartTimer, onStopTimer, onClearTimers, msg} = handlers;
 
     addBlock(vm, BREAKPOINT, {
         args: [],
@@ -123,11 +126,38 @@ const registerDebuggerBlocks = (vm, handlers) => {
         displayName: msg('debugger/block-error', 'error %s'),
         callback: (args, thread) => onLog(Object.values(args)[0], thread, 'error')
     });
+    addBlock(vm, START_TIMER, {
+        args: [msg('debugger/argument-timer-label', 'label')],
+        defaults: [msg('debugger/default-timer-label', 'timer1')],
+        displayName: msg('debugger/block-start-timer', 'start timer %s'),
+        callback: (args, thread) => {
+            const rawLabel = Object.values(args)[0];
+            const label = rawLabel === '' || typeof rawLabel === 'undefined' ?
+                msg('debugger/default-timer-label', 'timer1') :
+                rawLabel;
+            onStartTimer(label, thread);
+        }
+    });
+    addBlock(vm, STOP_TIMER, {
+        args: [msg('debugger/argument-timer-label', 'label')],
+        defaults: [msg('debugger/default-timer-label', 'timer1')],
+        displayName: msg('debugger/block-stop-timer', 'stop timer %s'),
+        callback: (args, thread) => {
+            const rawLabel = Object.values(args)[0];
+            const label = rawLabel === '' || typeof rawLabel === 'undefined' ?
+                msg('debugger/default-timer-label', 'timer1') :
+                rawLabel;
+            onStopTimer(label, thread);
+        }
+    });
 
     patchBlockly();
 
     const ogGreenFlag = vm.runtime.greenFlag;
     vm.runtime.greenFlag = function (...args) {
+        if (onClearTimers) {
+            onClearTimers();
+        }
         if (getSetting('log_clear_greenflag')) {
             onClearLogs();
         }
@@ -186,28 +216,34 @@ const registerDebuggerBlocks = (vm, handlers) => {
 // This only updates the stored displayName on the already-registered addon
 // blocks (no new palette entries are added) and triggers a workspace redraw.
 const BLOCK_TEXT = [
-    [BREAKPOINT, 'debugger/block-breakpoint', 'breakpoint'],
-    [LOG, 'debugger/block-log', 'log %s'],
-    [WARN, 'debugger/block-warn', 'warn %s'],
-    [ERROR, 'debugger/block-error', 'error %s']
+    [BREAKPOINT, 'debugger/block-breakpoint', 'breakpoint', null, null],
+    [LOG, 'debugger/block-log', 'log %s', 'debugger/argument-content', 'value'],
+    [WARN, 'debugger/block-warn', 'warn %s', 'debugger/argument-content', 'value'],
+    [ERROR, 'debugger/block-error', 'error %s', 'debugger/argument-content', 'value'],
+    [START_TIMER, 'debugger/block-start-timer', 'start timer %s', 'debugger/argument-timer-label', 'label'],
+    [STOP_TIMER, 'debugger/block-stop-timer', 'stop timer %s', 'debugger/argument-timer-label', 'label']
 ];
 
 const relocalizeDebuggerBlocks = (vm, handlers) => {
     const addonBlocks = vm.runtime && vm.runtime.addonBlocks;
     if (!addonBlocks) return;
     const {msg} = handlers;
-    for (const [code, key, fallback] of BLOCK_TEXT) {
+    for (const [code, key, fallback, argKey, argFallback] of BLOCK_TEXT) {
         if (addonBlocks[code]) {
             addonBlocks[code].displayName = msg(key, fallback);
             // Keep the %s input's shadow label localized. The callback reads the
             // value positionally, so the name can safely change with the locale.
             const {arguments: argNames} = addonBlocks[code];
-            if (Array.isArray(argNames) && argNames.length > 0) {
-                const localizedArg = msg('debugger/argument-content', 'value');
+            if (Array.isArray(argNames) && argNames.length > 0 && argKey) {
+                const localizedArg = msg(argKey, argFallback);
                 addonBlocks[code].arguments = argNames.map(() => localizedArg);
                 const nids = addonBlocks[code].namesIdsDefaults;
                 if (Array.isArray(nids) && nids[0]) {
                     nids[0] = addonBlocks[code].arguments.slice();
+                }
+                if ((code === START_TIMER || code === STOP_TIMER) &&
+                    Array.isArray(nids) && Array.isArray(nids[2])) {
+                    nids[2][0] = msg('debugger/default-timer-label', 'timer1');
                 }
             }
         }

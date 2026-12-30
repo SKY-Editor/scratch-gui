@@ -6,12 +6,17 @@ import {connect} from 'react-redux';
 
 import ControlsComponent from '../components/controls/controls.jsx';
 
+// 与 addons/addons/debugger/userscript.js 约定的窗口事件：
+// 预览区 FPS 指示器点击后，由调试器插件自行打开窗口并切到「性能」页。
+const OPEN_DEBUGGER_PERFORMANCE_EVENT = 'sky-debugger-open-performance';
+
 class Controls extends React.Component {
     constructor (props) {
         super(props);
         bindAll(this, [
             'handleGreenFlagClick',
-            'handleStopAllClick'
+            'handleStopAllClick',
+            'handleFramerateClick'
         ]);
     }
     handleGreenFlagClick (e) {
@@ -39,6 +44,10 @@ class Controls extends React.Component {
         e.preventDefault();
         this.props.vm.stopAll();
     }
+    handleFramerateClick (e) {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent(OPEN_DEBUGGER_PERFORMANCE_EVENT));
+    }
     render () {
         const {
             vm, // eslint-disable-line no-unused-vars
@@ -52,6 +61,7 @@ class Controls extends React.Component {
                 {...props}
                 active={projectRunning && isStarted}
                 turbo={turbo}
+                onFramerateClick={this.handleFramerateClick}
                 onGreenFlagClick={this.handleGreenFlagClick}
                 onStopAllClick={this.handleStopAllClick}
             />

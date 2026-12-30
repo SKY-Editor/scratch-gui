@@ -14,6 +14,7 @@ import {loadCustomGallery} from '../lib/custom-gallery-parser';
 import extensionTags from '../lib/libraries/tw-extension-tags';
 import {getVanillaPalette} from '../lib/mw-vanilla-palette';
 import {manuallyTrustExtension, markExtensionAsCustom} from './tw-security-manager.jsx';
+import {isDesktop} from '../../platform/host.js';
 
 import LibraryComponent from '../components/tw-extension-library/extension-library.jsx';
 import extensionIcon from '../components/action-menu/icon--sprite.svg';
@@ -209,11 +210,6 @@ const fetchMetadataJSON = async url => {
     }
     return res.json();
 };
-
-const isDesktop = () => (
-    typeof window !== 'undefined' &&
-    typeof window.EditorPreload !== 'undefined'
-);
 
 // 每个网络源最后一次成功拉取得到的原始元数据，持久化到 localStorage，
 // 作为本地缓存：云端失败时兜底展示，离线时也能看到上次的扩展列表。

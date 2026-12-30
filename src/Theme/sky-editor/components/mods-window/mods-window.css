@@ -1,0 +1,1562 @@
+/* ===========================================================================
+ * SKY Mods 窗口样式（三页统一皮肤）
+ * ---------------------------------------------------------------------------
+ * 口径（2026-12-12 重绘）：
+ *   · 明度层级与「插件」窗口（addons/settings/settings.css 的 --ad-*）对齐，
+ *     左侧栏骨架与「设置」窗口（settings-menu.css 的 .window-sidebar /
+ *     .window-category / .window-tab）逐项对齐；
+ *   · 明暗两套底色（2026-12-12 临时规矩）：
+ *     深色 = 左侧栏统一 #232428（蓝灰）、右侧内容区统一 #111111；
+ *     浅色 = 左侧栏 #f7f8fa、内容区 #ffffff；
+ *   · 只用「发丝线 + 极浅面层」两层，不用重描边与重投影；
+ *   · 8pt 间距栅格：容器圆角 --sky-radius(12px)、控件圆角 10px、条目 34px 高；
+ *   · 全局中性：选中态/徽标/焦点环一律用黑白灰（--sm-nav-active / --sm-nav-bar），
+ *     不使用强调色，避免整窗泛蓝；品牌色只保留在扩展来源圆点等自身色值上；
+ *   · 明暗由 html[data-ui-dark='true'] 切换一套令牌，规则本身不写死色值。
+ * =========================================================================== */
+
+.window {
+    /* ── 设计令牌：浅色为基线 ─────────────────────────────────────────── */
+    --sm-line: rgba(0, 0, 0, 0.08);
+    --sm-line-strong: rgba(0, 0, 0, 0.16);
+    --sm-surface: rgba(0, 0, 0, 0.028);
+    --sm-surface-hover: rgba(0, 0, 0, 0.055);
+    --sm-card: #ffffff;
+    --sm-pill: #ffffff;
+    --sm-sidebar-bg: #f7f8fa;
+    --sm-fg: rgba(0, 0, 0, 0.88);
+    --sm-fg-soft: rgba(0, 0, 0, 0.62);
+    --sm-fg-mute: rgba(0, 0, 0, 0.42);
+    /* 选中态一律中性：浅灰面层 + 中性指示条，不掺强调色（避免整页泛蓝） */
+    --sm-nav-active: rgba(0, 0, 0, 0.065);
+    --sm-nav-bar: rgba(0, 0, 0, 0.34);
+    --sm-radius: var(--sky-radius, 12px);
+    --sm-radius-sm: 10px;
+    --sm-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.06);
+    --sm-shadow-2: 0 14px 32px rgba(0, 0, 0, 0.16);
+
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: var(--sky-window-body-bg, #ffffff);
+    color: var(--sm-fg);
+    font-size: 13px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+}
+
+:global(html[data-ui-dark='true']) .window {
+    --sm-line: rgba(255, 255, 255, 0.10);
+    --sm-line-strong: rgba(255, 255, 255, 0.20);
+    --sm-surface: rgba(255, 255, 255, 0.055);
+    /* hover 面层取设置窗口 --sk-surface-hover（.08），侧栏悬停与设置窗口同一亮度 */
+    --sm-surface-hover: rgba(255, 255, 255, 0.08);
+    --sm-card: rgba(255, 255, 255, 0.055);
+    --sm-pill: rgba(255, 255, 255, 0.14);
+    --sm-sidebar-bg: #232428;
+    --sm-fg: rgba(255, 255, 255, 0.95);
+    --sm-fg-soft: rgba(255, 255, 255, 0.78);
+    --sm-fg-mute: rgba(255, 255, 255, 0.52);
+    --sm-nav-active: rgba(255, 255, 255, 0.10);
+    --sm-nav-bar: rgba(255, 255, 255, 0.62);
+    --sm-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --sm-shadow-2: 0 16px 36px rgba(0, 0, 0, 0.48);
+    /* 临时规矩：右侧内容区统一 #111111（左侧栏 #232428 在 --sm-sidebar-bg） */
+    background: #111111;
+    color: rgba(242, 242, 242, 0.92);
+}
+
+/* ── 顶部：页签（分段胶囊）+ 测试版标记 ──────────────────────────────── */
+
+/* 顶栏与左侧栏同色同底：整窗看起来是一块连续的深色外壳，
+   只有右侧内容区才是 #111，避免顶栏浮在内容色上形成「两套壳」 */
+.header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--sm-sidebar-bg);
+    border-bottom: 1px solid var(--sm-line);
+}
+
+/* 页签容器不再自绘底板，直接吃顶栏底色；只有当前页签是一枚实底胶囊 */
+.tabs {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--sm-radius-sm);
+    background: transparent;
+}
+
+.tab {
+    padding: 6px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--sm-fg-soft);
+    font-family: inherit;
+    font-size: 12.5px;
+    line-height: 1.4;
+    cursor: default;
+    transition: background 140ms ease, color 140ms ease;
+}
+
+.tab:hover {
+    background: var(--sm-surface-hover);
+    color: var(--sm-fg);
+}
+
+.tabActive {
+    background: var(--sm-pill);
+    color: var(--sm-fg);
+    font-weight: 600;
+    box-shadow: var(--sm-shadow-1);
+}
+
+.headerRight {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--sm-surface);
+    color: var(--sm-fg-soft);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.headerHint {
+    color: var(--sm-fg-mute);
+    font-size: 11.5px;
+}
+
+/* ── 内容区：三个页签共用一格，切走只隐藏不销毁 ──────────────────────── */
+
+.content {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.pane {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.paneHidden {
+    display: none;
+}
+
+/* ===========================================================================
+ * 通用页面骨架：左侧栏 + 内容区（插件库 / 素材库 / 扩展库 同一套）
+ * =========================================================================== */
+
+.page {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+}
+
+.pageBody {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* ── 左侧栏：与设置窗口 .window-sidebar-wrap / .window-sidebar 同构同底 ── */
+
+.sidebar {
+    flex: 0 0 200px;
+    width: 200px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--sm-sidebar-bg);
+    border-right: 1px solid var(--sm-line);
+}
+
+.sidebarScroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: block;
+    box-sizing: border-box;
+    padding: 10px 0 14px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    /* 永远是「预留滚动条槽」：有滚动条 / 没滚动条的页面，条目可用宽度都一样，
+       否则列表长的页面条目会窄 10px，和扩展库对不齐 */
+    scrollbar-gutter: stable;
+    /* 滚动条交给 sky-scrollbar-global 统一渲染，禁止组件自绘 ::-webkit-scrollbar */
+}
+
+/* 侧栏分组标题：与设置窗口 .window-category 同规格 */
+.navGroup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: calc(100% - 20px);
+    margin: 10px 10px 2px;
+    padding: 4px 6px;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--sm-fg-mute);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-align: left;
+    white-space: nowrap;
+    cursor: default;
+    transition: color 120ms ease;
+}
+
+.navGroup:hover {
+    color: var(--sm-fg-soft);
+}
+
+.navGroupOpen {
+    color: var(--sm-fg-soft);
+}
+
+.navCaret {
+    display: inline-block;
+    width: 10px;
+    flex: 0 0 10px;
+    text-align: center;
+    font-size: 8px;
+    line-height: 1;
+    color: inherit;
+    opacity: 0.75;
+    transform: rotate(-90deg);
+    transition: transform 200ms ease, opacity 120ms ease;
+}
+
+.navGroupOpen .navCaret {
+    transform: rotate(0deg);
+}
+
+.navGroupItems {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 250ms ease, opacity 200ms ease;
+}
+
+.navGroupItemsOpen {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+.navGroupItemsInner {
+    overflow: hidden;
+    min-height: 0;
+    width: 100%;
+}
+
+/* 分组为空时的占位（插件库「自定义」等） */
+.navGroupEmpty {
+    padding: 5px 10px 7px 28px;
+    color: var(--sm-fg-mute);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+/* 侧栏条目：与设置窗口 .window-tab 同规格 */
+.navItem {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: calc(100% - 20px);
+    box-sizing: border-box;
+    min-height: 34px;
+    margin: 1px 10px;
+    padding: 7px 10px;
+    text-align: left;
+    border: none;
+    border-radius: var(--sm-radius-sm);
+    background: transparent;
+    color: var(--sm-fg-soft);
+    font: inherit;
+    font-size: 14px;
+    /* 20px 行高 + 上下 7px = 34px 整，和扩展库侧栏条目严格同高 */
+    line-height: 20px;
+    white-space: nowrap;
+    cursor: default;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.navItem:hover {
+    background: var(--sm-surface-hover);
+    color: var(--sm-fg);
+}
+
+.navItemActive,
+.navItemActive:hover {
+    background: var(--sm-nav-active);
+    color: var(--sm-fg);
+    font-weight: 600;
+}
+
+/* 选中态只用「浅面层 + 加粗」表达，不再画左侧竖条 */
+.navItemActive::before {
+    content: none;
+}
+
+.navIcon {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    opacity: 0.78;
+    /* 图标源为白色单色 → 浅色界面下反相为深色；深色界面保持原样 */
+    filter: brightness(0) opacity(0.72);
+    transition: opacity 140ms ease;
+}
+
+:global(html[data-ui-dark='true']) .navIcon {
+    filter: none;
+}
+
+.navItem:hover .navIcon,
+.navItemActive .navIcon {
+    opacity: 1;
+}
+
+/* 来源品牌色圆点：规格与扩展库侧栏一致（16px 图标位里放 7px 圆点） */
+.navDot {
+    flex: 0 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+}
+
+.navDot::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--sm-dot-color, #8a8a8a);
+    opacity: 0.95;
+}
+
+.navItemActive .navDot::before,
+.navItem:hover .navDot::before {
+    opacity: 1;
+}
+
+.navLabel {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.navBadge {
+    flex: 0 0 auto;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 6px;
+    background: var(--sm-surface);
+    color: var(--sm-fg-mute);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+}
+
+.navItemActive .navBadge {
+    background: var(--sm-pill);
+    color: var(--sm-fg-soft);
+}
+
+/* ── 内容区通用工具条（素材库等） ─────────────────────────────────────── */
+
+.pageHeader {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--sm-line);
+}
+
+.pageTitle {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--sm-fg);
+}
+
+.pageCount {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--sm-surface);
+    color: var(--sm-fg-mute);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 17px;
+}
+
+.pageSearch {
+    margin-left: auto;
+    width: 220px;
+    height: 30px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    border: 1px solid var(--sm-line);
+    border-radius: 8px;
+    background: var(--sm-surface);
+    color: inherit;
+    font-family: inherit;
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+
+.pageSearch::placeholder {
+    color: var(--sm-fg-mute);
+}
+
+.pageSearch:hover {
+    border-color: var(--sm-line-strong);
+}
+
+.pageSearch:focus {
+    background: var(--sm-card);
+    border-color: var(--sm-line-strong);
+    box-shadow: 0 0 0 3px var(--sm-surface);
+}
+
+/* ── 空态占位 ─────────────────────────────────────────────────────────── */
+
+.empty {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 40px 24px;
+    color: var(--sm-fg-mute);
+    font-size: 13px;
+    line-height: 1.7;
+    text-align: center;
+}
+
+.emptyIcon {
+    width: 34px;
+    height: 34px;
+    opacity: 0.32;
+    filter: brightness(0);
+}
+
+:global(html[data-ui-dark='true']) .emptyIcon {
+    filter: none;
+    opacity: 0.28;
+}
+
+.emptyTitle {
+    color: var(--sm-fg-soft);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.emptyDesc {
+    max-width: 320px;
+    font-size: 12.5px;
+}
+
+/* ── 插件库：插件页宿主（内容层铺满剩余宽度） ─────────────────────────── */
+
+.addonsStage {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    overflow: hidden;
+}
+
+/* 切到别的分类时隐藏插件面板（保留挂载态，回来还是原来的搜索词与滚动位置） */
+.addonsStageHidden {
+    display: none !important;
+}
+
+/* 插件页自带的底板/页头改成透传窗口底色，避免与窗口、侧栏拼成三层色块 */
+.addonsStage :global([class*="settings_container_"]) {
+    background-color: transparent !important;
+    color: var(--sm-fg) !important;
+}
+
+.addonsStage :global([class*="settings_header_"]) {
+    padding: 12px 16px !important;
+    background-color: transparent !important;
+    border-bottom: 1px solid var(--sm-line) !important;
+    box-shadow: none !important;
+}
+
+/* 插件页内部滚动区由窗口接管上下留白节奏 */
+.addonsStage :global([class*="settings_addons_"]) {
+    padding: 6px 16px 20px !important;
+}
+
+
+/* ===========================================================================
+ * 素材库页（v3 · 对齐扩展库卡片体系）
+ * 固定 240×260 卡片（12:13）· 240px 轨道 auto-fill 自适应列数 · 2:1 缩略图区 contain 完整显示
+ * 左上角收藏星 · 底部「添加 + 目标箭头」分体按钮 · 加载态铺同尺寸占位骨架卡
+ * 颜色口径与另外两页一致：侧栏 #232428 / 内容 #111111，强调色只落在按钮上
+ * =========================================================================== */
+
+.assetScroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 16px 18px 20px;
+    box-sizing: border-box;
+    /* 窗口缩放只触发内部网格重排，布局/绘制影响隔离在滚动区内 */
+    contain: layout paint;
+}
+
+/* ── 页头右侧：搜索 + 类型下拉 ── */
+
+.assetHeaderLead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.assetHeaderRight {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+
+.assetHeaderRight .pageSearch {
+    margin-left: 0;
+    width: 190px;
+}
+
+.assetTypeWrap {
+    position: relative;
+}
+
+.assetTypeBtn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    border: 1px solid var(--sm-line);
+    border-radius: 8px;
+    background: var(--sm-surface);
+    color: var(--sm-fg);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: default;
+    transition: background 120ms ease, border-color 120ms ease;
+}
+
+.assetTypeBtn:hover {
+    background: var(--sm-surface-hover);
+    border-color: var(--sm-line-strong);
+}
+
+.assetCaretGlyph {
+    width: 0;
+    height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid currentColor;
+    opacity: 0.72;
+}
+
+.assetTypeMenu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 24;
+    min-width: 136px;
+    padding: 4px;
+    border: 1px solid var(--sm-line-strong);
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: var(--sm-shadow-2);
+}
+
+:global(html[data-ui-dark='true']) .assetTypeMenu {
+    background: #202227;
+}
+
+.assetTypeItem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--sm-fg-soft);
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: default;
+}
+
+.assetTypeItem:hover {
+    background: var(--sm-surface-hover);
+    color: var(--sm-fg);
+}
+
+.assetTypeItemActive {
+    color: var(--sm-fg);
+}
+
+.assetTypeIcon {
+    width: 14px;
+    height: 14px;
+    opacity: 0.6;
+    filter: brightness(0);
+}
+
+:global(html[data-ui-dark='true']) .assetTypeIcon {
+    filter: none;
+    opacity: 0.7;
+}
+
+.assetTypeCheck {
+    margin-left: auto;
+    color: var(--sky-accent, #4083fb);
+    font-size: 11px;
+}
+
+/* ── 分段与自适应网格 ── */
+
+.assetSection {
+    margin-bottom: 18px;
+}
+
+.assetSection:last-child {
+    margin-bottom: 0;
+}
+
+.assetSectionHead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    color: var(--sm-fg-soft);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.assetSectionIcon {
+    width: 15px;
+    height: 15px;
+    opacity: 0.6;
+    filter: brightness(0);
+}
+
+:global(html[data-ui-dark='true']) .assetSectionIcon {
+    filter: none;
+    opacity: 0.55;
+}
+
+.assetSectionCount {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--sm-surface);
+    color: var(--sm-fg-mute);
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+/* 与扩展库同一套网格：固定 240px 卡片轨道 + auto-fill，列数随窗口宽度即时重排，
+   不经过 React/ResizeObserver 重建卡片；默认 3 列，最大化 5 列，卡片始终 240×260 不变形。 */
+.assetGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 240px);
+    justify-content: center;
+    align-content: start;
+    gap: 14px;
+    width: 100%;
+}
+
+/* ── 卡片：固定 240×260（12:13），宽高比例不随窗口缩放变化 ── */
+
+.assetCard {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: start;
+    width: 100%;
+    /* 显式写死高度：仅靠 width:100% + aspect-ratio 时，Grid 轨道在 intrinsic 行高阶段
+       拿不到百分比宽度的解析值，行高会塌陷导致卡片纵向重叠。 */
+    height: 260px;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: 12 / 13;
+    min-width: 0;
+    padding: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--sm-line);
+    border-radius: 14px;
+    background: var(--sm-card);
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.assetCard:hover {
+    border-color: var(--sm-line-strong);
+    background: var(--sm-surface-hover);
+}
+
+/* 缩略图区：与扩展库头图同宽同比例（2:1），图片 contain 完整显示不裁切 */
+.assetThumbWrap {
+    position: relative;
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 1;
+    border-radius: 0;
+    background: var(--sm-surface);
+    overflow: hidden;
+}
+
+.assetThumbBtn {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: zoom-in;
+}
+
+.assetThumb {
+    position: absolute;
+    inset: 8px;
+    width: calc(100% - 16px);
+    height: calc(100% - 16px);
+    object-fit: contain;
+    object-position: center;
+}
+
+.assetThumbSound {
+    inset: 50% auto auto 50%;
+    width: 38px;
+    height: 38px;
+    transform: translate(-50%, -50%);
+    opacity: 0.65;
+}
+
+/* 卡片下半区：名称 + 类型 + 底部整行添加按钮 */
+.assetBody {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 12px 10px;
+    box-sizing: border-box;
+}
+
+/* 缩略图加载中的骨架：静态占位（不再做无限 opacity 动画——窗口缩放重排时
+   多张卡片同时跑动画会带来大量绘制层，拖慢缩放；初始整卡骨架仍有脉冲）。 */
+.assetThumbSkeleton {
+    background: var(--sm-surface);
+    border-radius: 6px;
+}
+
+:global(html[data-ui-dark='true']) .assetThumbSound {
+    filter: invert(1);
+    opacity: 0.55;
+}
+
+/* 缩略图加载失败（素材 CDN 不可达）时的首字占位 */
+.assetThumbFallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--sm-fg-mute);
+    font-size: 20px;
+    font-weight: 600;
+}
+
+/* 收藏星：左上角，压在缩略图上 */
+.assetStar {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    cursor: default;
+}
+
+.assetStar:hover {
+    background: rgba(0, 0, 0, 0.16);
+}
+
+:global(html[data-ui-dark='true']) .assetStar:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.assetStarGlyph {
+    width: 13px;
+    height: 13px;
+    background-color: var(--sm-fg-mute);
+    -webkit-mask: url('../../../../components/library/mods-nav-icons/star.svg') center / 13px 13px no-repeat;
+    mask: url('../../../../components/library/mods-nav-icons/star.svg') center / 13px 13px no-repeat;
+    opacity: 0.9;
+}
+
+.assetStarOn .assetStarGlyph {
+    background-color: var(--sky-accent, #4083fb);
+    -webkit-mask-image: url('../../../../components/library/mods-nav-icons/star-filled.svg');
+    mask-image: url('../../../../components/library/mods-nav-icons/star-filled.svg');
+    opacity: 1;
+}
+
+.assetName {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    color: var(--sm-fg);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.assetMeta {
+    display: block;
+    width: 100%;
+    margin-top: 3px;
+    overflow: hidden;
+    color: var(--sm-fg-mute);
+    font-size: 11px;
+    line-height: 15px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 分体添加按钮：[ 添加 ][ ▾ ]，整行贴底，与扩展库卡片按钮同高 */
+.assetActions {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    margin-top: auto;
+}
+
+.assetAdd {
+    flex: 1 1 auto;
+    height: 30px;
+    border: none;
+    border-radius: 8px 0 0 8px;
+    background: var(--sky-accent, #4083fb);
+    color: #ffffff;
+    font: inherit;
+    font-size: 12.5px;
+    cursor: default;
+}
+
+.assetCaret {
+    flex: 0 0 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-left: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 0 8px 8px 0;
+    background: var(--sky-accent, #4083fb);
+    color: #ffffff;
+    cursor: default;
+}
+
+.assetCaret .assetCaretGlyph {
+    border-top-color: #ffffff;
+    opacity: 0.92;
+}
+
+.assetAdd:hover,
+.assetCaret:hover {
+    filter: brightness(1.07);
+}
+
+.assetAdd:disabled,
+.assetCaret:disabled {
+    opacity: 0.55;
+    filter: none;
+}
+
+/* ── 加载骨架卡（与扩展库 .sky-mod-skeleton 同款结构与固定 240×260 尺寸）── */
+
+.assetSkeleton {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: start;
+    width: 100%;
+    height: 260px;
+    min-height: 0;
+    max-height: none;
+    min-width: 0;
+    aspect-ratio: 12 / 13;
+    padding: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--sm-line);
+    border-radius: 14px;
+    background: var(--sm-card);
+    animation: assetSkeletonPulse 1.3s ease-in-out infinite;
+}
+
+.assetSkeletonThumb {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 1;
+    background: var(--sm-surface);
+}
+
+.assetSkeletonBody {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 12px 10px;
+    box-sizing: border-box;
+}
+
+.assetSkeletonTitle {
+    flex: 0 0 auto;
+    width: 46%;
+    height: 10px;
+    margin-top: 2px;
+    border-radius: 4px;
+    background: var(--sm-surface);
+}
+
+.assetSkeletonLine {
+    flex: 0 0 auto;
+    width: 34%;
+    height: 7px;
+    margin-top: 9px;
+    border-radius: 4px;
+    background: var(--sm-surface);
+}
+
+.assetSkeletonBtn {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 30px;
+    margin-top: auto;
+    border-radius: 8px;
+    background: var(--sm-surface);
+}
+
+@keyframes assetSkeletonPulse {
+    0%,
+    100% {
+        opacity: 0.62;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+
+/* ── 空态 ── */
+
+.assetHint {
+    padding: 32px 0;
+    text-align: center;
+    color: var(--sm-fg-mute);
+    font-size: 12.5px;
+}
+
+.assetEmptySource {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    padding: 64px 32px;
+    text-align: center;
+}
+
+.assetEmptySourceTitle {
+    color: var(--sm-fg);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.assetEmptySourceDesc {
+    max-width: 420px;
+    color: var(--sm-fg-mute);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.assetCustomPage {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 48px;
+    text-align: center;
+}
+
+.assetCustomIcon {
+    width: 32px;
+    height: 32px;
+    background-color: var(--sm-fg-mute);
+    -webkit-mask: url('../../../../components/library/mods-nav-icons/folder-plus.svg') center / 32px 32px no-repeat;
+    mask: url('../../../../components/library/mods-nav-icons/folder-plus.svg') center / 32px 32px no-repeat;
+    opacity: 0.5;
+}
+
+.assetCustomTitle {
+    color: var(--sm-fg);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.assetCustomDesc {
+    max-width: 420px;
+    color: var(--sm-fg-mute);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* 分批加载提示（滚到底自动加载） */
+.assetMore {
+    margin-top: 12px;
+    padding: 6px 0 2px;
+    color: var(--sm-fg-soft);
+    font-size: 12px;
+    letter-spacing: 0.2px;
+    text-align: center;
+    opacity: 0.75;
+    user-select: none;
+}
+
+/* ── 大图预览 ── */
+
+.assetPreview {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.72);
+}
+
+.assetPreviewInner {
+    display: flex;
+    flex-direction: column;
+    width: min(520px, 84%);
+    max-height: 84%;
+    overflow: hidden;
+    border: 1px solid var(--sm-line-strong);
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: var(--sm-shadow-2);
+}
+
+:global(html[data-ui-dark='true']) .assetPreviewInner {
+    background: #1b1c20;
+}
+
+.assetPreviewStage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 280px;
+    padding: 18px;
+    background: var(--sm-surface);
+}
+
+.assetPreviewImage {
+    max-width: 100%;
+    max-height: 320px;
+    object-fit: contain;
+}
+
+.assetPreviewImageSound {
+    width: 96px;
+    height: 96px;
+    opacity: 0.7;
+}
+
+.assetPreviewBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--sm-line);
+}
+
+.assetPreviewName {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--sm-fg);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.assetPreviewType {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--sm-surface);
+    color: var(--sm-fg-mute);
+    font-size: 11px;
+    line-height: 17px;
+}
+
+.assetPreviewClose {
+    height: 26px;
+    padding: 0 12px;
+    border: 1px solid var(--sm-line-strong);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--sm-fg-soft);
+    font: inherit;
+    font-size: 12px;
+    cursor: default;
+}
+
+.assetPreviewClose:hover {
+    background: var(--sm-surface-hover);
+    color: var(--sm-fg);
+}
+
+/* ── 指定目标弹窗 ── */
+
+.assetSheetBackdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 38;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.assetSheet {
+    display: flex;
+    flex-direction: column;
+    width: min(340px, 78%);
+    max-height: 72%;
+    overflow: hidden;
+    border: 1px solid var(--sm-line-strong);
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: var(--sm-shadow-2);
+}
+
+:global(html[data-ui-dark='true']) .assetSheet {
+    background: #1b1c20;
+}
+
+.assetSheetHead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--sm-line);
+}
+
+.assetSheetTitle {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--sm-fg);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.assetSheetClose {
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--sm-fg-mute);
+    font-size: 15px;
+    line-height: 1;
+    cursor: default;
+}
+
+.assetSheetClose:hover {
+    background: var(--sm-surface-hover);
+    color: var(--sm-fg);
+}
+
+.assetTargetList {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px;
+}
+
+.assetTargetItem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 8px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--sm-fg-soft);
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: default;
+}
+
+.assetTargetItem:hover {
+    background: var(--sm-surface-hover);
+    color: var(--sm-fg);
+}
+
+.assetTargetDot {
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sm-fg-mute);
+}
+
+.assetTargetName {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.assetTargetTag {
+    flex: 0 0 auto;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--sm-surface);
+    color: var(--sm-fg-mute);
+    font-size: 10.5px;
+    line-height: 16px;
+}
+
+.assetSheetHint {
+    padding: 8px 12px 10px;
+    border-top: 1px solid var(--sm-line);
+    color: var(--sm-fg-mute);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+/* ── 长按拖拽 ── */
+
+.assetDragGhost {
+    position: fixed;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 88px;
+    height: 88px;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--sm-line-strong);
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: var(--sm-shadow-2);
+    opacity: 0.96;
+    pointer-events: none;
+}
+
+:global(html[data-ui-dark='true']) .assetDragGhost {
+    background: #202227;
+}
+
+.assetDragGhost img {
+    max-width: 80%;
+    max-height: 80%;
+    object-fit: contain;
+}
+
+.assetDragBar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 14px 12px;
+    border-top: 1px solid var(--sm-line-strong);
+    background: #ffffff;
+    box-shadow: var(--sm-shadow-2);
+}
+
+:global(html[data-ui-dark='true']) .assetDragBar {
+    background: #202227;
+}
+
+.assetDragHint {
+    color: var(--sm-fg-mute);
+    font-size: 11.5px;
+}
+
+.assetDragTargets {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+
+.assetTargetChip {
+    flex: 0 0 auto;
+    height: 26px;
+    padding: 0 12px;
+    border: 1px solid var(--sm-line-strong);
+    border-radius: 999px;
+    background: var(--sm-surface);
+    color: var(--sm-fg);
+    font: inherit;
+    font-size: 12px;
+    cursor: default;
+}
+
+.assetTargetChipOver {
+    border-color: var(--sky-accent, #4083fb);
+    background: var(--sky-accent, #4083fb);
+    color: #ffffff;
+}
+
+/* 插入反馈：贴在内容区底部，两秒后自己消失 */
+.assetToast {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(24, 27, 32, 0.9);
+    color: #ffffff;
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: var(--sm-shadow-1);
+}
+
+/* 失败提示：底色偏红，停留时间也更长（见 asset-library-tab 的定时器） */
+.assetToastError {
+    background: rgba(120, 34, 34, 0.92);
+    max-width: min(560px, calc(100% - 32px));
+    white-space: normal;
+    text-align: center;
+    line-height: 1.5;
+}
+
+.assetTargetEmpty {
+    padding: 18px 12px;
+    color: var(--sm-fg-mute);
+    font-size: 12px;
+    line-height: 1.6;
+    text-align: center;
+}
+
+/* ── 入场动效 ──
+   原则：只用 opacity / transform，时长 120–220ms，位移 ≤ 7px。
+   三页卡片统一同一套曲线；分组内做很轻的错峰（最多 12 张），
+   批次追加时新卡自然重播，不阻塞滚动。 */
+
+@keyframes skyMenuIn {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes skyCardIn {
+    from {
+        opacity: 0;
+        transform: translateY(7px) scale(0.992);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* 下拉菜单：从触发按钮下方轻落 */
+.assetTypeMenu {
+    transform-origin: top right;
+    animation: skyMenuIn 130ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* 下拉按钮箭头在展开时翻转，给一个明确的开合反馈 */
+.assetCaretGlyph {
+    transition: transform 140ms ease;
+}
+
+.assetTypeBtn[aria-expanded='true'] .assetCaretGlyph {
+    transform: rotate(180deg);
+}
+
+/* 素材库卡片：用 backwards 而不是 both，入场结束后不保留 transform/opacity，
+   避免 60 张卡长期各自占一个合成层拖慢窗口缩放。 */
+.assetCard {
+    animation: skyCardIn 220ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+
+.assetGrid > .assetCard:nth-child(2) {
+    animation-delay: 18ms;
+}
+
+.assetGrid > .assetCard:nth-child(3) {
+    animation-delay: 36ms;
+}
+
+.assetGrid > .assetCard:nth-child(4) {
+    animation-delay: 54ms;
+}
+
+.assetGrid > .assetCard:nth-child(5) {
+    animation-delay: 72ms;
+}
+
+.assetGrid > .assetCard:nth-child(6) {
+    animation-delay: 90ms;
+}
+
+.assetGrid > .assetCard:nth-child(7) {
+    animation-delay: 108ms;
+}
+
+.assetGrid > .assetCard:nth-child(8) {
+    animation-delay: 126ms;
+}
+
+.assetGrid > .assetCard:nth-child(9) {
+    animation-delay: 144ms;
+}
+
+.assetGrid > .assetCard:nth-child(10) {
+    animation-delay: 162ms;
+}
+
+.assetGrid > .assetCard:nth-child(11) {
+    animation-delay: 180ms;
+}
+
+.assetGrid > .assetCard:nth-child(12) {
+    animation-delay: 198ms;
+}
+
+/* 扩展库卡片（仅 SKY Mods 窗口内；原版扩展窗口不受影响）
+   卡片现在是滚动网格的直接子项；入场动画只在卡片挂载时播放一次，窗口缩放仅触发 CSS 重排，不重建卡片。 */
+:global(.sky-mods-pane-extensions) [class*="library_library-scroll-grid_"] > :global(.sky-library-card) {
+    animation: skyCardIn 200ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+:global(.sky-mods-pane-extensions) [class*="library_library-scroll-grid_"] > :global(.sky-library-card):nth-child(2) {
+    animation-delay: 20ms;
+}
+
+:global(.sky-mods-pane-extensions) [class*="library_library-scroll-grid_"] > :global(.sky-library-card):nth-child(3) {
+    animation-delay: 40ms;
+}
+
+:global(.sky-mods-pane-extensions) [class*="library_library-scroll-grid_"] > :global(.sky-library-card):nth-child(4) {
+    animation-delay: 60ms;
+}
+
+:global(.sky-mods-pane-extensions) [class*="library_library-scroll-grid_"] > :global(.sky-library-card):nth-child(5) {
+    animation-delay: 80ms;
+}
+
+:global(.sky-mods-pane-extensions) [class*="library_library-scroll-grid_"] > :global(.sky-library-card):nth-child(6) {
+    animation-delay: 100ms;
+}
+
+/* 插件库卡片（仅 SKY Mods 窗口内；设置窗口/原版插件面板不变） */
+:global(.sky-mods-plugin-cards) :global(.sky-addon-card) {
+    animation: skyCardIn 180ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .assetCard,
+    .assetSkeleton,
+    .assetTypeMenu,
+    :global(.sky-mods-pane-extensions) [class*="library_library-scroll-grid_"] > :global(.sky-library-card),
+    :global(.sky-mods-plugin-cards) :global(.sky-addon-card) {
+        animation: none;
+    }
+
+    .assetCaretGlyph {
+        transition: none;
+    }
+}

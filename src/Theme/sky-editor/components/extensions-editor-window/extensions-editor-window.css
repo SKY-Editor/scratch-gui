@@ -1,0 +1,157 @@
+/* ===========================================================================
+ * SKYEditor扩展制作器 —— 独立窗口外壳
+ * ---------------------------------------------------------------------------
+ * 窗口内部是零构建纯静态应用（/static/skyeditor-extensions-editor/），
+ * 外壳只提供工具栏（打开方式 / 连接状态）和 iframe，并接收子页面发来的
+ * 热重载消息，把编译好的扩展直接装进当前 VM。
+ * 配色跟随窗口外壳的中性灰，深色只在 iframe 加载前垫底使用。
+ * =========================================================================== */
+
+.window {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: #121213;
+}
+
+.toolbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 10px 0 12px;
+    background: #19191b;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    color: #a7abb3;
+    font-size: 12px;
+    user-select: none;
+}
+
+.toolbarTitle {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #e4e6ea;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.toolbarHint {
+    flex: none;
+    color: #8b9099;
+}
+
+.toolbarButton {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 9px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    background: #232428;
+    color: #e4e6ea;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.toolbarButton:hover {
+    background: #2c2e33;
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.toolbarButton:active {
+    background: #202226;
+}
+
+.toolbarButton:focus-visible {
+    outline: 2px solid #4083fb;
+    outline-offset: 1px;
+}
+
+.toolbarButton svg {
+    width: 13px;
+    height: 13px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.frameHost {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    background: #121213;
+}
+
+.frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #121213;
+}
+
+.loadingMask {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #121213;
+    color: #9ba0a8;
+    font-size: 13px;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+.loadingMaskHidden {
+    opacity: 0;
+}
+
+.spinner {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    border-top-color: #4083fb;
+    animation: skyExtEditorSpin 0.8s linear infinite;
+}
+
+@keyframes skyExtEditorSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.errorBox {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    background: #121213;
+    color: #c9cdd4;
+    font-size: 13px;
+    text-align: center;
+}
+
+.errorTitle {
+    color: #e4e6ea;
+    font-size: 14px;
+    font-weight: 600;
+}

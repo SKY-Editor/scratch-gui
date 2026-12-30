@@ -390,7 +390,6 @@ class TWExtensionLibrary extends React.Component {
                                 placeholder={intl.formatMessage(messages.search)}
                                 value={this.state.query}
                                 onChange={this.handleQuery}
-                                autoFocus
                             />
                         </div>
                         <div className={styles.scroll}>

@@ -1,0 +1,255 @@
+/*
+ * 书签菜单样式（SKYEditor 主题）
+ * 与顶栏其它菜单同一套观感：中性灰 + 主题色高亮，不引入 Bilup 的圆角糖果风。
+ */
+
+.labelIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: currentColor;
+}
+
+.labelText {
+    margin: 0 4px 0 2px;
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+.labelCaret {
+    display: inline-flex;
+    align-items: center;
+    color: currentColor;
+    opacity: 0.7;
+}
+
+/* 菜单整体加宽：书签行要同时放下名字、日期与两个操作按钮，
+   默认 186px 会把名字挤成一两个字。 */
+.searchRow {
+    padding: 6px 8px;
+    list-style: none;
+    min-width: 262px;
+    box-sizing: border-box;
+}
+
+.searchInput {
+    width: 100%;
+    box-sizing: border-box;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid rgba(127, 127, 127, 0.26);
+    border-radius: 6px;
+    background: rgba(127, 127, 127, 0.08);
+    color: inherit;
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+}
+
+.searchInput:focus {
+    border-color: var(--sky-accent, #1c86ff);
+    background: rgba(127, 127, 127, 0.04);
+}
+
+.addRow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.plus {
+    display: inline-block;
+    width: 14px;
+    text-align: center;
+    font-weight: 600;
+    color: var(--sky-accent-strong, #0f6ce0);
+}
+
+.hintRow {
+    padding: 4px 12px 6px;
+    list-style: none;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #b3261e;
+}
+
+.emptyRow {
+    padding: 10px 12px;
+    list-style: none;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: rgba(127, 127, 127, 0.95);
+}
+
+/* ── 分类头 ─────────────────────────────────────────────────── */
+
+.categoryRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 12px;
+    list-style: none;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(100, 108, 118, 0.95);
+    user-select: none;
+}
+
+.categoryRow:hover {
+    background: rgba(127, 127, 127, 0.08);
+}
+
+.categoryCaret {
+    display: inline-flex;
+    transition: transform 120ms ease;
+    opacity: 0.75;
+}
+
+.categoryCaretCollapsed {
+    transform: rotate(-90deg);
+}
+
+.categoryName {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.categoryCount {
+    flex: none;
+    min-width: 16px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(127, 127, 127, 0.14);
+    font-size: 10px;
+    line-height: 15px;
+    text-align: center;
+    font-weight: 600;
+}
+
+/* ── 书签行 ─────────────────────────────────────────────────── */
+
+.bookmarkItem {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.bookmarkRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    width: 100%;
+}
+
+.bookmarkName {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+}
+
+.bookmarkDate {
+    flex: none;
+    font-size: 10.5px;
+    color: rgba(127, 127, 127, 0.9);
+}
+
+.rowActions {
+    flex: none;
+    display: inline-flex;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+.bookmarkItem:hover .rowActions {
+    opacity: 1;
+}
+
+.iconButton {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: rgba(100, 108, 118, 0.95);
+    font-size: 12px;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.iconButton:hover {
+    background: rgba(127, 127, 127, 0.16);
+    color: var(--sky-accent-strong, #0f6ce0);
+}
+
+/* ── 编辑行 ─────────────────────────────────────────────────── */
+
+.editRow {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 6px 10px;
+    list-style: none;
+    background: rgba(127, 127, 127, 0.06);
+}
+
+.editInput {
+    width: 100%;
+    box-sizing: border-box;
+    height: 25px;
+    padding: 0 7px;
+    border: 1px solid rgba(127, 127, 127, 0.26);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.92);
+    color: inherit;
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+}
+
+:global(html[data-ui-dark='true']) .editInput {
+    background: rgba(20, 22, 26, 0.7);
+}
+
+.editInput:focus {
+    border-color: var(--sky-accent, #1c86ff);
+}
+
+.categoryInput {
+    height: 23px;
+    font-size: 11px;
+}
+
+.editActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.miniButton {
+    padding: 2px 10px;
+    border: 1px solid rgba(127, 127, 127, 0.24);
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font-size: 11.5px;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.miniButton:hover {
+    background: rgba(127, 127, 127, 0.12);
+}
+
+.hiddenInput {
+    display: none;
+}

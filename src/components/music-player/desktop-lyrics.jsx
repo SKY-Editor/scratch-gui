@@ -10,7 +10,7 @@ import {parseLRC} from './lyric-page.jsx';
 // 桌面歌词：通过 React portal 渲染到 document.body 顶层的置顶小窗（类似网易云桌面歌词），
 // 覆盖编辑器所有 UI。支持鼠标拖动改变位置。
 // 歌词来源与歌词页一致：LRC 时间轴(跟随播放高亮当前句) / 纯文本(静态首行) / 无歌词显示「纯音乐」。
-const DesktopLyrics = function ({intl, track, audioRef, onClose, fontSize, align, opacity}) {
+const DesktopLyrics = function ({intl, track, audioRef, onClose, fontSize, align, opacity, closing, loading, error}) {
     const t = (key, values) => mpMessage(intl, key, values);
     const [pos, setPos] = useState(null);
     const [lineIndex, setLineIndex] = useState(-1);
@@ -56,7 +56,11 @@ const DesktopLyrics = function ({intl, track, audioRef, onClose, fontSize, align
     }, [audioRef, track, lyrics]);
 
     let displayText = t('instrumental');
-    if (track && lyrics.length > 0) {
+    if (loading) {
+        displayText = t('lyricsLoading');
+    } else if (error) {
+        displayText = t('lyricsLoadFailed');
+    } else if (track && lyrics.length > 0) {
         displayText = lyrics[Math.max(0, lineIndex)].text;
     } else if (track && track.lyrics) {
         const first = track.lyrics.split('\n').map(s => s.trim()).filter(Boolean)[0];
@@ -66,6 +70,8 @@ const DesktopLyrics = function ({intl, track, audioRef, onClose, fontSize, align
     // 拖动：mousedown 记录点击偏移，document 级 mousemove/mouseup 实现移动
     const handleMouseDown = useCallback((e) => {
         if (e.button !== 0) return;
+        // 出场动画进行中禁止拖动：此时组件即将被父级卸载，拖动没有意义且会打断动画
+        if (closing) return;
         const rect = barRef.current.getBoundingClientRect();
         offsetRef.current = {offX: e.clientX - rect.left, offY: e.clientY - rect.top};
         document.body.style.userSelect = 'none';
@@ -82,7 +88,7 @@ const DesktopLyrics = function ({intl, track, audioRef, onClose, fontSize, align
         };
         document.addEventListener('mousemove', onMove);
         document.addEventListener('mouseup', onUp);
-    }, []);
+    }, [closing]);
 
     // 未拖动过：CSS 保持顶部居中（top/left:50% + translateX），左边 title 拖动冲突，
     // 因此拖动触发后内联覆盖 left/top 并取消 translateX。
@@ -98,7 +104,9 @@ const DesktopLyrics = function ({intl, track, audioRef, onClose, fontSize, align
     return ReactDOM.createPortal(
         <div
             ref={barRef}
-            className={styles.desktopLyrics}
+            className={closing
+                ? `${styles.desktopLyrics} ${styles.desktopLyricsClosing}`
+                : styles.desktopLyrics}
             style={style}
             onMouseDown={handleMouseDown}
             title={t('desktopLyricsDragTip')}
@@ -115,7 +123,9 @@ const DesktopLyrics = function ({intl, track, audioRef, onClose, fontSize, align
                         <span className={styles.desktopLyricsArtist}>{displayArtist(intl, track.artist)}</span>
                     ) : null}
                 </div>
-                <div className={styles.desktopLyricsText} style={textStyle}>{displayText}</div>
+                <div className={styles.desktopLyricsText} style={textStyle}>
+                    <span key={displayText} className={styles.desktopLyricsLine}>{displayText}</span>
+                </div>
             </div>
             <button
                 className={styles.desktopLyricsClose}

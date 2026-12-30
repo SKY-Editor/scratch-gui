@@ -53,7 +53,9 @@ class SpriteInfo extends React.Component {
             Math.round(this.props.direction) !== Math.round(nextProps.direction) ||
             Math.round(this.props.size) !== Math.round(nextProps.size) ||
             Math.round(this.props.x) !== Math.round(nextProps.x) ||
-            Math.round(this.props.y) !== Math.round(nextProps.y)
+            Math.round(this.props.y) !== Math.round(nextProps.y) ||
+            this.props.is3d !== nextProps.is3d ||
+            Math.round(this.props.z || 0) !== Math.round(nextProps.z || 0)
         );
     }
     render () {
@@ -158,6 +160,22 @@ class SpriteInfo extends React.Component {
             </div>
         );
 
+        const zPosition = this.props.is3d ? (
+            <div className={styles.group}>
+                <Label text="z">
+                    <BufferedInput
+                        small
+                        disabled={this.props.disabled}
+                        placeholder="z"
+                        tabIndex="0"
+                        type="number"
+                        value={this.props.disabled ? '' : Math.round(this.props.z || 0)}
+                        onSubmit={this.props.onChangeZ}
+                    />
+                </Label>
+            </div>
+        ) : null;
+
         if (stageSize === STAGE_DISPLAY_SIZES.small) {
             return (
                 <Box className={styles.spriteInfo}>
@@ -169,13 +187,14 @@ class SpriteInfo extends React.Component {
                     <div className={classNames(styles.row, styles.rowSecondary)}>
                         {xPosition}
                         {yPosition}
+                        {zPosition}
                     </div>
                 </Box>
             );
         }
 
         return (
-            <Box className={styles.spriteInfo}>
+            <Box className={classNames(styles.spriteInfo, this.props.className)}>
                 <div className={classNames(styles.row, styles.rowPrimary)}>
                     <div className={styles.group}>
                         <Label
@@ -187,6 +206,7 @@ class SpriteInfo extends React.Component {
                     </div>
                     {xPosition}
                     {yPosition}
+                    {zPosition}
                 </div>
                 <div className={classNames(styles.row, styles.rowSecondary)}>
                     <div className={labelAbove ? styles.column : styles.group}>
@@ -250,12 +270,14 @@ class SpriteInfo extends React.Component {
 }
 
 SpriteInfo.propTypes = {
+    className: PropTypes.string,
     direction: PropTypes.oneOfType([
         PropTypes.string,
         PropTypes.number
     ]),
     disabled: PropTypes.bool,
     intl: intlShape,
+    is3d: PropTypes.bool,
     name: PropTypes.string,
     onChangeDirection: PropTypes.func,
     onChangeName: PropTypes.func,
@@ -263,6 +285,7 @@ SpriteInfo.propTypes = {
     onChangeSize: PropTypes.func,
     onChangeX: PropTypes.func,
     onChangeY: PropTypes.func,
+    onChangeZ: PropTypes.func,
     onClickNotVisible: PropTypes.func,
     onClickVisible: PropTypes.func,
     rotationStyle: PropTypes.string,
@@ -277,6 +300,10 @@ SpriteInfo.propTypes = {
         PropTypes.number
     ]),
     y: PropTypes.oneOfType([
+        PropTypes.string,
+        PropTypes.number
+    ]),
+    z: PropTypes.oneOfType([
         PropTypes.string,
         PropTypes.number
     ])

@@ -1,80 +1,103 @@
 /*
- * SKYEditor：项目资源虚拟文件系统（测试版）样式
- * 说明：全部通过 CSS Modules 局部作用域（类名会被哈希），不会影响现有任何区域。
- *       配色优先取 SKY 主题令牌（--sky-*），并给出中性回退值，保证其他主题下仍可读。
+ * SKYEditor：项目文件管理窗口样式
+ * 视觉：Windows 资源管理器式三段布局，但配色改为中性灰阶，浅色 / 深色各自一套，
+ *       只使用纯色，不使用渐变或蓝色主题色。
+ * 作用域：CSS Modules，类名会被哈希，不影响编辑器其它区域。
  */
 
-/* ---------- Portal 图层 ----------
- * 窗口通过 Portal 挂到 body，本层只做定位与层级提升：
- * z-index 520 高于编辑器菜单栏（491），保证标题栏与窗口按钮始终可点击。
- * pointer-events: none 避免全屏容器吞掉编辑器事件，窗口自身恢复响应。
+/* ---------- 中性色令牌 ---------- */
+.windowBody,
+.sourceBody,
+.previewBody,
+.propertiesBody,
+.renameLayer,
+.menuLayer {
+    --fs-bg: #f4f5f6;
+    --fs-surface: #ffffff;
+    --fs-surface-muted: #f0f1f2;
+    --fs-surface-raised: #ffffff;
+    --fs-border: #e4e5e8;
+    --fs-border-strong: #d0d2d6;
+    --fs-text: #1e2024;
+    --fs-text-2: #6b6f77;
+    --fs-text-3: #8f939b;
+    --fs-hover: #eceef0;
+    --fs-pressed: #e3e5e8;
+    --fs-selected: #e8e9ec;
+    --fs-selected-border: #b8bbc2;
+    --fs-focus: #35383e;
+    --fs-icon: #62666e;
+    --fs-folder: #8d7a5e;
+    --fs-folder-open: #7b694d;
+    --fs-danger: #b44747;
+    --fs-overlay: rgba(24, 26, 29, 0.16);
+}
+
+:global(html[data-ui-dark='true']) .windowBody,
+:global(html[data-ui-dark='true']) .sourceBody,
+:global(html[data-ui-dark='true']) .previewBody,
+:global(html[data-ui-dark='true']) .propertiesBody,
+:global(html[data-ui-dark='true']) .renameLayer,
+:global(html[data-ui-dark='true']) .menuLayer {
+    --fs-bg: #18191b;
+    --fs-surface: #202124;
+    --fs-surface-muted: #24262a;
+    --fs-surface-raised: #26282c;
+    --fs-border: #303238;
+    --fs-border-strong: #3d4046;
+    --fs-text: #eceef1;
+    --fs-text-2: #a2a7af;
+    --fs-text-3: #7f848c;
+    --fs-hover: #2a2c31;
+    --fs-pressed: #32353b;
+    --fs-selected: #2f3238;
+    --fs-selected-border: #4c5058;
+    --fs-focus: #d9dbe0;
+    --fs-icon: #b0b5bd;
+    --fs-folder: #b7a184;
+    --fs-folder-open: #c9b28f;
+    --fs-danger: #e08c8c;
+    --fs-overlay: rgba(0, 0, 0, 0.42);
+}
+
+/* ---------- 本窗口标题栏：跟随文件管理器的中性灰阶 ----------
+ * Win11 标题栏默认可能使用主题色（蓝）。文件管理器只在自身窗口内改为中性色，
+ * 不影响设置里“主题色窗口标签栏”的全局选择。
  */
-.portalLayer {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 520;
-    pointer-events: none;
+:global([class*='win11-window_win11-window']):has([data-sky-project-fs])
+    [class*='win11-window_win11-titlebar'] {
+    --sky-titlebar-foreground: #1f2430;
+    --sky-titlebar-hover: rgba(0, 0, 0, 0.08);
+    --sky-titlebar-active: rgba(0, 0, 0, 0.14);
+
+    background: #f7f8f9 !important;
+    color: #1f2430 !important;
+    box-shadow: inset 0 -1px 0 #e4e5e8;
 }
 
-.portalLayer > * {
-    pointer-events: auto;
+:global([class*='win11-window_win11-window']):has([data-sky-project-fs])
+    [class*='win11-window_win11-titlebar']
+    [class*='win11-window_win11-title-icon'] {
+    filter: none !important;
 }
 
-/* ---------- 屏幕中央悬浮测试按钮 ---------- */
-.testButton {
-    position: fixed;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 480;
+:global(html[data-ui-dark='true'])
+    [class*='win11-window_win11-window']:has([data-sky-project-fs])
+    [class*='win11-window_win11-titlebar'] {
+    --sky-titlebar-foreground: #eceef1;
+    --sky-titlebar-hover: rgba(255, 255, 255, 0.14);
+    --sky-titlebar-active: rgba(255, 255, 255, 0.22);
 
-    display: flex;
-    align-items: center;
-    gap: 8px;
-
-    padding: 10px 18px;
-    border: 1px solid var(--sky-theme-border, rgba(0, 0, 0, 0.12));
-    border-radius: 999px;
-
-    background: var(--sky-theme-surface, #ffffff);
-    color: var(--text-primary, #575e75);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.12);
-
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1;
-    letter-spacing: 0.3px;
-    white-space: nowrap;
-    cursor: pointer;
-    opacity: 0.86;
-    transition: opacity 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    background: #202124 !important;
+    color: #eceef1 !important;
+    box-shadow: inset 0 -1px 0 #303238;
 }
 
-.testButton:hover {
-    opacity: 1;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24), 0 3px 8px rgba(0, 0, 0, 0.14);
-    transform: translate(-50%, -50%) scale(1.02);
-}
-
-.testButton:active {
-    transform: translate(-50%, -50%) scale(0.98);
-}
-
-.testButton:focus {
-    outline: none;
-    box-shadow: 0 0 0 3px var(--sky-accent-soft, rgba(76, 151, 255, 0.35));
-}
-
-.testButtonIcon {
-    width: 14px;
-    height: 14px;
-    flex-shrink: 0;
-    border-radius: 3px;
-    background: var(--sky-accent, #4c97ff);
+:global(html[data-ui-dark='true'])
+    [class*='win11-window_win11-window']:has([data-sky-project-fs])
+    [class*='win11-window_win11-titlebar']
+    [class*='win11-window_win11-title-icon'] {
+    filter: brightness(0) invert(1) !important;
 }
 
 /* ---------- 窗口内容 ---------- */
@@ -83,187 +106,1363 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    background: var(--sky-theme-surface, #ffffff);
-    color: var(--text-primary, #575e75);
+    overflow: hidden;
+    background: var(--fs-bg);
+    color: var(--fs-text);
     font-size: 13px;
+    font-family: inherit;
 }
 
+.windowBody *,
+.sourceBody *,
+.previewBody * {
+    box-sizing: border-box;
+}
+
+/* ---------- 地址栏工具栏 ---------- */
 .toolbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--sky-theme-border, rgba(0, 0, 0, 0.08));
-    background: var(--sky-theme-surface, #ffffff);
+    gap: 9px;
     flex-shrink: 0;
+
+    min-height: 50px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--fs-border);
+    background: var(--fs-surface);
 }
 
-.toolbarHint {
-    font-size: 11px;
-    line-height: 1.4;
-    color: var(--text-secondary, #7c818a);
+.navButtons {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    flex-shrink: 0;
 }
 
 .toolbarButton {
-    flex-shrink: 0;
-    padding: 4px 12px;
-    border: 1px solid var(--sky-theme-border, rgba(0, 0, 0, 0.12));
-    border-radius: 6px;
-
-    background: transparent;
-    color: var(--text-primary, #575e75);
-
-    font-family: inherit;
-    font-size: 12px;
-    cursor: pointer;
-    transition: background 0.15s ease;
-}
-
-.toolbarButton:hover {
-    background: var(--sky-accent-soft, rgba(76, 151, 255, 0.12));
-}
-
-.treeScroll {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: auto;
-    padding: 8px 6px 16px;
-}
-
-/* ---------- 树 ---------- */
-.tree {
-    user-select: none;
-}
-
-.nodeGroup {
-    display: block;
-}
-
-.nodeRow {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-
-    height: 26px;
-    padding-right: 10px;
-    border-radius: 5px;
-    white-space: nowrap;
-}
-
-.nodeRowFolder {
-    cursor: pointer;
-    font-weight: 600;
-}
-
-.nodeRowFile {
-    cursor: default;
-    font-weight: 400;
-}
-
-.nodeRow:hover {
-    background: var(--sky-accent-soft, rgba(76, 151, 255, 0.12));
-}
-
-.caret {
-    width: 12px;
-    flex-shrink: 0;
-    text-align: center;
-    font-size: 9px;
-    line-height: 1;
-    color: var(--text-secondary, #7c818a);
-    transition: transform 0.14s ease;
-    display: inline-block;
-}
-
-.caretOpen {
-    transform: rotate(90deg);
-}
-
-/* 节点图标位：固定 18px 方框，保证有无缩略图时行内文字基线一致、不跳动 */
-.nodeIcon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: 30px;
+    height: 30px;
     flex-shrink: 0;
+
+    padding: 0;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--fs-icon);
+    cursor: default;
+    transition: background-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
 }
 
-/* 造型/背景缩略图：圆角、等比方框、浅底，图形整体内接不裁切 */
-.nodeThumb {
-    display: block;
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
-    background: var(--sky-accent-soft, rgba(0, 0, 0, 0.06));
-    object-fit: contain;
-    flex-shrink: 0;
+.toolbarButton:hover:not(:disabled) {
+    background: var(--fs-hover);
+    color: var(--fs-text);
 }
 
-/* lucide 图标：颜色走 currentColor */
-.glyphFolder {
-    color: var(--sky-accent, #4c97ff);
-    flex-shrink: 0;
+.toolbarButton:active:not(:disabled) {
+    background: var(--fs-pressed);
 }
 
-.glyphMuted {
-    color: var(--text-secondary, #8a909b);
-    flex-shrink: 0;
+.toolbarButton:disabled {
+    opacity: 0.3;
 }
 
-.nodeName {
-    flex: 0 1 auto;
+.toolbarButton:focus-visible {
+    outline: 2px solid var(--fs-focus);
+    outline-offset: -2px;
+}
+
+.addressBar {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 32px;
+    padding: 0 9px;
+
+    border: 1px solid var(--fs-border);
+    border-radius: 7px;
+    background: var(--fs-bg);
+    cursor: text;
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.addressBar:focus-within {
+    border-color: var(--fs-border-strong);
+    background: var(--fs-surface);
+}
+
+.addressIcon {
+    flex-shrink: 0;
+    color: var(--fs-text-2);
+}
+
+/* 路径栏内部只保留一层“显示 / 编辑”叠层：
+   面包屑和输入框占用同一个矩形，通过 opacity 交叉淡入淡出，
+   输入框本身没有边框、底色和焦点环，避免出现框内再套一个框。 */
+.addressEditor {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    align-items: center;
+}
+
+.breadcrumbs {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 1px;
+    min-width: 0;
+    overflow: hidden;
+    opacity: 1;
+    transition: opacity 0.14s ease;
+}
+
+.breadcrumbsHidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.addressInput {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0 5px;
+
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+    color: var(--fs-text);
+    font: inherit;
+    font-size: 12px;
+    line-height: 30px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.14s ease;
+}
+
+.addressInputVisible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.addressInput:focus {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+}
+
+.breadcrumb {
+    max-width: 150px;
+    height: 23px;
+    padding: 0 5px;
+    overflow: hidden;
+
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--fs-text-2);
+    font: inherit;
+    font-size: 12px;
+    line-height: 23px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: default;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.breadcrumb:hover {
+    background: var(--fs-hover);
+    color: var(--fs-text);
+}
+
+.breadcrumbCurrent {
+    color: var(--fs-text);
+    font-weight: 600;
+}
+
+.breadcrumbSeparator {
+    flex-shrink: 0;
+    color: var(--fs-text-3);
+}
+
+.searchBox {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 164px;
+    height: 32px;
+    flex-shrink: 0;
+    padding: 0 9px;
+
+    border: 1px solid var(--fs-border);
+    border-radius: 7px;
+    background: var(--fs-bg);
+    color: var(--fs-text-3);
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.searchBox:focus-within {
+    border-color: var(--fs-border-strong);
+    background: var(--fs-surface);
+}
+
+.searchInput {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--fs-text);
+    font: inherit;
+    font-size: 12px;
+}
+
+.searchInput::placeholder {
+    color: var(--fs-text-3);
+}
+
+/* ---------- 导航窗格 + 内容区 ---------- */
+.explorerMain {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.navPane {
+    width: 204px;
+    flex-shrink: 0;
+    padding: 8px 7px;
+    overflow: auto;
+    border-right: 1px solid var(--fs-border);
+    background: var(--fs-surface-muted);
+    scrollbar-width: thin;
+}
+
+.navHeading {
+    padding: 10px 9px 5px;
+    color: var(--fs-text-3);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.04em;
+    user-select: none;
+}
+
+.navItem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 32px;
+    padding: 0 9px;
+
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--fs-text-2);
+    font: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: default;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.navItem:hover {
+    background: var(--fs-hover);
+    color: var(--fs-text);
+}
+
+.navItemActive,
+.navItemActive:hover {
+    background: var(--fs-selected);
+    color: var(--fs-text);
+    font-weight: 600;
+}
+
+.navItemName {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-/* 名称与「N 个文件」计数之间保留 8px 间距，计数使用次级灰、紧随名称。
-   节点行本身有 flex gap: 6px，故此处仅补 2px，合计 8px。 */
-.nodeMeta {
-    margin-left: 2px;
-    padding-left: 0;
-    font-size: 11px;
-    font-weight: 400;
-    color: var(--text-secondary, #8a909b);
-    flex-shrink: 0;
+/* ── 左侧分支式项目树 ─────────────────────────────────────────────── */
+
+.navTree {
+    padding: 2px 1px 8px;
+    user-select: none;
+}
+
+.navTreeChildren {
+    position: relative;
+    margin-left: 9px;
+    padding-left: 9px;
+}
+
+/* 每一层子节点左侧的竖向引导线 */
+.navTreeChildren::before {
+    content: "";
+    position: absolute;
+    top: -2px;
+    bottom: 7px;
+    left: 3px;
+    width: 1px;
+    background: var(--fs-border);
+}
+
+.navTreeRow {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 30px;
+    border-radius: 6px;
+    color: var(--fs-text-2);
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.navTreeRow:hover {
+    background: var(--fs-hover);
+    color: var(--fs-text);
+}
+
+.navTreeRowActive,
+.navTreeRowActive:hover {
+    background: var(--fs-selected);
+    color: var(--fs-text);
+}
+
+/* 单击只选中：与「当前目录」区分开，用一圈细描边表示焦点项 */
+.navTreeRowSelected,
+.navTreeRowSelected:hover {
+    background: var(--fs-selected);
+    box-shadow: inset 0 0 0 1px var(--fs-selected-border);
+    color: var(--fs-text);
+}
+
+/* 子节点横向分支线，接到左侧竖向引导线 */
+.navTreeChildren > .navTreeRow::before {
+    content: "";
+    position: absolute;
+    top: 15px;
+    left: -6px;
+    width: 6px;
+    height: 1px;
+    background: var(--fs-border);
+}
+
+.navTreeToggle,
+.navTreeToggleSpacer {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 24px;
+}
+
+.navTreeToggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--fs-text-3);
+    cursor: default;
+}
+
+.navTreeToggle:hover {
+    color: var(--fs-text);
+}
+
+.navTreeLabel {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    padding: 0 7px 0 1px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: default;
+}
+
+.navTreeName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.children {
-    display: block;
+.navTreeDirty {
+    flex: 0 0 auto;
+    width: 5px;
+    height: 5px;
+    margin-left: auto;
+    border-radius: 50%;
+    background: var(--fs-text-3);
 }
 
-/* ---------- 大小列 ----------
- * 固定贴行尾、右对齐；数字用等宽字体 + tabular-nums，
- * 保证 B/KB/MB 混排时小数点与位数对齐、滚动与展开时列位不抖动。
- */
-.nodeSize {
+.contentPane {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    background: var(--fs-surface);
+}
+
+/* ---------- 工作区（虚拟根页面，类似“此电脑”） ---------- */
+.workspacePane {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 18px 20px 22px;
+    overflow: auto;
+    scrollbar-width: thin;
+}
+
+.workspaceIntro {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.workspaceIntroIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+
+    border: 1px solid var(--fs-border);
+    border-radius: 12px;
+    background: var(--fs-surface-muted);
+    color: var(--fs-text);
+}
+
+.workspaceIntroText {
+    min-width: 0;
+}
+
+.workspaceTitle {
+    color: var(--fs-text);
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+}
+
+.workspaceSubtitle {
+    margin-top: 3px;
+    overflow: hidden;
+    color: var(--fs-text-2);
+    font-size: 11.5px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.workspaceCount {
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 3px 8px;
+    border: 1px solid var(--fs-border);
+    border-radius: 999px;
+    background: var(--fs-surface-muted);
+    color: var(--fs-text-2);
+    font-size: 10.5px;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+.workspaceGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 10px;
+    margin-top: 18px;
+}
+
+/* 列表容器本身是键盘焦点入口，焦点视觉由当前项的外框表示 */
+.workspaceGrid:focus,
+.fileList:focus {
+    outline: none;
+}
+
+.projectCard {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 68px;
+    padding: 11px 12px;
+
+    border: 1px solid var(--fs-border);
+    border-radius: 10px;
+    background: var(--fs-surface-raised);
+    color: var(--fs-text);
+    cursor: default;
+    user-select: none;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.projectCard:hover {
+    border-color: var(--fs-border-strong);
+    background: var(--fs-hover);
+}
+
+.projectCardSelected,
+.projectCardSelected:hover {
+    border-color: var(--fs-selected-border);
+    background: var(--fs-selected);
+}
+
+/* 空白单击后保留的焦点外框：不显示选中填充，只留一圈焦点边框 */
+.projectCardFocused,
+.projectCardFocused:hover {
+    outline: 2px solid var(--fs-focus);
+    outline-offset: -2px;
+}
+
+.projectCardActive {
+    border-color: var(--fs-border-strong);
+}
+
+.projectCardActive.projectCardSelected {
+    border-color: var(--fs-focus);
+}
+
+.projectCard:focus-visible {
+    outline: 2px solid var(--fs-focus);
+    outline-offset: -2px;
+}
+
+.projectCardIcon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: var(--fs-surface-muted);
+    color: var(--fs-folder);
+}
+
+.projectDirtyDot {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 7px;
+    height: 7px;
+    border: 1.5px solid var(--fs-surface-raised);
+    border-radius: 50%;
+    background: var(--fs-text-2);
+}
+
+.projectCardBody {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 3px;
+}
+
+.projectCardName {
+    overflow: hidden;
+    color: var(--fs-text);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.projectCardMeta {
+    overflow: hidden;
+    color: var(--fs-text-2);
+    font-size: 10.5px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.projectActiveBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--fs-text);
+    color: var(--fs-bg);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.projectBusyDot {
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    margin-left: 2px;
+    border-radius: 50%;
+    background: var(--fs-text-2);
+    animation: projectFsBusy 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes projectFsBusy {
+    from {opacity: 0.3;}
+    to {opacity: 1;}
+}
+
+/* ---------- 文件列表 ---------- */
+.columnHeader,
+.fileRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 112px 76px;
+    align-items: center;
+    column-gap: 10px;
+}
+
+.columnHeader {
+    height: 30px;
+    padding: 0 14px;
+    flex-shrink: 0;
+
+    border-bottom: 1px solid var(--fs-border);
+    background: var(--fs-surface);
+    color: var(--fs-text-3);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    user-select: none;
+}
+
+/* 表头文字本身是排序按钮：外观仍是纯文字，只在悬停时略微加深，
+   箭头只出现在当前排序列，避免把现有的静态表头改成一套新控件。 */
+.sortHeaderButton {
+    display: inline-flex;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: default;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+}
+
+.sortHeaderButton:hover {
+    color: var(--fs-text-2);
+}
+
+.sortHeaderButtonRight {
+    justify-content: flex-end;
+}
+
+.sortArrow {
+    flex: 0 0 auto;
+    opacity: 0.75;
+}
+
+.columnHeader > span:nth-child(2),
+.columnHeader > span:nth-child(3) {
+    text-align: left;
+}
+
+.columnHeader > span:nth-child(3) {
+    text-align: right;
+}
+
+.fileList {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 5px 7px 10px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--fs-border-strong) transparent;
+}
+
+.fileList::-webkit-scrollbar,
+.navPane::-webkit-scrollbar,
+.workspacePane::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.fileList::-webkit-scrollbar-track,
+.navPane::-webkit-scrollbar-track,
+.workspacePane::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.fileList::-webkit-scrollbar-thumb,
+.navPane::-webkit-scrollbar-thumb,
+.workspacePane::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 6px;
+    background-color: var(--fs-border-strong);
+    background-clip: padding-box;
+}
+
+.fileRow {
+    height: 36px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: default;
+    user-select: none;
+    transition: background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.fileRow:hover {
+    background: var(--fs-hover);
+}
+
+.fileRowSelected,
+.fileRowSelected:hover {
+    border-color: var(--fs-selected-border);
+    background: var(--fs-selected);
+}
+
+/* 空白单击后保留的焦点外框：内部不再显示选中颜色 */
+.fileRowFocused,
+.fileRowFocused:hover {
+    outline: 2px solid var(--fs-focus);
+    outline-offset: -2px;
+}
+
+.fileRow:focus-visible {
+    outline: 2px solid var(--fs-focus);
+    outline-offset: -2px;
+}
+
+.nameCell {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.explorerIcon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+}
+
+.explorerThumb {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background: var(--fs-surface-muted);
+    object-fit: contain;
+}
+
+.explorerGlyphWorkspace {
+    color: var(--fs-text);
+    flex-shrink: 0;
+}
+
+.explorerGlyphFolder {
+    color: var(--fs-folder);
+    flex-shrink: 0;
+}
+
+.explorerGlyphMuted {
+    color: var(--fs-text-3);
+    flex-shrink: 0;
+}
+
+.fileName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fs-text);
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.typeCell {
+    overflow: hidden;
+    color: var(--fs-text-2);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fileSize {
+    overflow: hidden;
+    color: var(--fs-text-3);
+    font-family: 'Cascadia Mono', Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* ---------- 空态 ---------- */
+.emptyList {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 100%;
+    min-height: 220px;
+    padding: 28px;
+    text-align: center;
+    color: var(--fs-text-3);
+}
+
+.emptyListTitle {
+    margin-top: 4px;
+    color: var(--fs-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.emptyListHint {
+    max-width: 260px;
+    font-size: 11.5px;
+    line-height: 1.5;
+}
+
+.emptyState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 100%;
+    padding: 56px 20px;
+    text-align: center;
+    color: var(--fs-text-3);
+}
+
+.emptyStateTitle {
+    margin-top: 4px;
+    color: var(--fs-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.emptyStateHint {
+    font-size: 11.5px;
+}
+
+/* ---------- 状态栏 ---------- */
+.statusBar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 28px;
+    flex-shrink: 0;
+    padding: 0 14px;
+
+    border-top: 1px solid var(--fs-border);
+    background: var(--fs-surface-muted);
+    color: var(--fs-text-2);
+    font-size: 10.5px;
+    line-height: 1.4;
+}
+
+.statusText {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.statusSelection {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--fs-text-3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.statusSize {
     margin-left: auto;
     flex-shrink: 0;
-    min-width: 62px;
-    padding-left: 12px;
-
-    font-family: 'Cascadia Mono', Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace;
-    font-size: 11px;
-    font-weight: 400;
+    color: var(--fs-text-3);
     font-variant-numeric: tabular-nums;
-    font-feature-settings: 'tnum' 1;
-    letter-spacing: 0.2px;
-    text-align: right;
-    color: var(--text-secondary, #8a909b);
+}
+
+/* ---------- 矢量源码临时窗口 ---------- */
+.sourceBody {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: var(--fs-surface);
+    color: var(--fs-text);
+}
+
+.sourceBanner {
+    flex-shrink: 0;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--fs-border);
+    background: var(--fs-surface-muted);
+    color: var(--fs-text-2);
+    font-size: 11.5px;
+    line-height: 1.5;
+}
+
+.sourceCode {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 14px 16px;
+    overflow: auto;
+    background: var(--fs-bg);
+    color: var(--fs-text);
+    font-family: 'Cascadia Mono', Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    tab-size: 2;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.sourceEmpty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    padding: 24px;
+    color: var(--fs-text-3);
+    font-size: 12px;
+    text-align: center;
+}
+
+/* 源码编辑区：等宽字体、无边框、内部滚动 */
+.sourceEditor {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    margin: 0;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    resize: none;
+    background: var(--fs-bg);
+    color: var(--fs-text);
+    font-family: 'Cascadia Mono', Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    tab-size: 2;
+    white-space: pre;
+    overflow: auto;
+    box-sizing: border-box;
+}
+
+.sourceFooter {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 8px;
+    padding: 9px 12px;
+    border-top: 1px solid var(--fs-border);
+    background: var(--fs-surface);
+}
+
+.sourceError {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--fs-danger);
+    font-size: 11.5px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-/* ---------- 右键上下文菜单 ----------
- * 视觉令牌与 SKY 主题上下文菜单（sky-context-menu.css）保持一致：
- * 白底、1px rgba(0,0,0,.15) 描边、--sky-radius 圆角、轻阴影、
- * 12px 字号、6px 12px 内边距、hover 为 rgba(0,0,0,.08) 叠加。
- * 菜单 Portal 到 body，故不会被窗口容器裁切。
- */
+.sourceButton {
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 14px;
+    border: 1px solid var(--fs-border);
+    border-radius: 7px;
+    background: var(--fs-surface);
+    color: var(--fs-text);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.sourceButton:hover {
+    border-color: var(--fs-border-strong);
+    background: var(--fs-hover);
+}
+
+.sourceButtonPrimary {
+    border-color: var(--fs-text);
+    background: var(--fs-text);
+    color: var(--fs-bg);
+}
+
+.sourceButtonPrimary:hover {
+    border-color: var(--fs-text);
+    background: var(--fs-text);
+    opacity: 0.86;
+}
+
+.sourceButton:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+/* ---------- 图片预览窗口 ---------- */
+.previewBody {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: var(--fs-surface);
+    color: var(--fs-text);
+}
+
+/* 预览底：纯色，避免透明图层与窗口背景叠加后出现底层内容透出 */
+.previewStage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 20px;
+    overflow: auto;
+    background: var(--fs-bg);
+}
+
+.previewImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: transparent;
+    filter: drop-shadow(0 8px 18px var(--fs-overlay));
+    user-select: none;
+}
+
+.previewEmpty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    padding: 24px;
+    color: var(--fs-text-3);
+    font-size: 12px;
+    text-align: center;
+}
+
+/* ---------- 重命名弹窗 ---------- */
+.renameLayer {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--fs-overlay);
+    pointer-events: auto;
+}
+
+.renameDialog {
+    box-sizing: border-box;
+    width: min(360px, 100%);
+    padding: 18px;
+    color: var(--fs-text);
+    background: var(--fs-surface-raised);
+    border: 1px solid var(--fs-border-strong);
+    border-radius: 12px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.18);
+}
+
+.renameTitle {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.renameHint {
+    margin-top: 5px;
+    color: var(--fs-text-2);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.pathAlertMessage {
+    margin-top: 8px;
+    color: var(--fs-text);
+    font-size: 12px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.renameInput {
+    box-sizing: border-box;
+    width: 100%;
+    height: 34px;
+    margin-top: 14px;
+    padding: 0 10px;
+    color: var(--fs-text);
+    background: var(--fs-surface-muted);
+    border: 1px solid var(--fs-border-strong);
+    border-radius: 7px;
+    outline: none;
+    font: inherit;
+    font-size: 13px;
+    transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.renameInput:focus {
+    background: var(--fs-surface);
+    border-color: var(--fs-focus);
+}
+
+.renameActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.renameCancel,
+.renameConfirm {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 7px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.renameCancel {
+    color: var(--fs-text);
+    background: var(--fs-surface-muted);
+    border: 1px solid var(--fs-border);
+}
+
+.renameCancel:hover {
+    background: var(--fs-hover);
+}
+
+.renameCancel:focus:not(:focus-visible),
+.renameConfirm:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.renameCancel:focus-visible,
+.renameConfirm:focus-visible {
+    outline: 2px solid var(--fs-focus);
+    outline-offset: 2px;
+}
+
+.renameConfirm {
+    color: var(--fs-surface);
+    background: var(--fs-focus);
+    border: 1px solid var(--fs-focus);
+}
+
+.renameConfirm:hover {
+    opacity: 0.88;
+}
+
+.renameConfirm:disabled {
+    opacity: 0.42;
+    cursor: default;
+}
+
+/* 删除确认：危险动作用中性色底 + 低饱和红字，不用大面积红色 */
+.renameConfirmDanger {
+    border-color: var(--fs-danger);
+    background: var(--fs-danger);
+    color: var(--fs-surface);
+}
+
+.renameConfirmDanger:hover {
+    opacity: 0.9;
+}
+
+/* ---------- 属性窗口 ---------- */
+.propertiesBody {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    padding: 16px 18px 14px;
+    background: var(--fs-surface);
+    color: var(--fs-text);
+    font-size: 12.5px;
+}
+
+/* 属性窗口里的 padding / border 都算进高度，否则底部按钮会被窗口裁掉 */
+.propertiesBody,
+.propertiesBody * {
+    box-sizing: border-box;
+}
+
+.propertiesHeader {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.propertiesThumb,
+.propertiesThumbPlaceholder {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border: 1px solid var(--fs-border);
+    border-radius: 9px;
+    background: var(--fs-surface-muted);
+}
+
+.propertiesThumb {
+    object-fit: contain;
+}
+
+.propertiesHeading {
+    min-width: 0;
+}
+
+.propertiesName {
+    overflow: hidden;
+    color: var(--fs-text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.propertiesType {
+    margin-top: 2px;
+    overflow: hidden;
+    color: var(--fs-text-2);
+    font-size: 11.5px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.propertiesDivider {
+    height: 1px;
+    flex-shrink: 0;
+    margin: 14px 0 12px;
+    background: var(--fs-border);
+}
+
+.propertiesList {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    flex-direction: column;
+    gap: 8px;
+    overflow: auto;
+    scrollbar-width: thin;
+}
+
+.propertiesRow {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 18px;
+}
+
+.propertiesLabel {
+    flex: 0 0 72px;
+    color: var(--fs-text-2);
+    font-size: 11.5px;
+    line-height: 1.5;
+}
+
+.propertiesValue {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--fs-text);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.propertiesValueMono {
+    font-family: 'Cascadia Mono', Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.propertiesFooter {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: flex-end;
+    margin-top: 14px;
+}
+
+.propertiesButton {
+    min-width: 76px;
+    height: 30px;
+    padding: 0 14px;
+    border: 1px solid var(--fs-border-strong);
+    border-radius: 7px;
+    background: var(--fs-surface-muted);
+    color: var(--fs-text);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.propertiesButton:hover {
+    background: var(--fs-hover);
+}
+
+.propertiesButton:focus-visible {
+    outline: 2px solid var(--fs-focus);
+    outline-offset: 2px;
+}
+
+/* ---------- 右键上下文菜单 ---------- */
 .menuLayer {
     position: fixed;
     z-index: 1000;
@@ -272,19 +1471,19 @@
 
 .contextMenu {
     box-sizing: border-box;
-    min-width: 200px;
+    min-width: 190px;
     max-width: 280px;
-    padding: 4px;
+    padding: 5px;
     margin: 0;
 
-    border: 1px solid rgba(0, 0, 0, 0.15);
-    border-radius: var(--sky-radius, 8px);
-    background: #ffffff;
-    box-shadow: 0 0 5px 1px rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--fs-border-strong);
+    border-radius: 10px;
+    background: var(--fs-surface-raised);
+    box-shadow: 0 10px 26px var(--fs-overlay);
 
+    color: var(--fs-text);
     font-size: 12px;
     text-align: left;
-    color: var(--text-primary, #575e75);
     user-select: none;
     animation: projectFsMenuIn 0.12s ease-out;
 }
@@ -306,23 +1505,77 @@
     align-items: center;
     gap: 8px;
 
-    padding: 6px 12px;
-    border-radius: var(--sky-radius, 6px);
+    padding: 7px 9px;
+    border-radius: 6px;
     white-space: nowrap;
     color: inherit;
     cursor: pointer;
-    transition: none;
+    transition: background-color 0.1s ease;
 }
 
 .menuItem:hover {
-    background: rgba(0, 0, 0, 0.08);
+    background: var(--fs-hover);
     color: inherit;
 }
 
+.menuItemWrapper {
+    position: relative;
+}
+
+.menuItemOpen {
+    background: var(--fs-hover);
+}
+
+.menuArrow {
+    flex-shrink: 0;
+    margin-left: 2px;
+    color: currentColor;
+    opacity: 0.55;
+}
+
+.submenuHost {
+    position: absolute;
+    top: -6px;
+    z-index: 2;
+}
+
+.submenuHostRight {
+    left: 100%;
+    padding-left: 4px;
+}
+
+.submenuHostLeft {
+    right: 100%;
+    padding-left: 0;
+    padding-right: 4px;
+}
+
+.submenuMenu {
+    position: relative;
+    min-width: 156px;
+    max-width: 240px;
+}
+
 .menuItemDisabled {
-    opacity: 0.5;
+    opacity: 0.4;
     color: inherit;
     cursor: default;
+}
+
+.menuItemDanger {
+    color: var(--fs-danger);
+}
+
+.menuItemDanger .menuIcon {
+    opacity: 0.85;
+}
+
+.menuItemDanger:hover {
+    background: var(--fs-hover);
+}
+
+.menuItemDanger.menuItemDisabled {
+    color: var(--fs-danger);
 }
 
 .menuItemDisabled:hover {
@@ -333,6 +1586,7 @@
 .menuIcon {
     flex-shrink: 0;
     color: currentColor;
+    opacity: 0.75;
 }
 
 .menuLabel {
@@ -345,12 +1599,255 @@
     height: 0;
     padding: 0;
     margin: 4px 0;
-    border-top: 1px solid rgba(0, 0, 0, 0.15);
+    border-top: 1px solid var(--fs-border);
 }
 
-.emptyHint {
-    padding: 7px 0;
-    font-size: 11px;
-    color: var(--text-secondary, #9aa0ab);
-    font-style: italic;
+/* 窄窗口：优先保留名称与大小，隐藏类型列并收窄导航窗格 */
+/* ---------- 背包、回收站内嵌分类 ---------- */
+.navShortcut {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 30px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--fs-text-2);
+    font: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: default;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.navShortcut:hover {
+    background: var(--fs-hover);
+    color: var(--fs-text);
+}
+
+.navShortcutActive,
+.navShortcutActive:hover {
+    background: var(--fs-selected);
+    color: var(--fs-text);
+    font-weight: 600;
+}
+
+.navShortcutIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--fs-icon);
+}
+
+.navShortcutActive .navShortcutIcon {
+    color: var(--fs-text);
+}
+
+.navShortcut .navTreeName {
+    flex: 1 1 auto;
+}
+
+.navShortcutCount {
+    flex: 0 0 auto;
+    min-width: 20px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--fs-surface-muted);
+    color: var(--fs-text-3);
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.navShortcutDivider {
+    height: 1px;
+    margin: 6px 4px;
+    background: var(--fs-border);
+}
+
+.sectionPane {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.sectionFilterBar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--fs-border);
+    background: var(--fs-surface);
+}
+
+.sectionTabs {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.sectionTab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--fs-text-2);
+    font: inherit;
+    font-size: 11.5px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: default;
+    transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.sectionTab:hover {
+    background: var(--fs-hover);
+    color: var(--fs-text);
+}
+
+.sectionTabActive,
+.sectionTabActive:hover {
+    border-color: var(--fs-selected-border);
+    background: var(--fs-selected);
+    color: var(--fs-text);
+    font-weight: 600;
+}
+
+.sectionTabCount {
+    min-width: 16px;
+    padding: 1px 4px;
+    border-radius: 999px;
+    background: var(--fs-surface-muted);
+    color: var(--fs-text-3);
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.sectionTabActive .sectionTabCount {
+    background: var(--fs-surface);
+    color: var(--fs-text-2);
+}
+
+.sectionFilterActions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    margin-left: auto;
+}
+
+.sectionAction {
+    max-width: 220px;
+    margin-top: 6px;
+    padding: 5px 11px;
+    border: 1px solid var(--fs-border-strong);
+    border-radius: 6px;
+    background: var(--fs-surface);
+    color: var(--fs-text);
+    font: inherit;
+    font-size: 11.5px;
+    cursor: default;
+    transition: background-color 0.12s ease;
+}
+
+.sectionAction:hover {
+    background: var(--fs-hover);
+}
+
+.sectionRowWrap {
+    display: flex;
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+}
+
+.sectionSpinning {
+    animation: projectFsSpin 1s linear infinite;
+}
+
+@keyframes projectFsSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* 回收站面板复用自身 windowBody 样式，铺满文件管理器右侧内容区 */
+.contentPane > [data-sky-fs-trash-pane] {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    height: auto;
+}
+
+@media (max-width: 680px) {
+    .typeColumn {
+        display: none;
+    }
+
+    .columnHeader,
+    .fileRow {
+        grid-template-columns: minmax(0, 1fr) 70px;
+    }
+
+    .navPane {
+        width: 156px;
+    }
+
+    .searchBox {
+        width: 120px;
+    }
+
+    .breadcrumb {
+        max-width: 100px;
+    }
+
+    .workspacePane {
+        padding: 16px 16px 20px;
+    }
+
+    .workspaceGrid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .workspaceCount {
+        display: none;
+    }
+
+    .workspaceSubtitle {
+        white-space: normal;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toolbarButton,
+    .breadcrumb,
+    .navItem,
+    .fileRow,
+    .projectCard,
+    .sourceButton {
+        transition: none;
+    }
+
+    .projectBusyDot {
+        animation: none;
+    }
 }

@@ -12,7 +12,15 @@
     height: 64px;
     border-radius: 50%;
     border: 6px solid;
-    border-color: $looks-secondary transparent $looks-secondary transparent;
+    /* 主题色优先用 applyGuiColors 派生的 --sky-accent（深色模式会自动提亮）；
+       早期加载阶段变量尚未写入时回退到 --looks-secondary，最后兜底 SKY 主题蓝。
+       不能只写 var(--looks-secondary) 而不给 fallback，否则启动首帧会退回
+       currentColor，在深色模式下就是一圈灰色。 */
+    border-color:
+        var(--sky-accent, var(--looks-secondary, #4083fb))
+        transparent
+        var(--sky-accent, var(--looks-secondary, #4083fb))
+        transparent;
     animation: spinner 1.2s linear infinite;
 }
 @keyframes spinner {

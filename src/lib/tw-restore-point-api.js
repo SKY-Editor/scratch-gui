@@ -1,5 +1,25 @@
-import JSZip from '@turbowarp/jszip';
 import {base64ToArrayBuffer} from './tw-base64-utils';
+import {getItem as getStorageItem} from './utils/safe-storage.js';
+import {
+    PROJECT_KIND,
+    PROJECT_KIND_LABELS,
+    detectProjectKindFromProjectData,
+    getProjectKindFromRuntime,
+    normalizeProjectKind
+} from './project-formats/export-options';
+import JSZip from '@turbowarp/jszip';
+
+const formatRestoreKindMismatch = (targetKind, currentKind) => {
+    const targetLabel = PROJECT_KIND_LABELS[targetKind];
+    const currentLabel = PROJECT_KIND_LABELS[currentKind];
+    if (targetKind === PROJECT_KIND.HYBRID) {
+        return `无法恢复：该还原点为混合项目，当前项目为 ${currentLabel}。`;
+    }
+    if (currentKind === PROJECT_KIND.HYBRID) {
+        return `无法恢复：该还原点为 ${targetLabel}，当前项目为混合项目。`;
+    }
+    return `无法恢复：该还原点为 ${targetLabel}，当前项目为 ${currentLabel}。`;
+};
 
 const TYPE_AUTOMATIC = 0;
 const TYPE_MANUAL = 1;
@@ -17,6 +37,7 @@ const TYPE_MANUAL = 1;
  * @property {number} thumbnailSize Thumbnail size in bytes
  * @property {number} thumbnailWidth
  * @property {number} thumbnailHeight
+ * @property {'2d'|'3d'|'hybrid'|''} projectKind 项目类型；旧缓存为空，读取时补识别
  * @property {Record<string, number>} assets maps md5exts to size in bytes
  */
 
@@ -78,7 +99,7 @@ const parseMetadata = obj => {
         obj = {};
     }
 
-    obj.title = typeof obj.title === 'string' ? obj.title : '?';
+    obj.title = typeof obj.title === 'string' && obj.title.trim() ? obj.title : '?';
     obj.created = typeof obj.created === 'number' ? obj.created : 0;
     obj.type = [TYPE_AUTOMATIC, TYPE_MANUAL].includes(obj.type) ? obj.type : TYPE_MANUAL;
 
@@ -87,6 +108,7 @@ const parseMetadata = obj => {
 
     obj.thumbnailWidth = typeof obj.thumbnailWidth === 'number' ? obj.thumbnailWidth : 480;
     obj.thumbnailHeight = typeof obj.thumbnailHeight === 'number' ? obj.thumbnailHeight : 360;
+    obj.projectKind = normalizeProjectKind(obj.projectKind);
 
     obj.assets = (obj.assets && typeof obj.assets === 'object') ? obj.assets : {};
     for (const [asestId, size] of Object.entries(obj.assets)) {
@@ -268,25 +290,49 @@ const removeExtraneousRestorePoints = () => openDB().then(db => new Promise((res
 // eslint-disable-next-line valid-jsdoc
 /**
  * @param {VirtualMachine} vm scratch-vm instance
- * @returns {Promise<{type: string; data: ArrayBuffer;}>} Thumbnail data
+ * @returns {Promise<{type: string; data: ArrayBuffer;}|null>} Thumbnail data,
+ * or null when the renderer cannot produce a snapshot (never rejects).
  */
 const generateThumbnail = vm => new Promise(resolve => {
     // Piggyback off of the next draw if we can, otherwise just force it to render
     const drawTimeout = setTimeout(() => {
-        vm.renderer.draw();
+        if (vm.renderer && typeof vm.renderer.draw === 'function') {
+            vm.renderer.draw();
+        }
     }, 100);
+
+    if (!vm.renderer || typeof vm.renderer.requestSnapshot !== 'function') {
+        clearTimeout(drawTimeout);
+        resolve(null);
+        return;
+    }
+
+    // The renderer may never call back (e.g. a hidden/headless canvas or a
+    // paused WebGL context). Restore-point creation -- and therefore
+    // collaboration onboarding, which awaits it before applying the host's
+    // project -- must never hang on the thumbnail, so settle with null after
+    // a grace period.
+    const snapshotTimeout = setTimeout(() => {
+        clearTimeout(drawTimeout);
+        resolve(null);
+    }, 5000);
 
     vm.renderer.requestSnapshot(dataURL => {
         clearTimeout(drawTimeout);
+        clearTimeout(snapshotTimeout);
 
-        const index = dataURL.indexOf(',');
-        const base64 = dataURL.substring(index + 1);
-        const arrayBuffer = base64ToArrayBuffer(base64);
-        const type = 'image/png';
-        resolve({
-            type,
-            data: arrayBuffer
-        });
+        try {
+            const index = dataURL.indexOf(',');
+            const base64 = dataURL.substring(index + 1);
+            const arrayBuffer = base64ToArrayBuffer(base64);
+            const type = 'image/png';
+            resolve({
+                type,
+                data: arrayBuffer
+            });
+        } catch (error) {
+            resolve(null);
+        }
     });
 });
 
@@ -308,10 +354,26 @@ const createRestorePoint = (
     if (projectAssetIDs.length === 0) {
         throw new Error('There are no assets in this project');
     }
+    // 缓存时就把项目类型写进元数据，恢复与下载都依据它做限制。
+    const projectKind = detectProjectKindFromProjectData(jsonData);
+
+    // Signal start of restore point creation (pauses sync)
+    vm.emit('RESTORE_POINT_START');
 
     generateThumbnail(vm).then(thumbnailData => {
+        if (!thumbnailData) {
+            // Renderer unavailable; a 1x1 transparent PNG keeps the restore
+            // point valid and non-zero-sized.
+            thumbnailData = {
+                type: 'image/png',
+                data: base64ToArrayBuffer(
+                    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+                )
+            };
+        }
         const transaction = db.transaction(ALL_STORES, 'readwrite');
         transaction.onerror = event => {
+            vm.emit('RESTORE_POINT_END'); // Ensure end is emitted on error
             rejectTransaction(new Error(`Creating restore point: ${event.target.error}`));
         };
 
@@ -323,6 +385,7 @@ const createRestorePoint = (
             const thumbnailStore = transaction.objectStore(THUMBNAIL_STORE);
             const request = thumbnailStore.add(thumbnailData, generatedId);
             request.onsuccess = () => {
+                vm.emit('RESTORE_POINT_END');
                 resolveTransaction();
             };
         };
@@ -370,13 +433,16 @@ const createRestorePoint = (
 
             /** @type {Metadata} */
             const metadata = {
-                title,
+                // Normalize blank titles (e.g. the initial ' ' project title)
+                // so they never end up stored as whitespace-only strings.
+                title: (typeof title === 'string' && title.trim()) ? title.trim() : '?',
                 created: Math.round(Date.now() / 1000),
                 type,
                 projectSize: jsonData.byteLength,
                 thumbnailSize: thumbnailData.data.byteLength,
                 thumbnailWidth: vm.runtime.stageWidth,
                 thumbnailHeight: vm.runtime.stageHeight,
+                projectKind,
                 assets: assetSizeData
             };
 
@@ -391,6 +457,14 @@ const createRestorePoint = (
         writeMetadata();
     });
 }));
+
+const createSafetyRestorePoint = (vm, title) => Promise.resolve()
+    .then(() => createRestorePoint(vm, title || '?', TYPE_AUTOMATIC))
+    .then(() => removeExtraneousRestorePoints())
+    .catch(error => {
+        // eslint-disable-next-line no-console
+        console.warn('Could not create safety restore point', error);
+    });
 
 /**
  * @param {number} id the restore point's ID
@@ -438,7 +512,8 @@ const deleteAllRestorePoints = () => openDB().then(db => new Promise((resolveTra
 
 /**
  * @param {number} id the restore point's ID
- * @returns {Promise<{title: string, blob: Blob}>} Resolves with compressed project data and title.
+ * @returns {Promise<{title: string, blob: Blob, projectKind: '2d'|'3d'|'hybrid'}>}
+ * Resolves with compressed project data, title, and detected project kind.
  */
 const exportRestorePoint = async id => {
     const db = await openDB();
@@ -456,7 +531,7 @@ const exportRestorePoint = async id => {
         const request = metadataStore.get(id);
         request.onsuccess = () => {
             if (request.result) {
-                resolve(request.result);
+                resolve(parseMetadata(request.result));
             } else {
                 reject(new Error(`Restore point metadata ${id} does not exist`));
             }
@@ -526,6 +601,10 @@ const exportRestorePoint = async id => {
     const metadata = await getMetadata();
     const projectJSON = await getProjectJSON();
     const assets = await getAssets(Object.keys(metadata.assets));
+    // 以缓存里的 project.json 为准，兼容尚未写入 projectKind 的旧还原点。
+    const projectKind = detectProjectKindFromProjectData(projectJSON) ||
+        normalizeProjectKind(metadata.projectKind) ||
+        PROJECT_KIND.TWO_D;
 
     const zip = new JSZip();
     zip.file('project.json', projectJSON);
@@ -540,9 +619,84 @@ const exportRestorePoint = async id => {
 
     return {
         title: metadata.title,
-        blob
+        blob,
+        projectKind
     };
 };
+
+/**
+ * Collect all asset md5exts from a project JSON by scanning targets' costumes and sounds.
+ * @param {object} projectJSON Parsed project JSON
+ * @returns {string[]} Array of md5ext strings (e.g. "abc123def456.png")
+ */
+const collectAssetMd5exts = projectJSON => {
+    const md5exts = new Set();
+    const targets = projectJSON.targets || [];
+    for (const target of targets) {
+        const costumes = target.costumes || [];
+        for (const costume of costumes) {
+            // The sb3 serialized JSON uses 'md5ext' as the key,
+            // while the runtime object uses 'md5'.
+            const md5 = costume.md5 || costume.md5ext;
+            if (md5) {
+                md5exts.add(md5);
+            }
+        }
+        const sounds = target.sounds || [];
+        for (const sound of sounds) {
+            const md5 = sound.md5 || sound.md5ext;
+            if (md5) {
+                md5exts.add(md5);
+            }
+        }
+    }
+    // Collect font assets from customFonts
+    const customFonts = projectJSON.customFonts || [];
+    for (const font of customFonts) {
+        if (!font.system && typeof font.md5ext === 'string') {
+            md5exts.add(font.md5ext);
+        }
+    }
+    return Array.from(md5exts);
+};
+
+/**
+ * Load all assets from IndexedDB in a single transaction.
+ * @param {IDBDatabase} db IndexedDB database
+ * @param {string[]} md5exts Asset md5exts to fetch
+ * @returns {Promise<Map<string, Uint8Array>>} Map of md5ext to asset data
+ */
+const loadAllAssetsFromDB = (db, md5exts) => new Promise((resolve, reject) => {
+    if (md5exts.length === 0) {
+        resolve(new Map());
+        return;
+    }
+
+    const transaction = db.transaction([ASSET_STORE], 'readonly');
+    const assetStore = transaction.objectStore(ASSET_STORE);
+    const assetMap = new Map();
+    let completed = 0;
+    let hasError = false;
+
+    for (const md5ext of md5exts) {
+        const request = assetStore.get(md5ext);
+        request.onsuccess = () => {
+            if (request.result) {
+                assetMap.set(md5ext, request.result);
+            }
+            completed++;
+            if (completed === md5exts.length && !hasError) {
+                resolve(assetMap);
+            }
+        };
+        request.onerror = () => {
+            if (!hasError) {
+                hasError = true;
+                reject(new Error(`Failed to load restore point asset: ${md5ext}`));
+            }
+        };
+    }
+});
 
 /**
  * @param {VirtualMachine} vm scratch-vm instance
@@ -551,35 +705,6 @@ const exportRestorePoint = async id => {
  */
 const loadRestorePoint = (vm, id) => openDB().then(db => new Promise((resolveProject, rejectProject) => {
     const storage = vm.runtime.storage;
-
-    // In-memory helper is 100, web helper is -100, we want to be in the middle somewhere
-    const PRIORITY = 50;
-    const storageHelper = {
-        load: (assetType, assetId, dataFormat) => new Promise((resolveFetch, rejectFetch) => {
-            const transaction = db.transaction([ASSET_STORE], 'readonly');
-            transaction.onerror = event => {
-                rejectFetch(new Error(`Loading restore point asset: ${event.target.error}`));
-            };
-
-            const md5ext = `${assetId}.${dataFormat}`;
-            const assetStore = transaction.objectStore(ASSET_STORE);
-            const request = assetStore.get(md5ext);
-            request.onsuccess = () => {
-                if (request.result) {
-                    const asset = storage.createAsset(assetType, dataFormat, request.result, assetId, false);
-                    resolveFetch(asset);
-                } else {
-                    rejectFetch(new Error(`Restore point asset ${md5ext} does not exist`));
-                }
-            };
-        })
-    };
-    storage.addHelper(storageHelper, PRIORITY);
-
-    const cleanup = () => {
-        // No clean API for removing storage helpers yet
-        storage._helpers = storage._helpers.filter(i => i.helper !== storageHelper);
-    };
 
     const loadProjectJSON = () => {
         const transaction = db.transaction([PROJECT_STORE], 'readonly');
@@ -590,8 +715,66 @@ const loadRestorePoint = (vm, id) => openDB().then(db => new Promise((resolvePro
         const projectStore = transaction.objectStore(PROJECT_STORE);
         const request = projectStore.get(id);
         request.onsuccess = () => {
-            if (request.result) {
-                vm.loadProject(request.result)
+            if (!request.result) {
+                rejectProject(new Error(`Restore point project ${id} does not exist`));
+                return;
+            }
+
+            const projectJSON = request.result;
+            let parsedProject;
+
+            // Parse the project JSON to discover asset IDs, then load all assets
+            // in a single IndexedDB transaction instead of one transaction per asset.
+            // This dramatically reduces load time for projects with many assets.
+            try {
+                if (typeof projectJSON === 'string') {
+                    parsedProject = JSON.parse(projectJSON);
+                } else if (projectJSON instanceof ArrayBuffer || ArrayBuffer.isView(projectJSON)) {
+                    // projectJSON is stored as a Uint8Array (from TextEncoder.encode),
+                    // so it needs to be decoded to string before parsing.
+                    const decoder = new TextDecoder();
+                    parsedProject = JSON.parse(decoder.decode(projectJSON));
+                } else {
+                    parsedProject = projectJSON;
+                }
+            } catch (e) {
+                rejectProject(new Error('Failed to parse restore point project JSON'));
+                return;
+            }
+
+            const targetKind = detectProjectKindFromProjectData(parsedProject);
+            const currentKind = getProjectKindFromRuntime(vm && vm.runtime);
+            if (targetKind !== currentKind) {
+                rejectProject(new Error(formatRestoreKindMismatch(targetKind, currentKind)));
+                return;
+            }
+
+            const md5exts = collectAssetMd5exts(parsedProject);
+
+            loadAllAssetsFromDB(db, md5exts).then(assetMap => {
+                const PRIORITY = 50;
+                const storageHelper = {
+                    load: (assetType, assetId, dataFormat) => {
+                        const md5ext = `${assetId}.${dataFormat}`;
+                        const data = assetMap.get(md5ext);
+                        if (data) {
+                            return Promise.resolve(
+                                storage.createAsset(assetType, dataFormat, data, assetId, false)
+                            );
+                        }
+                        // Asset not found in the preloaded map; fall through to
+                        // lower-priority helpers (e.g. web store).
+                        return null;
+                    }
+                };
+                storage.addHelper(storageHelper, PRIORITY);
+
+                const cleanup = () => {
+                    storage._helpers = storage._helpers.filter(i => i.helper !== storageHelper);
+                };
+
+                vm.quit();
+                vm.loadProject(projectJSON)
                     .then(() => {
                         cleanup();
                         resolveProject();
@@ -600,14 +783,10 @@ const loadRestorePoint = (vm, id) => openDB().then(db => new Promise((resolvePro
                         cleanup();
                         rejectProject(error);
                     });
-            } else {
-                cleanup();
-                rejectProject(new Error(`Restore point project ${id} does not exist`));
-            }
+            });
         };
     };
 
-    vm.quit();
     loadProjectJSON();
 }));
 
@@ -616,7 +795,7 @@ const loadRestorePoint = (vm, id) => openDB().then(db => new Promise((resolvePro
  * @returns {Promise<{totalSize: number; restorePoints: Array<Manifest & {id: number}>}>} Restore point information.
  */
 const getAllRestorePoints = () => openDB().then(db => new Promise((resolve, reject) => {
-    const transaction = db.transaction([METADATA_STORE], 'readonly');
+    const transaction = db.transaction([METADATA_STORE, PROJECT_STORE], 'readonly');
     transaction.onerror = event => {
         reject(new Error(`Getting all restore points: ${event.target.error}`));
     };
@@ -628,6 +807,7 @@ const getAllRestorePoints = () => openDB().then(db => new Promise((resolve, reje
     let totalSize = 0;
 
     const metadataStore = transaction.objectStore(METADATA_STORE);
+    const projectStore = transaction.objectStore(PROJECT_STORE);
     const request = metadataStore.openCursor(null, 'prev');
     request.onsuccess = () => {
         const cursor = request.result;
@@ -646,12 +826,60 @@ const getAllRestorePoints = () => openDB().then(db => new Promise((resolve, reje
             }
 
             cursor.continue();
-        } else {
+            return;
+        }
+
+        // 旧版本的还原点没有 projectKind：读取缓存里的 project.json 补识别，
+        // 并写回元数据，后续列出/下载直接使用，不必反复解析大工程。
+        const missingKind = restorePoints.filter(point => !point.projectKind);
+        if (missingKind.length === 0) {
             resolve({
                 totalSize,
                 restorePoints
             });
+            return;
         }
+
+        let remaining = missingKind.length;
+        let finished = false;
+        const finish = () => {
+            if (finished) return;
+            finished = true;
+            missingKind.forEach(point => {
+                if (!point.projectKind) point.projectKind = PROJECT_KIND.TWO_D;
+            });
+            try {
+                const writeTransaction = db.transaction([METADATA_STORE], 'readwrite');
+                const store = writeTransaction.objectStore(METADATA_STORE);
+                missingKind.forEach(point => {
+                    const metadata = Object.assign({}, point);
+                    delete metadata.id;
+                    try {
+                        store.put(metadata, point.id);
+                    } catch (e) {
+                        // 单条写回失败不影响列表返回
+                    }
+                });
+                writeTransaction.oncomplete = () => resolve({totalSize, restorePoints});
+                writeTransaction.onerror = () => resolve({totalSize, restorePoints});
+                writeTransaction.onabort = () => resolve({totalSize, restorePoints});
+            } catch (e) {
+                resolve({totalSize, restorePoints});
+            }
+        };
+
+        missingKind.forEach(point => {
+            const kindRequest = projectStore.get(point.id);
+            kindRequest.onsuccess = () => {
+                point.projectKind = detectProjectKindFromProjectData(kindRequest.result);
+                remaining -= 1;
+                if (remaining === 0) finish();
+            };
+            kindRequest.onerror = () => {
+                remaining -= 1;
+                if (remaining === 0) finish();
+            };
+        });
     };
 }));
 
@@ -699,7 +927,7 @@ const INTERVAL_STORAGE_KEY = 'tw:restore-point-interval';
 
 const readInterval = () => {
     try {
-        const stored = localStorage.getItem(INTERVAL_STORAGE_KEY);
+        const stored = getStorageItem(INTERVAL_STORAGE_KEY);
         if (stored) {
             const number = +stored;
             if (Number.isFinite(number)) {
@@ -708,7 +936,7 @@ const readInterval = () => {
         }
 
         // TODO: this is temporary, remove it after enough has passed for people that care to have migrated
-        const addonSettings = localStorage.getItem('tw:addons');
+        const addonSettings = getStorageItem('tw:addons');
         if (addonSettings) {
             const parsedAddonSettings = JSON.parse(addonSettings);
             const addonObject = parsedAddonSettings['tw-disable-restore-points'];
@@ -735,6 +963,7 @@ export default {
     TYPE_MANUAL,
     getAllRestorePoints,
     createRestorePoint,
+    createSafetyRestorePoint,
     removeExtraneousRestorePoints,
     deleteRestorePoint,
     deleteAllRestorePoints,

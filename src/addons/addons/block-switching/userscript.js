@@ -1010,6 +1010,7 @@ export default async function ({ addon, console, msg }) {
           items.splice(insertBeforeIndex, 0, {
             enabled: true,
             text,
+            _skyMenuId: "convert-block",
             callback: menuCallbackFactory(block, opcodeData),
             separator: i === 0,
           });

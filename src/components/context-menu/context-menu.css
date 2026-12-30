@@ -37,6 +37,100 @@
     background: $error-primary;
 }
 
+.sub-menu {
+    min-width: 130px;
+    margin: 0;
+    z-index: $z-index-context-menu;
+}
+
+/* 自管二级菜单面板（不能复用 .context-menu：那个类带 pointer-events:none）
+   位置由 JS 写入 fixed 坐标：上沿对齐所属菜单项，与主菜单外沿留 4px 间距；
+   入场动画与右键主菜单 skyCtxMenuIn 完全一致（淡入 + 向下 6px 滑入）。 */
+@keyframes skySubMenuSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.sub-menu-panel {
+    position: fixed;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    min-width: 130px;
+    padding: 5px 0;
+    margin: 0;
+    font-size: 0.85rem;
+    text-align: left;
+    background-color: $ui-white;
+    border: 1px solid $ui-black-transparent;
+    border-radius: calc($space / 2);
+    box-shadow: 0 0 5px 1px $shadow;
+    pointer-events: auto;
+    animation: skySubMenuSlideIn 0.12s ease-out both;
+    z-index: $z-index-context-menu;
+}
+
+/* 悬停桥：鼠标穿过主菜单与二级菜单之间的 4px 间隙时不丢 hover */
+@media (prefers-reduced-motion: reduce) {
+    .sub-menu-panel {
+        animation: none;
+    }
+}
+
+.sub-menu-panel[data-side='right']::before,
+.sub-menu-panel[data-side='left']::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    pointer-events: auto;
+}
+
+.sub-menu-panel[data-side='right']::before {
+    right: 100%;
+}
+
+.sub-menu-panel[data-side='left']::before {
+    left: 100%;
+}
+
+.sub-menu-item {
+    position: relative;
+    padding-right: 28px !important;
+    cursor: pointer;
+}
+
+.sub-menu-item-left {
+    padding-right: 12px !important;
+    padding-left: 28px !important;
+}
+
+.sub-menu-item-left::after {
+    right: auto;
+    left: 10px;
+    transform: translateY(-50%) rotate(180deg);
+}
+
+.sub-menu-item::after {
+    content: '›';
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    font-size: 16px;
+    line-height: 1;
+    color: currentColor;
+    opacity: 0.65;
+    pointer-events: none;
+}
+
 /* --- SKY theme scoped overrides (TW keeps upstream values) --- */
 :global(html.sky-editor-theme) .context-menu {
     border-radius: var(--sky-radius);

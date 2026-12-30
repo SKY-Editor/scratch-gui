@@ -1,0 +1,67 @@
+/* 无边框桌面窗口的右上角控制区。
+   背景与文字直接跟随菜单栏（也就是编辑器主题色），不再写死品牌蓝。 */
+.controls {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 2147483647;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    box-sizing: border-box;
+    width: 138px;
+    height: 38px;
+    padding: 4px 6px;
+    background-color: var(--menu-bar-background, #4083fb);
+    background-image: var(--menu-bar-background-image, none);
+    color: var(--menu-bar-foreground, #ffffff);
+    box-shadow: inset 1px 0 0 color-mix(in srgb, currentColor 16%, transparent);
+    -webkit-app-region: no-drag;
+    user-select: none;
+}
+
+.control {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 40px;
+    height: 30px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background-color: color-mix(in srgb, currentColor 9%, transparent);
+    color: inherit;
+    cursor: default;
+    transition: background-color 120ms ease, color 120ms ease;
+    -webkit-app-region: no-drag;
+}
+
+.control:hover {
+    background-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.control:active {
+    background-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.control svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    pointer-events: none;
+}
+
+.close:hover {
+    background-color: #e81123;
+    color: #ffffff;
+}
+
+.close:active {
+    background-color: #c50f1f;
+    color: #ffffff;
+}

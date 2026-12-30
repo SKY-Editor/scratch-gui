@@ -32,6 +32,13 @@ const motion = function (isInitialSetup, isStage, targetId, colors, vanilla) {
                 </shadow>
             </value>
         </block>
+        <block type="motion_movegrids">
+            <value name="GRIDS">
+                <shadow type="math_number">
+                    <field name="NUM">1</field>
+                </shadow>
+            </value>
+        </block>
         <block type="motion_turnright">
             <value name="DEGREES">
                 <shadow type="math_number">
@@ -586,6 +593,16 @@ const sensing = function (isInitialSetup, isStage, targetId, colors, vanilla) {
         <block id="timer" type="sensing_timer"/>
         <block type="sensing_resettimer"/>
         ${blockSeparator}
+        <block id="deltatime" type="sensing_deltatime"/>
+        <block type="sensing_persecond">
+            <value name="VALUE">
+                <shadow type="math_number">
+                    <field name="NUM">100</field>
+                </shadow>
+            </value>
+        </block>
+        <block id="framerate" type="sensing_framerate"/>
+        ${blockSeparator}
         <block id="of" type="sensing_of">
             <value name="OBJECT">
                 <shadow id="sensing_of_object_menu" type="sensing_of_object_menu"/>
@@ -762,6 +779,17 @@ const operators = function (isInitialSetup, isStage, targetId, colors, vanilla) 
 };
 
 const strings = function (isInitialSetup, isStage, targetId, colors, vanilla) {
+    // Bilup 字符串分类在中文界面统一展示为「文本处理」；其他语言仍优先读取语言包。
+    const stringsCategoryName = (() => {
+        if (!LazyScratchBlocks.isLoaded()) return '文本处理';
+        const scratchMsgs = LazyScratchBlocks.get().ScratchMsgs;
+        if (!scratchMsgs) return '文本处理';
+        const locale = String(scratchMsgs.currentLocale_ || '');
+        if (locale.toLowerCase().startsWith('zh')) return '文本处理';
+        const fallback = 'Strings';
+        return (typeof scratchMsgs.translate === 'function' &&
+            scratchMsgs.translate('CATEGORY_STRINGS', fallback)) || fallback;
+    })();
     const apple = translate('OPERATORS_JOIN_APPLE', 'apple');
     const banana = translate('OPERATORS_JOIN_BANANA', 'banana');
     const letter = translate('OPERATORS_LETTEROF_APPLE', 'a');
@@ -778,7 +806,7 @@ const strings = function (isInitialSetup, isStage, targetId, colors, vanilla) {
         </value>`;
     return `
     <category
-        name="%{BKY_CATEGORY_STRINGS}"
+        name="${stringsCategoryName}"
         id="mwStrings"
         colour="${colors.primary}"
         secondaryColour="${colors.tertiary}">

@@ -14,6 +14,7 @@ import {setCloudHost, setCloudHostName} from '../../../../reducers/tw';
 import {SkyDropdownMenu} from '../../../../components/sky-popover/sky-popover.jsx';
 import check from '../../../../components/menu-bar/check.svg';
 import desktopIcon from '../../../../components/menu-bar/tw-desktop-icon.svg';
+import {t as skyT} from '../../lib/i18n.js';
 
 
 const CLOUD_HOST_SCRATCH = 'wss://clouddata.turbowarp.org';
@@ -258,7 +259,7 @@ const CloudServerTab = ({
                         <input
                             className={styles.cloudServerInput}
                             type="text"
-                            placeholder="我的服务器"
+                            placeholder={skyT("我的服务器")}
                             value={cloudHostName}
                             // eslint-disable-next-line react/jsx-no-bind
                             onChange={e => onSetCloudHostName(e.target.value)}

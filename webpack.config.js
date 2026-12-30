@@ -13,6 +13,8 @@ const postcssImport = require('postcss-import');
 
 const STATIC_PATH = process.env.STATIC_PATH || '/static';
 const {APP_NAME} = require('./src/lib/brand');
+// 指向云盘本机网关（登录 / 令牌托管 / /api/v4 转发），只用于 devServer，不参与前端打包
+const {createPdriveDevMiddleware} = require('../skyeditor-pdrive/gateway.cjs');
 
 const root = process.env.ROOT || '';
 if (root.length > 0 && !root.endsWith('/')) {
@@ -154,6 +156,11 @@ const base = {
         // 在 onHeaders 阶段用 accepts(req) 协商，identity 命中 nocompress 分支），并加
         // Cache-Control: no-transform 双保险；其它静态资源的 gzip 压缩完全不受影响。
         before(app) {
+            // 指向云盘本机网关（../skyeditor-pdrive/gateway.cjs）。
+            // 前端以同源相对路径 /pdrive/* 调用；登录、令牌托管、自动续期都在网关里完成，
+            // access_token / refresh_token 只存在 devServer 进程内存中，不下发到页面。
+            // 必须挂在 proxy 之前：/pdrive 是自定义中间件，不走上游反代。
+            app.use('/pdrive', createPdriveDevMiddleware());
             app.use('/api/paas/v4', (req, res, next) => {
                 if (req.method === 'OPTIONS') {
                     res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
@@ -194,6 +201,9 @@ const base = {
             '@bilup/scratch-storage$': path.resolve(__dirname, 'node_modules/@turbowarp/scratch-storage/dist/node/scratch-storage.js'),
             '@bilup/scratch-svg-renderer$': path.resolve(__dirname, 'node_modules/@turbowarp/scratch-svg-renderer'),
             'rotur-sdk$': path.resolve('E:/秦始皇计划/第三方编辑器临时存放文件/Bilup/accounts-sdk/dist/index.js'),
+            // lib/git 移植：Bilup 直接用裸 `jszip`，SKY 只装了 @turbowarp/jszip（同源 fork），
+            // 用 alias 统一到已安装包，避免为一个纯工具库再装一份 jszip。
+            'jszip$': path.resolve(__dirname, 'node_modules/@turbowarp/jszip'),
             // bilup-ui 官方布局：just-bash 的 browser 入口（避免 Node 版 bundle 的 node:module 依赖）与 node:module 运行时探测 stub
             'just-bash$': path.resolve(__dirname, 'node_modules/just-bash/dist/bundle/browser.js'),
             'node:module': path.resolve(__dirname, 'src/bilup-ui/lib/generated/node-module-stub.js'),
@@ -252,6 +262,10 @@ const base = {
                 path.resolve(__dirname, 'src'),
                 // SKYEditor 账户模块（与 scratch-gui 平级仓库），经相对路径引用，需交由 Babel 转译
                 path.resolve(__dirname, '../skyeditor-account/src'),
+                // SKYEditor 自研绘图引擎（与 scratch-gui 平级仓库），经 file: 依赖软链进来
+                path.resolve(__dirname, '../skyeditor-paint/src'),
+                // resolve.symlinks=false 时模块路径保留在 node_modules 下，需再放行一份
+                path.resolve(__dirname, 'node_modules/skyeditor-paint/src'),
                 /node_modules[\\/]scratch-[^\\/]+[\\/]src/,
                 /node_modules[\\/]pify/,
                 /node_modules[\\/]@vernier[\\/]godirect/
@@ -328,7 +342,8 @@ module.exports = [
             'fullscreen': './src/playground/fullscreen.jsx',
             'embed': './src/playground/embed.jsx',
             'addon-settings': './src/playground/addon-settings.jsx',
-            'credits': './src/playground/credits/credits.jsx'
+            'credits': './src/playground/credits/credits.jsx',
+            'feedback': './src/playground/feedback.jsx'
         },
         output: {
             path: path.resolve(__dirname, 'build')
@@ -367,7 +382,7 @@ module.exports = [
                 chunks: ['editor'],
                 template: 'src/playground/index.ejs',
                 filename: 'editor.html',
-                title: `${APP_NAME} - Run Scratch projects faster`,
+                title: `${APP_NAME} - 愿此行，终抵群星`,
                 isEditor: true,
                 ...htmlWebpackPluginCommon
             }),
@@ -406,6 +421,13 @@ module.exports = [
                 title: `${APP_NAME} Credits`,
                 ...htmlWebpackPluginCommon
             }),
+            new HtmlWebpackPlugin({
+                chunks: ['feedback'],
+                template: 'src/playground/simple.ejs',
+                filename: 'feedback.html',
+                title: `反馈 - ${APP_NAME}`,
+                ...htmlWebpackPluginCommon
+            }),
             new CopyWebpackPlugin({
                 patterns: [
                     {
@@ -419,6 +441,27 @@ module.exports = [
                     {
                         from: 'static/skyeditor-agent.js',
                         to: 'static/skyeditor-agent.js',
+                        noErrorOnMissing: true
+                    },
+                    // SKYEditor扩展制作器（独立仓库 ../skyeditor-extensions-editor，零构建纯静态）：
+                    // 生产构建时整包拷到 build/static/skyeditor-extensions-editor，
+                    // 供「扩展库 → 制作扩展」独立窗口的 iframe 与「在新标签页打开」加载
+                    // （前端固定请求 /static/skyeditor-extensions-editor/...）。
+                    {
+                        from: path.resolve(__dirname, '../skyeditor-extensions-editor'),
+                        to: 'static/skyeditor-extensions-editor',
+                        globOptions: {
+                            ignore: ['.git/**', 'scripts/**', '**/*.md', '**/.gitignore']
+                        },
+                        noErrorOnMissing: true
+                    },
+                    // SKY 声音 / MIDI 音乐编辑器（移植自 Gandi3 sound2，源码 ../sky-sound-editor，
+                    // Vite 构建产物在 dist；拷它的 dist 到 build/static/sky-sound-editor），
+                    // 供「声音」标签页用同源 iframe 加载（前端固定请求
+                    // /static/sky-sound-editor/index.html）。
+                    {
+                        from: path.resolve(__dirname, '../sky-sound-editor/dist'),
+                        to: 'static/sky-sound-editor',
                         noErrorOnMissing: true
                     }
                 ]

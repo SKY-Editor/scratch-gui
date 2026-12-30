@@ -7,6 +7,7 @@ import VM from 'scratch-vm';
 import {injectIntl, intlShape} from 'react-intl';
 
 import ErrorBoundaryHOC from '../lib/error-boundary-hoc.jsx';
+import SkyScrollScope from '../components/sky-scrollbar/sky-scrollbar-scope.jsx';
 import {
     getIsError,
     getIsShowingProject
@@ -17,6 +18,8 @@ import {
     COSTUMES_TAB_INDEX,
     SOUNDS_TAB_INDEX
 } from '../reducers/editor-tab';
+import {PROJECT_PAGE_PROJECT} from '../reducers/project-page';
+import {setProjectTitle} from '../reducers/project-title';
 
 import {
     closeCostumeLibrary,
@@ -26,6 +29,7 @@ import {
 } from '../reducers/modals';
 
 import FontLoaderHOC from '../lib/font-loader-hoc.jsx';
+import {activateSoundsPage} from '../lib/sky-music-entry.js';
 import LocalizationHOC from '../lib/localization-hoc.jsx';
 import SBFileUploaderHOC from '../lib/sb-file-uploader-hoc.jsx';
 import ProjectFetcherHOC from '../lib/project-fetcher-hoc.jsx';
@@ -110,17 +114,25 @@ class GUI extends React.Component {
             ...componentProps
         } = this.props;
         return (
-            <GUIComponent
-                loading={fetchingProject || isLoading || loadingStateVisible}
-                {...componentProps}
-            >
-                {children}
-            </GUIComponent>
+            <React.Fragment>
+                <GUIComponent
+                    loading={fetchingProject || isLoading || loadingStateVisible}
+                    {...componentProps}
+                >
+                    {children}
+                </GUIComponent>
+                {/* SKYEditor：页面级滚动条统一接管。
+                    只在首页 / 项目选择页启用；项目编辑页的 DOM 由 Blockly、
+                    舞台和插件高频更新，页面级全量扫描会造成整页卡顿。
+                    窗口内滚动条仍由 win11-window 自己负责。 */}
+                <SkyScrollScope enabled={this.props.activePage !== PROJECT_PAGE_PROJECT} />
+            </React.Fragment>
         );
     }
 }
 
 GUI.propTypes = {
+    activePage: PropTypes.string,
     assetHost: PropTypes.string,
     children: PropTypes.node,
     cloudHost: PropTypes.string,
@@ -158,6 +170,7 @@ GUI.defaultProps = {
 const mapStateToProps = state => {
     const loadingState = state.scratchGui.projectState.loadingState;
     return {
+        activePage: state.scratchGui.projectPage.activePage,
         activeTabIndex: state.scratchGui.editorTab.activeTabIndex,
         alertsVisible: state.scratchGui.alerts.visible,
         backdropLibraryVisible: state.scratchGui.modals.backdropLibrary,
@@ -176,6 +189,7 @@ const mapStateToProps = state => {
         loadingStateVisible: state.scratchGui.modals.loadingProject,
         projectId: state.scratchGui.projectState.projectId,
         soundsTabVisible: state.scratchGui.editorTab.activeTabIndex === SOUNDS_TAB_INDEX,
+        soundRecorderVisible: state.scratchGui.modals.soundRecorder,
         targetIsStage: (
             state.scratchGui.targets.stage &&
             state.scratchGui.targets.stage.id === state.scratchGui.targets.editingTarget
@@ -196,10 +210,12 @@ const mapDispatchToProps = dispatch => ({
     onExtensionButtonClick: () => dispatch(openExtensionLibrary()),
     onActivateTab: tab => dispatch(activateTab(tab)),
     onActivateCostumesTab: () => dispatch(activateTab(COSTUMES_TAB_INDEX)),
-    onActivateSoundsTab: () => dispatch(activateTab(SOUNDS_TAB_INDEX)),
+    // SKYEditor 主题下「声音」页已替换为音乐编辑器窗口：打开声音页统一走音乐窗口入口
+    onActivateSoundsTab: () => activateSoundsPage(dispatch),
     onRequestCloseBackdropLibrary: () => dispatch(closeBackdropLibrary()),
     onRequestCloseCostumeLibrary: () => dispatch(closeCostumeLibrary()),
-    onRequestCloseTelemetryModal: () => dispatch(closeTelemetryModal())
+    onRequestCloseTelemetryModal: () => dispatch(closeTelemetryModal()),
+    onSetProjectTitle: title => dispatch(setProjectTitle(title))
 });
 
 const ConnectedGUI = injectIntl(connect(

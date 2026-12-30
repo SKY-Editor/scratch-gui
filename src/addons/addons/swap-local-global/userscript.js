@@ -381,6 +381,7 @@ export default async function ({ addon, msg, console }) {
           items.push({
             enabled: true,
             separator: true,
+            _skyMenuId: "convert-variable-scope",
             text: msg(`to-${variable.isLocal ? "global" : "local"}`),
             callback: () => convertVariable(variable, !variable.isLocal, variable.isCloud),
           });

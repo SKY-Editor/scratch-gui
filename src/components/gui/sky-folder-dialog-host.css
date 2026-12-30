@@ -1,0 +1,123 @@
+/* 文件夹弹窗内容：中性色、纯色，窗口外壳由 ThemedWindow 提供。 */
+.root {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+    padding: 18px 20px 16px;
+    background: transparent;
+    color: #3d4148;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.message {
+    flex: 0 1 auto;
+    min-height: 0;
+    margin-bottom: 12px;
+    line-height: 1.6;
+    overflow-y: auto;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    scrollbar-width: thin;
+}
+
+.input {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    border: 1px solid rgba(0, 0, 0, 0.18);
+    border-radius: 6px;
+    outline: none;
+    background: #ffffff;
+    color: #2f3238;
+    font-family: inherit;
+    font-size: 14px;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.input:focus {
+    border-color: #2f3238;
+    box-shadow: 0 0 0 2px rgba(47, 50, 56, 0.12);
+}
+
+.buttonRow {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 18px;
+}
+
+.cancelButton,
+.okButton {
+    min-width: 76px;
+    height: 34px;
+    box-sizing: border-box;
+    padding: 0 16px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 32px;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.cancelButton {
+    border-color: rgba(0, 0, 0, 0.16);
+    background: transparent;
+    color: #4b4f57;
+}
+
+.cancelButton:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.okButton {
+    background: #2f3238;
+    color: #ffffff;
+}
+
+.okButton:hover {
+    background: #1f2226;
+}
+
+:global(html[data-ui-dark='true']) .root {
+    color: #e6e8eb;
+}
+
+:global(html[data-ui-dark='true']) .input {
+    border-color: rgba(255, 255, 255, 0.2);
+    background: #26282c;
+    color: #f2f3f5;
+}
+
+:global(html[data-ui-dark='true']) .input:focus {
+    border-color: #e6e8eb;
+    box-shadow: 0 0 0 2px rgba(230, 232, 235, 0.16);
+}
+
+:global(html[data-ui-dark='true']) .cancelButton {
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #dcdfe4;
+}
+
+:global(html[data-ui-dark='true']) .cancelButton:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+:global(html[data-ui-dark='true']) .okButton {
+    background: #e8eaed;
+    color: #1d1f22;
+}
+
+:global(html[data-ui-dark='true']) .okButton:hover {
+    background: #ffffff;
+}

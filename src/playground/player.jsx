@@ -21,6 +21,10 @@ import React from 'react';
 import Interface from './render-interface.jsx';
 import render from './app-target.js';
 
+// 「查看作品页面」会先存下编辑器标签页会话再跳到本页：
+// 根组件必须同步挂载（插件依赖 AppState 在首帧就绪），
+// 会话由 Interface 在挂载后异步读出并载入快照；无会话时仍走 TurboWarp 首页。
 render(<Interface
     isPlayerOnly
+    skyPlayerLoadSession
 />);

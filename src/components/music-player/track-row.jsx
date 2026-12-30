@@ -17,6 +17,7 @@ const TrackRow = memo(function TrackRow ({
     track,
     index,
     displayIndex,
+    animationIndex,
     isActive,
     isPlaying,
     isFavorite,
@@ -36,6 +37,8 @@ const TrackRow = memo(function TrackRow ({
     return (
         <div
             className={isActive ? `${styles.track} ${styles.trackPlaying}` : styles.track}
+            style={{'--mp-row': Math.min(Number(animationIndex) || 0, 12)}}
+            data-music-player-context="track-row"
             onClick={() => onSelect(index)}
             onContextMenu={event => {
                 if (!onContextMenu) return;

@@ -1,0 +1,340 @@
+/* =======================================================================
+ * SKY Editor — 原生素材库窗口化样式（sky-native-library.css）
+ * ----------------------------------------------------------------------
+ * 作用对象：从库中选择「角色 / 造型 / 背景 / 声音（含音乐）」的四个弹层。
+ * 这些库原本是全屏 Modal（盖住整个编辑器），现改为 SKY 窗口内的
+ * 「分类胶囊 + 搜索 + 自适应卡片网格」排版。
+ *
+ * 与 sky-library.css 的分工：
+ *   - sky-library.css  → 扩展库 windowed（左侧竖向来源栏 + 长卡 + 安装按钮）
+ *   - 本文件          → 原生素材库 skyWindow（顶部胶囊分类 + 方形素材卡）
+ *
+ * JSX 里用的是字符串类名（sky-library-*），所以全部规则必须用 :global 包裹，
+ * 否则会被 CSS Modules 哈希成 sky-native-library_xxx 导致选择器失配。
+ * 库内既有元素（卡片 / 图片容器 / 名称）来自 library-item 模块，
+ * 用 [class*="library-item-xxx_"] 属性子串命中（哈希前缀稳定）。
+ * ====================================================================== */
+@import "../../css/units.css";
+@import "../../css/colors.css";
+
+:global(.sky-library-body) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+    color: #1b1f24;
+    font-family: inherit;
+    background: #ffffff;
+}
+
+/* ---------- 顶部工具条：分类胶囊 + 数量 + 搜索 ---------- */
+:global(.sky-library-toolbar) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 0 0 auto;
+    padding: 14px 18px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+    background: rgba(248, 250, 252, 0.9);
+}
+
+:global(.sky-library-tabs) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 2px;
+    scrollbar-width: thin;
+}
+
+/* 分类项：TagButton 本体（sky-tag-button 是 JSX 里挂上的全局类） */
+:global(.sky-library-body) :global(.sky-tag-button) {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: 32px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 14px !important;
+    margin: 0 !important;
+    border: 1px solid transparent !important;
+    border-radius: 999px !important;
+    background: rgba(15, 23, 42, 0.055) !important;
+    color: #5a6472 !important;
+    font-size: 13px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+:global(.sky-library-body) :global(.sky-tag-button):hover {
+    background: rgba(15, 23, 42, 0.1) !important;
+    color: #1b1f24 !important;
+}
+
+:global(.sky-library-body) :global(.sky-tag-button-active),
+:global(.sky-library-body) :global(.sky-tag-button-active):hover {
+    background: var(--sky-accent, #1c86ff) !important;
+    color: var(--sky-text-on-accent, #ffffff) !important;
+    box-shadow: 0 2px 8px var(--sky-accent-soft, rgba(28, 134, 255, 0.32)) !important;
+}
+
+/* 结果数量：弱化显示，避免和分类胶囊抢注意力 */
+:global(.sky-library-count) {
+    flex: 0 0 auto;
+    color: rgba(90, 100, 114, 0.85);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* 搜索框：胶囊形，聚焦时描边变蓝 */
+:global(.sky-library-search) {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 240px;
+    height: 34px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 999px;
+    background: #ffffff;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+:global(.sky-library-search):hover {
+    border-color: rgba(15, 23, 42, 0.22);
+}
+
+:global(.sky-library-search):focus-within {
+    border-color: var(--sky-accent, #1c86ff);
+    box-shadow: 0 0 0 3px var(--sky-accent-soft, rgba(28, 134, 255, 0.16));
+}
+
+:global(.sky-library-search-input),
+:global(.sky-library-search-input):focus,
+:global(.sky-library-search-input):not([value=""]) {
+    width: 100% !important;
+    height: 100%;
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-size: 13px !important;
+    color: inherit !important;
+}
+
+/* ---------- 卡片滚动区 ---------- */
+:global(.sky-library-scroll) {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 18px 18px 22px;
+    box-sizing: border-box;
+}
+
+:global(.sky-library-grid) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
+    gap: 14px;
+    align-content: start;
+}
+
+/* 分段标题（部分库用 '---' / sectionTitle 分隔） */
+:global(.sky-library-section) {
+    grid-column: 1 / -1;
+    margin: 4px 2px 0;
+    color: #5a6472;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+/* ---------- 素材卡片 ---------- */
+:global(.sky-library-body) :global(.sky-library-card) {
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 10px 10px 8px !important;
+    box-sizing: border-box;
+    border: 1px solid rgba(15, 23, 42, 0.09) !important;
+    border-radius: 14px !important;
+    background: #ffffff !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+:global(.sky-library-body) :global(.sky-library-card):hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--sky-accent, #1c86ff) 50%, transparent) !important;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+}
+
+:global(.sky-library-body) :global(.sky-library-card):active {
+    transform: translateY(0) scale(0.985);
+}
+
+/* 图片区：固定 4:3 画布，素材居中留白，避免不同尺寸素材把卡片撑成不同高度 */
+:global(.sky-library-body) :global(.sky-library-card) [class*="library-item-image-container-wrapper_"] {
+    width: 100%;
+    height: auto !important;
+    aspect-ratio: 4 / 3;
+    position: relative;
+}
+
+:global(.sky-library-body) :global(.sky-library-card) [class*="library-item-image-container_"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100% !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+:global(.sky-library-body) :global(.sky-library-card) [class*="library-item-image_"] {
+    max-width: 86%;
+    max-height: 86%;
+    object-fit: contain;
+}
+
+/* 名称：单行省略，底部居中 */
+:global(.sky-library-body) :global(.sky-library-card) [class*="library-item-name_"] {
+    width: 100% !important;
+    margin: 8px 0 2px !important;
+    color: inherit;
+    font-size: 12px;
+    line-height: 16px;
+    text-align: center;
+    opacity: 0.85;
+}
+
+/* 收藏角标：卡片右上角，浅底圆形，悬停才明显 */
+:global(.sky-library-body) :global(.sky-library-card) [class*="favorite-button_"] {
+    top: 6px;
+    right: 6px;
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+:global(.sky-library-body) :global(.sky-library-card):hover [class*="favorite-button_"],
+:global(.sky-library-body) :global(.sky-library-card) [class*="favorite-button-active_"] {
+    opacity: 1;
+}
+
+/* 背景库：背景是 16:9 横图，画布比例跟着改，避免大面积留白 */
+:global(.sky-library-body-backdropLibrary) :global(.sky-library-card) [class*="library-item-image-container-wrapper_"] {
+    aspect-ratio: 16 / 9;
+}
+
+/* 声音库：波形缩略图偏扁，画布压矮一档，卡片更紧凑 */
+:global(.sky-library-body-soundLibrary) :global(.sky-library-card) [class*="library-item-image-container-wrapper_"] {
+    aspect-ratio: 16 / 10;
+}
+
+/* ---------- 载入 / 空态 ---------- */
+:global(.sky-library-loading),
+:global(.sky-library-empty) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 260px;
+    color: rgba(90, 100, 114, 0.9);
+    font-size: 13px;
+    text-align: center;
+}
+
+:global(.sky-library-empty-title) {
+    color: #3c4450;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+:global(.sky-library-empty-desc) {
+    color: rgba(90, 100, 114, 0.75);
+    font-size: 12px;
+}
+
+:global(.sky-library-loading-dots) {
+    display: inline-flex;
+    gap: 5px;
+}
+
+:global(.sky-library-loading-dots) span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--sky-accent, #1c86ff);
+    opacity: 0.35;
+    animation: sky-library-dot 1.05s ease-in-out infinite;
+}
+
+:global(.sky-library-loading-dots) span:nth-child(2) {
+    animation-delay: 0.16s;
+}
+
+:global(.sky-library-loading-dots) span:nth-child(3) {
+    animation-delay: 0.32s;
+}
+
+@keyframes sky-library-dot {
+    0%, 100% { opacity: 0.25; transform: translateY(0); }
+    50% { opacity: 1; transform: translateY(-3px); }
+}
+
+/* ---------- 深色模式 ---------- */
+:global(html[data-ui-dark='true']) :global(.sky-library-body) {
+    background: #1f2124;
+    color: #e6e8eb;
+}
+
+:global(html[data-ui-dark='true']) :global(.sky-library-toolbar) {
+    background: #24262a;
+    border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+:global(html[data-ui-dark='true']) :global(.sky-library-body) :global(.sky-tag-button) {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #c7ccd3 !important;
+}
+
+:global(html[data-ui-dark='true']) :global(.sky-library-body) :global(.sky-tag-button):hover {
+    background: rgba(255, 255, 255, 0.16) !important;
+    color: #ffffff !important;
+}
+
+:global(html[data-ui-dark='true']) :global(.sky-library-search) {
+    background: #2a2d31;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+:global(html[data-ui-dark='true']) :global(.sky-library-body) :global(.sky-library-card) {
+    background: #26292d !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+:global(html[data-ui-dark='true']) :global(.sky-library-body) :global(.sky-library-card):hover {
+    border-color: color-mix(in srgb, var(--sky-accent, #1c86ff) 75%, transparent) !important;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+}
+
+:global(html[data-ui-dark='true']) :global(.sky-library-count),
+:global(html[data-ui-dark='true']) :global(.sky-library-empty) {
+    color: rgba(214, 222, 232, 0.7);
+}
+
+:global(html[data-ui-dark='true']) :global(.sky-library-empty-title) {
+    color: #e6e8eb;
+}

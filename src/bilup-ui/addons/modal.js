@@ -135,8 +135,6 @@ export const prompt = (tab, title, message, defaultValue = '', {useEditorClasses
         value: defaultValue
     });
     content.appendChild(input);
-    input.focus();
-    input.select();
     const {buttonRow, cancelButton, okButton} = createButtonRow(tab);
     content.appendChild(buttonRow);
     return new Promise(resolve => {

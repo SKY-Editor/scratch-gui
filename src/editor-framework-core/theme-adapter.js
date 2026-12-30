@@ -36,7 +36,8 @@
  *     （形态判断），禁止在业务代码里硬编码 uiTheme 字符串比较。
  * ---------------------------------------------------------------------------
  */
-import {connect, useSelector} from 'react-redux';
+import {useEffect, useState} from 'react';
+import {connect} from 'react-redux';
 
 /**
  * 官方兼容形态（TurboWarp 基线）：任何未登记的主题都按此呈现，
@@ -179,7 +180,7 @@ const getFeatureSurface = (themeId, featureId) => {
         themeId: themeIdResolved,
         kind,
         shell: pick.shell || (isSky ? base.windowKind : base.newFeatureShell),
-        chrome: pick.chrome || (isSky ? base.newFeatureChrome : base.newFeatureChrome),
+        chrome: pick.chrome || base.newFeatureChrome,
         tabsAxis: pick.tabsAxis || base.tabsAxis,
         tone: pick.tone || (isSky ? 'sky' : 'classic'),
         role: isSky ? 'sky' : 'classic'
@@ -203,13 +204,53 @@ const getSurfaceClassNames = (themeId, featureId) => {
 };
 
 /**
+ * 从全局 store 读取当前主题。
+ *
+ * react-redux 5.0.7 没有 useSelector（hooks 从 7.1 才开始提供），但主题切换
+ * 必须让使用方立即重渲染。这里订阅 AppStateHOC 暴露的 window.ReduxStore，
+ * 与 connect / Provider 使用的是同一个 store，不存在第二份状态。
+ * @returns {string} 当前 uiTheme，取不到时回退到官方主题
+ */
+const readUiThemeFromStore = () => {
+    if (typeof window === 'undefined') return FALLBACK_THEME_ID;
+    const store = window.ReduxStore;
+    if (!store || typeof store.getState !== 'function') return FALLBACK_THEME_ID;
+    let state = null;
+    try {
+        state = store.getState();
+    } catch (error) {
+        return FALLBACK_THEME_ID;
+    }
+    return (state && state.scratchGui && state.scratchGui.uiTheme) || FALLBACK_THEME_ID;
+};
+
+/**
  * React Hook：组件内直接拿到当前主题下的功能形态
  * 用法：const surface = useFeatureSurface('music-player');
  * @param {string} featureId 功能标识
  * @returns {object} 见 getFeatureSurface
  */
 const useFeatureSurface = featureId => {
-    const uiTheme = useSelector(state => state.scratchGui.uiTheme);
+    const [uiTheme, setUiTheme] = useState(readUiThemeFromStore);
+
+    useEffect(() => {
+        const noop = () => {};
+        if (typeof window === 'undefined') return noop;
+        const store = window.ReduxStore;
+        if (!store || typeof store.subscribe !== 'function') return noop;
+
+        const syncTheme = () => {
+            const nextTheme = readUiThemeFromStore();
+            setUiTheme(previousTheme => (
+                previousTheme === nextTheme ? previousTheme : nextTheme
+            ));
+        };
+        const unsubscribe = store.subscribe(syncTheme);
+        // 首次渲染与订阅之间可能已经切过主题，先对齐一次。
+        syncTheme();
+        return unsubscribe;
+    }, []);
+
     return getFeatureSurface(uiTheme, featureId);
 };
 
@@ -229,16 +270,27 @@ const resolveWindowMetrics = props => ({
  * 用法：
  *     export default withThemeSurface(MyPanel);
  *     // 组件内：props.surface.tabsAxis / props.surface.windowKind ...
+ *
+ * 传入 featureId 时额外注入 featureSurface 与 surfaceClassName，
+ * 与 useFeatureSurface + getSurfaceClassNames 的结果保持一致，
+ * 供不能使用 hook 的类组件使用：
+ *     export default withThemeSurface(MyPanel, 'music-player');
  * @param {React.ComponentType} Component 目标组件
+ * @param {string} [featureId] 已登记的功能标识
  * @returns {React.ComponentType} 已连接主题状态的组件
  */
-const withThemeSurface = Component => {
+const withThemeSurface = (Component, featureId) => {
     const mapStateToProps = state => {
         const uiTheme = state.scratchGui.uiTheme;
-        return {
+        const props = {
             uiTheme,
             surface: getSurface(uiTheme)
         };
+        if (featureId) {
+            props.featureSurface = getFeatureSurface(uiTheme, featureId);
+            props.surfaceClassName = getSurfaceClassNames(uiTheme, featureId);
+        }
+        return props;
     };
     const Connected = connect(mapStateToProps)(Component);
     Connected.displayName = `withThemeSurface(${Component.displayName || Component.name || 'Component'})`;

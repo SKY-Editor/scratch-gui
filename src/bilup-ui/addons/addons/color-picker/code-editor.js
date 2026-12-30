@@ -70,6 +70,9 @@ export default async ({ addon, console, msg }) => {
   const originalShowEditor = ScratchBlocks.FieldColourSlider.prototype.showEditor_;
   ScratchBlocks.FieldColourSlider.prototype.showEditor_ = function (...args) {
     const r = originalShowEditor.call(this, ...args);
+    // SKYEditor：积木颜色选择器已内置十六进制输入框与吸管，不再追加旧版 addon 控件。
+    const content = ScratchBlocks.DropDownDiv.getContentDiv();
+    if (content && content.querySelector(".scratchColourPickerHeader")) return r;
     addColorPicker(this);
     return r;
   };

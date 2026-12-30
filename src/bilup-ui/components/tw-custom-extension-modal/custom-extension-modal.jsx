@@ -86,7 +86,6 @@ const CustomExtensionModal = props => (
                         onChange={props.onChangeURL}
                         onKeyDown={props.onKeyDown}
                         placeholder="https://extensions.bilup.org/..."
-                        autoFocus
                     />
                 </React.Fragment>
             ) : props.type === 'file' ? (
@@ -118,7 +117,6 @@ const CustomExtensionModal = props => (
                         placeholder={'class Extension {\n  // ...\n}\nScratch.extensions.register(new Extension());'}
                         value={props.text}
                         onChange={props.onChangeText}
-                        autoFocus
                         spellCheck={false}
                     />
                 </React.Fragment>

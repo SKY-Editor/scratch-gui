@@ -1,0 +1,487 @@
+/* ===========================================================================
+ * 项目标签栏（编辑器顶部菜单栏下方）
+ * ---------------------------------------------------------------------------
+ * 视觉口径对齐浏览器标签页：普通标签是独立圆角，激活标签底部与内容页齐平，
+ * 左右用反向圆角过渡到内容页；标签按标题内容自适应宽度。
+ * 深色模式通过 html[data-ui-dark='true'] 切换。
+ * =========================================================================== */
+
+.tab-bar {
+    /* 底色直接取编辑器主区背景（body-wrapper 的 $ui-primary），
+       让标签栏与下方工作区连成一整块，不再是一条单独的浅色带。 */
+    --sky-tabbar-bg: var(--ui-primary, #eef1f6);
+    --sky-tabbar-active-bg: #ffffff;
+    --sky-tabbar-divider: rgba(15, 25, 40, 0.10);
+    --sky-tabbar-hover: rgba(15, 25, 40, 0.055);
+    --sky-tabbar-inactive-bg: transparent;
+    --sky-tabbar-tab-hover: var(--sky-tabbar-hover);
+    --sky-tabbar-fg: #59616e;
+    --sky-tabbar-fg-hover: #262d38;
+    --sky-tabbar-fg-active: #1f2430;
+
+    position: relative;
+    z-index: 489; /* 高于编辑区（工具区 40），低于菜单栏 491 */
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    flex: none;
+    /* 和上方菜单栏保持同一高度 */
+    height: 38px;
+    padding: 0 10px 0 4px;
+    box-sizing: border-box;
+    background: var(--sky-tabbar-bg);
+    user-select: none;
+}
+
+/* 竖向 Dock 存在时，项目标签栏左边让出浮动 Dock 的总占位：
+   8px 左缝 + 52px Dock + 8px 右缝 = 68px。
+   标签滚动区自身还有 10px 左内边距，所以这里写 58px，
+   两者相加正好 68px，首个标签与代码区左缘对齐。 */
+.tab-bar-with-dock {
+    padding-left: 58px;
+}
+
+/* 普通标签保持独立圆角；激活标签由 .tab-active 落到内容页顶边 */
+
+
+/* 标签栏底色跟随主题，深色模式同样取编辑器主区背景（$ui-primary） */
+:global(html[data-ui-dark='true']) .tab-bar {
+    --sky-tabbar-bg: var(--ui-primary, #171717);
+    --sky-tabbar-active-bg: #242424;
+    --sky-tabbar-divider: rgba(255, 255, 255, 0.075);
+    --sky-tabbar-hover: rgba(255, 255, 255, 0.06);
+    --sky-tabbar-inactive-bg: transparent;
+    --sky-tabbar-tab-hover: var(--sky-tabbar-hover);
+    --sky-tabbar-fg: #c9c9c9;
+    --sky-tabbar-fg-hover: #ededed;
+    --sky-tabbar-fg-active: #f5f5f5;
+}
+
+/* ── 标签区 ─────────────────────────────────────────────────────────── */
+
+.tabs-scroll {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: stretch;
+    /* 标签之间的间距 */
+    gap: 10px;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    padding: 0 10px;
+    box-sizing: border-box;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+
+.tabs-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+.tab {
+    --sky-tab-fill: var(--sky-tabbar-inactive-bg);
+
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    /* 按标题内容定宽，长标题截断，标签多了横向滚动 */
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 118px;
+    max-width: 220px;
+    /* 所有标签同高，选中/未选中的文字垂直位置一致 */
+    height: 100%;
+    padding: 0 6px 0 10px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 7px 7px 0 0;
+    background: var(--sky-tab-fill);
+    color: var(--sky-tabbar-fg);
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    outline: none;
+    transition: transform 180ms cubic-bezier(0.22, 0.72, 0.28, 1);
+}
+
+.tab-home {
+    min-width: 96px;
+    max-width: 132px;
+}
+
+.tab:hover {
+    --sky-tab-fill: var(--sky-tabbar-tab-hover);
+    color: var(--sky-tabbar-fg-hover);
+}
+
+/* 非激活标签保持透明，让标签栏底色透出来，只有激活标签是实心色块 */
+.tab:not(.tab-active) {
+    background: transparent;
+}
+
+.tab:focus-visible {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sky-accent, #4c97ff) 55%, transparent);
+}
+
+/* 激活标签：上方圆角，底部与内容页齐平；左右下角向外翻出，
+   和标签栏之间形成向内凹的过渡弧，像浏览器标签页的“脚”。 */
+.tab-active,
+.tab-active:hover {
+    --sky-tab-fill: var(--sky-tabbar-active-bg);
+    color: var(--sky-tabbar-fg-active);
+    height: 100%;
+    border-radius: 9px 9px 0 0;
+    z-index: 3;
+}
+
+/* 底部两侧向外翻出的“脚”，和标签本体共用同一块填充，不描边 */
+.tab-active::after {
+    content: '';
+    position: absolute;
+    right: -14px;
+    bottom: 0;
+    left: -14px;
+    height: 14px;
+    pointer-events: none;
+    background:
+        radial-gradient(
+            circle at 0 0,
+            transparent 14px,
+            var(--sky-tab-fill) 14px
+        ) left bottom / 14px 14px no-repeat,
+        radial-gradient(
+            circle at 100% 0,
+            transparent 14px,
+            var(--sky-tab-fill) 14px
+        ) right bottom / 14px 14px no-repeat;
+}
+
+/* 最左侧的激活标签不需要左侧外翻过渡，左边缘直接竖直落下 */
+.tab-active:first-child::after {
+    left: 0;
+    background:
+        radial-gradient(
+            circle at 100% 0,
+            transparent 14px,
+            var(--sky-tab-fill) 14px
+        ) right bottom / 14px 14px no-repeat;
+}
+
+/* 首页标签与项目标签共用同一个激活填充色 */
+.tab-active.tab-home {
+    --sky-tab-fill: var(--sky-tabbar-active-bg);
+}
+
+/* ── 拖动排序（指针拖动） ───────────────────────────────────────────── */
+
+/* 拖动期间整条栏 grabbing，并禁用文本选中 */
+.tab-bar-dragging,
+.tab-bar-dragging .tab {
+    cursor: grabbing;
+}
+
+/* 让位位移：拖动时落在拖拽段之间的标签左右挪开，过渡由 .tab 的 transform transition 负责 */
+.tab-shift-left,
+.tab-shift-right {
+    transition: transform 160ms cubic-bezier(0.22, 0.72, 0.28, 1);
+}
+
+.tab.tab-dragging {
+    --sky-tab-fill: var(--sky-tabbar-active-bg);
+    /* 拖动时标签必须有实心底色，文字和底色一起抬到最上层；
+       否则未激活标签的透明底会让文字和下面标签的文字叠在一起 */
+    background: var(--sky-tabbar-active-bg);
+    color: var(--sky-tabbar-fg-active);
+    transition: none;
+    z-index: 100;
+    pointer-events: none;
+    cursor: grabbing;
+    box-shadow: 0 6px 14px rgba(15, 25, 40, 0.12);
+}
+
+/* 松手后的补位阶段仍保持“抬起”的实心层，等 FLIP 动画结束再退回普通标签；
+   这里不能写 transition: none，否则被拖标签会瞬间跳到最终位置 */
+.tab.tab-drop-lift {
+    --sky-tab-fill: var(--sky-tabbar-active-bg);
+    background: var(--sky-tabbar-active-bg);
+    color: var(--sky-tabbar-fg-active);
+    z-index: 100;
+    pointer-events: none;
+    box-shadow: 0 6px 14px rgba(15, 25, 40, 0.12);
+}
+
+/* 拖动时不画任何落点提示线，落点只由标签让位体现 */
+
+.tab-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* 标签图标：首页小房子 / 项目文档 */
+.tab-icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    opacity: 0.72;
+}
+
+.tab-active .tab-icon {
+    opacity: 0.95;
+}
+
+.dirty-dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sky-accent, #2f7fe0);
+}
+
+.close-button {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    /* VS Code 口径：激活标签常显，普通标签悬停时出现；预留宽度避免抖动 */
+    opacity: 0;
+    pointer-events: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 100ms ease, opacity 100ms ease;
+}
+
+.close-button svg {
+    display: block;
+    pointer-events: none;
+}
+
+.tab:hover .close-button,
+.tab-active .close-button {
+    opacity: 0.72;
+    pointer-events: auto;
+}
+
+.close-button:hover {
+    background: rgba(15, 25, 40, 0.10);
+    opacity: 1;
+}
+
+:global(html[data-ui-dark='true']) .close-button:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #f0f4fa;
+}
+
+/* ── 新建按钮与下拉 ─────────────────────────────────────────────────── */
+
+.actions {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding-left: 6px;
+}
+
+/* 新建按钮：VS Code 风格的扁平工具按钮，hover 只出现浅色底 */
+.new-button {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--sky-tabbar-fg);
+    font-family: inherit;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 100ms ease, color 100ms ease;
+}
+
+.new-button:hover {
+    background: var(--sky-tabbar-hover);
+    color: var(--sky-tabbar-fg-hover);
+}
+
+.new-button:active {
+    background: var(--sky-tabbar-divider);
+    color: var(--sky-tabbar-fg-active);
+}
+
+.new-button:focus-visible {
+    outline: 1px solid color-mix(in srgb, var(--sky-accent, #2f7fe0) 55%, transparent);
+    outline-offset: -1px;
+}
+
+.new-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+    background: transparent;
+    color: var(--sky-tabbar-fg);
+}
+
+:global(html[data-ui-dark='true']) .new-button {
+    background: transparent;
+    color: var(--sky-tabbar-fg);
+}
+
+:global(html[data-ui-dark='true']) .new-button:hover {
+    background: var(--sky-tabbar-hover);
+    color: var(--sky-tabbar-fg-hover);
+}
+
+:global(html[data-ui-dark='true']) .new-button:active {
+    background: var(--sky-tabbar-divider);
+    color: var(--sky-tabbar-fg-active);
+}
+
+.menu {
+    position: absolute;
+    top: calc(100% - 1px);
+    right: 0;
+    z-index: 492;
+    width: 248px;
+    padding: 6px;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--sky-accent, #4c97ff) 24%, transparent);
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 12px 28px color-mix(in srgb, var(--sky-accent, #4c97ff) 18%, transparent);
+}
+
+:global(html[data-ui-dark='true']) .menu {
+    background: #262a31;
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.menu-item {
+    display: block;
+    width: 100%;
+    padding: 8px 10px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.menu-item:hover {
+    background: var(--sky-accent-soft, rgba(76, 151, 255, 0.12));
+}
+
+.menu-item-title {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgba(30, 36, 46, 0.92);
+}
+
+.menu-item-hint {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    color: rgba(96, 106, 120, 0.9);
+}
+
+:global(html[data-ui-dark='true']) .menu-item-title {
+    color: rgba(240, 244, 250, 0.95);
+}
+
+:global(html[data-ui-dark='true']) .menu-item-hint {
+    color: rgba(176, 186, 200, 0.85);
+}
+
+/* ── 标签页右键菜单 ─────────────────────────────────────────────────── */
+
+.context-menu {
+    position: fixed;
+    z-index: 495; /* 高于标签栏与新建菜单，低于菜单栏下拉 */
+    min-width: 178px;
+    padding: 5px;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--sky-accent, #4c97ff) 24%, transparent);
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 14px 30px color-mix(in srgb, var(--sky-accent, #4c97ff) 20%, transparent);
+}
+
+:global(html[data-ui-dark='true']) .context-menu {
+    background: #262a31;
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+}
+
+.context-menu-item {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: rgba(30, 36, 46, 0.92);
+    font-family: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 110ms ease;
+}
+
+.context-menu-item:hover {
+    background: var(--sky-accent-soft, rgba(76, 151, 255, 0.12));
+}
+
+:global(html[data-ui-dark='true']) .context-menu-item {
+    color: rgba(240, 244, 250, 0.95);
+}
+
+:global(html[data-ui-dark='true']) .context-menu-item:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.context-menu-divider {
+    height: 1px;
+    margin: 4px 6px;
+    background: color-mix(in srgb, var(--sky-accent, #4c97ff) 18%, transparent);
+}
+
+/* 切换项目时的一层很轻的遮罩，避免用户在半加载状态下继续操作 */
+.loading-veil {
+    position: absolute;
+    inset: 0;
+    z-index: 493;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--sky-accent, #4c97ff) 6%, rgba(255, 255, 255, 0.66));
+    color: var(--sky-accent, rgba(47, 127, 224, 0.95));
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    backdrop-filter: blur(1px);
+}
+
+:global(html[data-ui-dark='true']) .loading-veil {
+    background: rgba(24, 28, 34, 0.62);
+    color: var(--sky-accent, rgba(160, 200, 255, 0.95));
+}

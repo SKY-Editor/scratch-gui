@@ -94,7 +94,7 @@
 }
 
 /* ── 4.1 相邻两项之间留 2px 细缝（有分割线的位置不叠加） ── */
-:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme) :is(nav.react-contextmenu, .blocklyContextMenu, [class*='win11-context-menu'], [class*='menuLayer'], [class*='_context-menu_'], .sea-settings-ctx-menu, .sa-perf-menu) :is(.react-contextmenu-item:not(.react-contextmenu-item--divider), .goog-menuitem:not(.goog-menuseparator), [class*='win11-menu-item']:not([class*='win11-menu-item-divider']), [class*='menuItem']:not([class*='menuSeparator']), [class*='context-menu-item']:not([class*='context-menu-item-icon']):not([class*='context-menu-item-text']):not([class*='context-menu-item-arrow']), .sea-settings-ctx-item, .sa-perf-menu-item:not(.sa-perf-menu-item-checked)) + :is(.react-contextmenu-item:not(.react-contextmenu-item--divider), .goog-menuitem:not(.goog-menuseparator), [class*='win11-menu-item']:not([class*='win11-menu-item-divider']), [class*='menuItem']:not([class*='menuSeparator']), [class*='context-menu-item']:not([class*='context-menu-item-icon']):not([class*='context-menu-item-text']):not([class*='context-menu-item-arrow']), .sea-settings-ctx-item, .sa-perf-menu-item:not(.sa-perf-menu-item-checked))) {
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme) :is(nav.react-contextmenu, .blocklyContextMenu, [class*='win11-context-menu'], [class*='menuLayer'], [class*='_context-menu_'], .sea-settings-ctx-menu, .sa-perf-menu) :is(.react-contextmenu-item:not(.react-contextmenu-item--divider), .goog-menuitem:not(.goog-menuseparator), [class*='win11-menu-item']:not([class*='win11-menu-item-divider']), [class*='menuItem']:not([class*='menuSeparator']), [class*='context-menu-item']:not([class*='context-menu-item-icon']):not([class*='context-menu-item-text']):not([class*='context-menu-item-arrow']), .sea-settings-ctx-item, .sa-perf-menu-item:not(.sa-perf-menu-item-checked)) + :is(.react-contextmenu-item:not(.react-contextmenu-item--divider), .goog-menuitem:not(.goog-menuseparator), [class*='win11-menu-item']:not([class*='win11-menu-item-divider']), [class*='menuItem']:not([class*='menuSeparator']), [class*='context-menu-item']:not([class*='context-menu-item-icon']):not([class*='context-menu-item-text']):not([class*='context-menu-item-arrow']), .sea-settings-ctx-item, .sa-perf-menu-item:not(.sa-perf-menu-item-checked)):not([class*='menu-item-bordered'])) {
     margin-top: var(--sky-ctx2-gap) !important;
 }
 
@@ -158,6 +158,14 @@
     background-color: var(--sky-ctx2-line) !important;
     pointer-events: none !important;
 }
+
+/* 7.1 相邻项细缝规则（4.1）的特异性比上面的 bordered 规则更高，会把
+       bordered 项的 11px 留白压回 2px；这里用同级特异性补回，只调节
+       项与项之间的外边距，绝不把留白塞进按钮自身。 */
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme) nav.react-contextmenu .react-contextmenu-item.react-contextmenu-item.react-contextmenu-item.react-contextmenu-item[class*='menu-item-bordered']:not(:first-child)) {
+    margin-top: calc(var(--sky-ctx2-divgap) * 2 + 1px) !important;
+}
+
 
 /* ══ 8. 禁用项：无背景、无悬停描边，仅降低不透明度 ══════════════════════ */
 :global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme) :is(nav.react-contextmenu, .blocklyContextMenu, [class*='win11-context-menu'], [class*='menuLayer'], [class*='_context-menu_'], .sea-settings-ctx-menu, .sa-perf-menu) :is(.react-contextmenu-item--disabled, .goog-menuitem-disabled, [class*='win11-menu-item-disabled'], [class*='menuItemDisabled'], [class*='menu-item-disabled'], .sea-settings-ctx-disabled, .sa-perf-menu-item-disabled)) {
@@ -242,25 +250,11 @@
     box-shadow: none !important;
 }
 
-/* 11.3 无独立分割线元素的菜单（react-contextmenu 的 bordered 项；
-      积木区已改用 .sa-blockly-menu-separator 独立节点，不再走本节）：
-      这类菜单没有可选的分隔元素，只能在「项」上腾出空间。做法是给该项加一条
-      透明 19px 上边框当留白区，1px 线画在留白区正中（距上一项 11px、距本项
-      内容 10px）；悬停填充裁到 padding-box，因此填充色不会盖到留白区，
-      视觉上仍是「线 + 上下留白 + 独立按钮」。
-      选择器对相邻项 2px 细缝规则与基础态 border:0 均做了特异性加权。 */
-:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme) :is(nav.react-contextmenu, .blocklyContextMenu, [class*='win11-context-menu'], [class*='menuLayer'], [class*='_context-menu_'], .sea-settings-ctx-menu, .sa-perf-menu) :is(nav.react-contextmenu [class*='menu-item-bordered'][class*='menu-item'][class*='menu-item'])):not(:first-child) {
-    position: relative !important;
-    border-top: calc(var(--sky-ctx2-divgap) * 2 + 1px) solid transparent !important;
-    background-clip: padding-box !important;
-}
-
-/* 11.4 上述留白区的悬停/选中填充同样裁到 padding-box，不侵占留白区与分割线 */
-:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme) :is(nav.react-contextmenu, .blocklyContextMenu, [class*='win11-context-menu'], [class*='menuLayer'], [class*='_context-menu_'], .sea-settings-ctx-menu, .sa-perf-menu) :is(nav.react-contextmenu [class*='menu-item-bordered'][class*='menu-item'][class*='menu-item'])):is(:hover, :focus-visible, .goog-menuitem-highlight, .react-contextmenu-item--selected) {
-    background-clip: padding-box !important;
-    border-radius: var(--sky-ctx2-inner) !important;
-    border-top-color: transparent !important;
-}
+/* 11.3 无独立分割线元素的菜单（react-contextmenu 的 bordered 项）：
+       分隔线由第 7 节的绝对定位 ::before 画在项间留白里，菜单项本身保持
+       普通高度；不能给项加透明上边框，否则会把圆角按钮撑高、文字顶到
+       按钮上缘，危险项尤其明显。
+       （2026-12：移除旧版 border-top 模拟方案，见第 7 节） */
 
 
 /* ══ 12. 积木区菜单项不再自带分割线（v8）═════════════════════════════════

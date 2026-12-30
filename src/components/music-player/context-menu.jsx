@@ -1,8 +1,10 @@
 import React from 'react';
+import ReactDOM from 'react-dom';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import styles from './music-player.css';
 import {ChevronRightIcon} from './icons.jsx';
+import {MP_MENU_LAYER_ATTR} from './context-menu-scope.js';
 
 // 自绘右键菜单（v7）：替代浏览器原生菜单，支持多级、边界翻转、键盘/滚轮/失焦关闭。
 // items 结构：
@@ -11,9 +13,10 @@ import {ChevronRightIcon} from './icons.jsx';
 // 只有一级子菜单（「加入歌单」），children 存在时右侧显示箭头并在 hover 时展开。
 
 const EDGE = 8; // 距视口边缘最小安全距离
+const SUBMENU_GAP = 4; // 二级菜单与主菜单外沿的间距
 
 const MenuPanel = function (props) {
-    const {x, y, items, anchorLeft, registerRef, onHoverItem, onClose} = props;
+    const {x, y, items, anchorLeft, registerRef, onHoverItem, onClose, submenu} = props;
     const panelRef = React.useRef(null);
     const [pos, setPos] = React.useState(null);
 
@@ -28,7 +31,7 @@ const MenuPanel = function (props) {
         let top = y;
         if (left + rect.width > vw - EDGE) {
             // 超出右边界：子菜单优先翻到锚点左侧，主菜单则整体左移
-            left = typeof anchorLeft === 'number' ? anchorLeft - rect.width - 2 : x - rect.width;
+            left = typeof anchorLeft === 'number' ? anchorLeft - rect.width - SUBMENU_GAP : x - rect.width;
             if (left < EDGE) left = Math.max(EDGE, vw - rect.width - EDGE);
         }
         if (top + rect.height > vh - EDGE) {
@@ -40,7 +43,9 @@ const MenuPanel = function (props) {
 
     return (
         <div
-            className={styles.contextMenu}
+            className={classNames(styles.contextMenu, {
+                [styles.contextSubmenu]: !!submenu
+            })}
             onContextMenu={event => event.preventDefault()}
             ref={node => {
                 panelRef.current = node;
@@ -104,7 +109,8 @@ MenuPanel.propTypes = {
     anchorLeft: PropTypes.number,
     registerRef: PropTypes.object,
     onHoverItem: PropTypes.func,
-    onClose: PropTypes.func
+    onClose: PropTypes.func,
+    submenu: PropTypes.bool
 };
 
 const ContextMenu = function ({x, y, items, onClose}) {
@@ -148,16 +154,26 @@ const ContextMenu = function ({x, y, items, onClose}) {
             setSubMenu(null);
             return;
         }
+        const rootRect = rootRef.current ?
+            rootRef.current.getBoundingClientRect() :
+            rect;
         setSubMenu({
             items: item.children,
-            x: rect.right + 2,
-            y: rect.top - 6,
-            anchorLeft: rect.left
+            // 上沿对齐所属菜单按钮，与主菜单外沿留固定间距
+            x: rootRect.right + SUBMENU_GAP,
+            y: rect.top,
+            anchorLeft: rootRect.left
         });
     };
 
-    return (
-        <div className={styles.contextMenuLayer}>
+    // 菜单必须作为全局浮层挂到 body：播放器窗口是带定位/动画的 Win11 窗口，
+    // 若留在窗口 DOM 内，position:fixed 的坐标会相对窗口而不是视口，导致
+    // 菜单整体偏移（叠加窗口 left/top）并受窗口层叠上下文裁剪。
+    const layer = (
+        <div
+            className={styles.contextMenuLayer}
+            {...{[MP_MENU_LAYER_ATTR]: ''}}
+        >
             <MenuPanel
                 items={items}
                 onClose={onClose}
@@ -173,12 +189,16 @@ const ContextMenu = function ({x, y, items, onClose}) {
                     onClose={onClose}
                     onHoverItem={() => {}}
                     registerRef={subRef}
+                    submenu
                     x={subMenu.x}
                     y={subMenu.y}
                 />
             ) : null}
         </div>
     );
+
+    if (typeof document === 'undefined' || !document.body) return layer;
+    return ReactDOM.createPortal(layer, document.body);
 };
 
 ContextMenu.propTypes = {

@@ -29,6 +29,9 @@ import * as textColorHelpers from './libraries/common/cs/text-color.esm.js';
 import * as conditionalStyles from './conditional-style';
 import getPrecedence from './addon-precedence';
 import reduxInstance from './redux';
+import {installBlockSelection} from './block-selection';
+import {installCodeFrames} from './code-frames';
+import {saveBlocksToBackpack} from '../lib/backpack/save-blocks-to-backpack';
 
 /* eslint-disable no-console */
 
@@ -470,7 +473,7 @@ class Tab extends EventTargetShim {
         return true;
     }
 
-    addBlock (procedureCode, {args, displayName, callback}) {
+    addBlock (procedureCode, {args, displayName, callback, argumentDefaults}) {
         const procCodeArguments = parseArguments(procedureCode);
         if (args.length !== procCodeArguments.length) {
             throw new Error('Procedure code and argument list do not match');
@@ -493,6 +496,7 @@ class Tab extends EventTargetShim {
         vm.addAddonBlock({
             procedureCode,
             arguments: args,
+            argumentDefaults,
             callback: wrappedCallback,
             // Ignored by VM but used by scratch-blocks traps
             displayName
@@ -556,31 +560,718 @@ class Tab extends EventTargetShim {
         createdAnyBlockContextMenus = true;
 
         this.traps.getBlockly().then(ScratchBlocks => {
+            const blockSelection = installBlockSelection(ScratchBlocks);
+            installCodeFrames(ScratchBlocks);
+            const addonVm = this.traps.vm;
             const oldShow = ScratchBlocks.ContextMenu.show;
-            ScratchBlocks.ContextMenu.show = function (event, items, rtl) {
-                const gesture = ScratchBlocks.mainWorkspace.currentGesture_;
-                const block = gesture.targetBlock_;
+
+            let activeWorkspaceSource = null;
+            let activeBlockSource = null;
+
+            // 记录当前触发右键菜单的 Blockly 工作区/积木，避免多积木区场景下
+            // 依赖 mainWorkspace.currentGesture_ 误判或丢失上下文。
+            const workspaceProto = ScratchBlocks.WorkspaceSvg && ScratchBlocks.WorkspaceSvg.prototype;
+            if (workspaceProto && typeof workspaceProto.showContextMenu_ === 'function' &&
+                !workspaceProto.showContextMenu_.__skyMenuPatched) {
+                const oldWorkspaceShowContextMenu = workspaceProto.showContextMenu_;
+                const wrappedWorkspaceShowContextMenu = function (...args) {
+                    const previous = activeWorkspaceSource;
+                    activeWorkspaceSource = this;
+                    try {
+                        return oldWorkspaceShowContextMenu.apply(this, args);
+                    } finally {
+                        activeWorkspaceSource = previous;
+                    }
+                };
+                wrappedWorkspaceShowContextMenu.__skyMenuPatched = true;
+                workspaceProto.showContextMenu_ = wrappedWorkspaceShowContextMenu;
+            }
+            const blockProto = ScratchBlocks.BlockSvg && ScratchBlocks.BlockSvg.prototype;
+            if (blockProto && typeof blockProto.showContextMenu_ === 'function' &&
+                !blockProto.showContextMenu_.__skyMenuPatched) {
+                const oldBlockShowContextMenu = blockProto.showContextMenu_;
+                const wrappedBlockShowContextMenu = function (...args) {
+                    const previous = activeBlockSource;
+                    activeBlockSource = this;
+                    try {
+                        return oldBlockShowContextMenu.apply(this, args);
+                    } finally {
+                        activeBlockSource = previous;
+                    }
+                };
+                wrappedBlockShowContextMenu.__skyMenuPatched = true;
+                blockProto.showContextMenu_ = wrappedBlockShowContextMenu;
+            }
+
+            let activeBlocklySubmenu = null;
+            const closeActiveBlocklySubmenu = () => {
+                if (!activeBlocklySubmenu) return;
+                const {parent, el} = activeBlocklySubmenu;
+                activeBlocklySubmenu = null;
+                if (parent && parent.classList) parent.classList.remove('sky-blockly-submenu-open');
+                if (el && el.parentNode) el.parentNode.removeChild(el);
+            };
+
+            const openBlocklySubmenu = (parentNode, submenuItems) => {
+                closeActiveBlocklySubmenu();
+                const submenu = document.createElement('div');
+                submenu.className = 'blocklyContextMenu sky-blockly-context-submenu';
+                submenu.setAttribute('role', 'menu');
+                for (const sub of submenuItems) {
+                    if (!sub) continue;
+                    if (sub.separator) {
+                        const sep = document.createElement('div');
+                        sep.className = 'sa-blockly-menu-separator';
+                        submenu.appendChild(sep);
+                        continue;
+                    }
+                    const disabled = sub.enabled === false;
+                    const itemEl = document.createElement('div');
+                    itemEl.className = `goog-menuitem${disabled ? ' goog-menuitem-disabled' : ''}`;
+                    itemEl.setAttribute('role', 'menuitem');
+                    if (disabled) itemEl.setAttribute('aria-disabled', 'true');
+                    const contentEl = document.createElement('div');
+                    contentEl.className = 'goog-menuitem-content';
+                    contentEl.textContent = sub.text || '';
+                    itemEl.appendChild(contentEl);
+                    if (!disabled && typeof sub.callback === 'function') {
+                        itemEl.addEventListener('mousedown', evt => {
+                            evt.preventDefault();
+                            evt.stopPropagation();
+                            closeActiveBlocklySubmenu();
+                            try {
+                                sub.callback();
+                            } catch (err) {
+                                console.error('Blockly submenu action error: ', err);
+                            }
+                            try {
+                                if (typeof ScratchBlocks.ContextMenu.hide === 'function') {
+                                    ScratchBlocks.ContextMenu.hide();
+                                }
+                            } catch (err) {
+                                // ignore
+                            }
+                            try {
+                                if (typeof ScratchBlocks.hideChaff === 'function') {
+                                    ScratchBlocks.hideChaff();
+                                }
+                            } catch (err) {
+                                // ignore
+                            }
+                        });
+                        itemEl.addEventListener('click', evt => {
+                            evt.preventDefault();
+                            evt.stopPropagation();
+                        });
+                    }
+                    submenu.appendChild(itemEl);
+                }
+                document.body.appendChild(submenu);
+
+                const parentRect = parentNode.getBoundingClientRect();
+                const anchorMenu = parentNode.closest('.blocklyContextMenu') || parentNode;
+                const menuRect = anchorMenu.getBoundingClientRect();
+                const submenuRect = submenu.getBoundingClientRect();
+                const gap = 4;
+                const margin = 8;
+                const isRtl = window.getComputedStyle(anchorMenu).direction === 'rtl';
+                const preferredLeft = isRtl ?
+                    menuRect.left - gap - submenuRect.width :
+                    menuRect.right + gap;
+                const alternateLeft = isRtl ?
+                    menuRect.right + gap :
+                    menuRect.left - gap - submenuRect.width;
+                let left = preferredLeft;
+                const preferredFits = (
+                    left >= margin &&
+                    left + submenuRect.width <= window.innerWidth - margin
+                );
+                const alternateFits = (
+                    alternateLeft >= margin &&
+                    alternateLeft + submenuRect.width <= window.innerWidth - margin
+                );
+                if (!preferredFits && alternateFits) left = alternateLeft;
+                if (left < margin) left = margin;
+                if (left + submenuRect.width > window.innerWidth - margin) {
+                    left = Math.max(margin, window.innerWidth - margin - submenuRect.width);
+                }
+                // 上沿对齐所属菜单项按钮，空间不足时再向视口内收
+                let top = parentRect.top;
+                if (top + submenuRect.height > window.innerHeight - margin) {
+                    top = window.innerHeight - margin - submenuRect.height;
+                }
+                if (top < margin) top = margin;
+                submenu.style.left = `${Math.round(left)}px`;
+                submenu.style.top = `${Math.round(top)}px`;
+                activeBlocklySubmenu = {parent: parentNode, el: submenu};
+                parentNode.classList.add('sky-blockly-submenu-open');
+            };
+
+            if (ScratchBlocks.WidgetDiv && typeof ScratchBlocks.WidgetDiv.hide === 'function' &&
+                !ScratchBlocks.WidgetDiv.hide.__skySubmenuPatched) {
+                const oldWidgetHide = ScratchBlocks.WidgetDiv.hide;
+                const wrappedWidgetHide = function (...args) {
+                    closeActiveBlocklySubmenu();
+                    return oldWidgetHide.apply(this, args);
+                };
+                wrappedWidgetHide.__skySubmenuPatched = true;
+                ScratchBlocks.WidgetDiv.hide = wrappedWidgetHide;
+            }
+
+            if (!openBlocklySubmenu.__skyGlobalListenersInstalled) {
+                openBlocklySubmenu.__skyGlobalListenersInstalled = true;
+                document.addEventListener('mousedown', event => {
+                    if (!activeBlocklySubmenu || !activeBlocklySubmenu.el) return;
+                    const target = event.target;
+                    if (activeBlocklySubmenu.el.contains(target)) return;
+                    if (activeBlocklySubmenu.parent && activeBlocklySubmenu.parent.contains(target)) return;
+                    closeActiveBlocklySubmenu();
+                }, true);
+                document.addEventListener('keydown', event => {
+                    if (event.key === 'Escape') closeActiveBlocklySubmenu();
+                }, true);
+                window.addEventListener('resize', closeActiveBlocklySubmenu);
+                window.addEventListener('blur', closeActiveBlocklySubmenu);
+            }
+
+            const getBlockDeleteCount = block => {
+                try {
+                    let count = block.getDescendants(false, true).length;
+                    const next = block.getNextBlock && block.getNextBlock();
+                    if (next) count -= next.getDescendants(false, true).length;
+                    return Math.max(0, count);
+                } catch (err) {
+                    return null;
+                }
+            };
+
+            const getWorkspaceBlockCount = workspace => {
+                if (!workspace) return null;
+                try {
+                    const topBlocks = workspace.getTopBlocks(true);
+                    if (ScratchBlocks.WorkspaceSvg &&
+                        typeof ScratchBlocks.WorkspaceSvg.buildDeleteList_ === 'function') {
+                        const deleteList = ScratchBlocks.WorkspaceSvg.buildDeleteList_(topBlocks);
+                        let count = 0;
+                        for (const block of deleteList) {
+                            if (block && !block.isShadow()) count++;
+                        }
+                        return count;
+                    }
+                    let count = 0;
+                    for (const top of topBlocks) {
+                        for (const block of top.getDescendants(false, true)) {
+                            if (block && !block.isShadow()) count++;
+                        }
+                    }
+                    return count;
+                } catch (err) {
+                    return null;
+                }
+            };
+
+            const findNativeBlockMenuParts = (originalItems, block) => {
+                const Msg = ScratchBlocks.Msg || {};
+                const deleteCount = getBlockDeleteCount(block);
+                const expectedDeleteText = deleteCount === null ? null : (
+                    deleteCount === 1 ? Msg.DELETE_BLOCK :
+                        (typeof Msg.DELETE_X_BLOCKS === 'string' ?
+                            Msg.DELETE_X_BLOCKS.replace('%1', String(deleteCount)) : null)
+                );
+                const deletePrefix = typeof Msg.DELETE_X_BLOCKS === 'string' ?
+                    Msg.DELETE_X_BLOCKS.split('%1')[0] : null;
+                let duplicate = null;
+                let comment = null;
+                let deleteItem = null;
+                const extras = [];
+                for (const item of originalItems) {
+                    if (!item) continue;
+                    const text = item.text;
+                    if (!duplicate && Msg.DUPLICATE && text === Msg.DUPLICATE) {
+                        duplicate = item;
+                        continue;
+                    }
+                    if (!comment && (text === Msg.ADD_COMMENT || text === Msg.REMOVE_COMMENT)) {
+                        comment = item;
+                        continue;
+                    }
+                    if (!deleteItem && (
+                        text === Msg.DELETE_BLOCK ||
+                        (expectedDeleteText && text === expectedDeleteText) ||
+                        (deletePrefix && typeof text === 'string' &&
+                            text.startsWith(deletePrefix) && /\d/.test(text))
+                    )) {
+                        deleteItem = item;
+                        continue;
+                    }
+                    extras.push(item);
+                }
+                if (!deleteItem) return null;
+                return {duplicate, comment, deleteItem, extras};
+            };
+
+            const findNativeWorkspaceMenuParts = originalItems => {
+                const Msg = ScratchBlocks.Msg || {};
+                if (!originalItems || originalItems.length < 2) return null;
+                const undo = originalItems[0];
+                const redo = originalItems[1];
+                if (!undo || !redo || undo.text !== Msg.UNDO || redo.text !== Msg.REDO) return null;
+                const deleteAll = originalItems[originalItems.length - 1];
+                if (!deleteAll) return null;
+                let comment = null;
+                const remaining = [];
+                for (let i = 2; i < originalItems.length - 1; i++) {
+                    const item = originalItems[i];
+                    if (!comment && item && item.text === Msg.ADD_COMMENT) {
+                        comment = item;
+                        continue;
+                    }
+                    if (item) remaining.push(item);
+                }
+                const cleanup = remaining.find(item => item && typeof item.text === 'string' && (
+                    item.text === Msg.CLEAN_UP ||
+                    item.text === '整理积木+' ||
+                    item.text === '整理积木'
+                )) || remaining[0] || null;
+                const extras = remaining.filter(item => item !== cleanup);
+                return {undo, redo, cleanup, comment, deleteAll, extras};
+            };
+
+            const COMMENT_EXTENSION_ID = 'lmscomments';
+            const COMMENT_BLOCK_LABELS = {
+                commentHat: '帽子注释积木',
+                commentCommand: '普通注释积木',
+                commentC: 'C 型注释积木',
+                commentReporter: '报告注释积木',
+                commentBoolean: '布尔注释积木'
+            };
+
+            const getCommentBlockDefinitions = () => {
+                const runtime = addonVm && addonVm.runtime;
+                if (!runtime || !Array.isArray(runtime._blockInfo)) return [];
+                const categoryInfo = runtime._blockInfo.find(info => info && info.id === COMMENT_EXTENSION_ID);
+                if (!categoryInfo || !Array.isArray(categoryInfo.blocks)) return [];
+                const definitions = [];
+                for (const block of categoryInfo.blocks) {
+                    const blockInfo = block && block.info;
+                    const opcode = blockInfo && blockInfo.opcode;
+                    if (!opcode || typeof block.xml !== 'string') continue;
+                    definitions.push({
+                        opcode,
+                        xml: block.xml,
+                        text: COMMENT_BLOCK_LABELS[opcode] || opcode
+                    });
+                }
+                return definitions;
+            };
+
+            const menuClientToWorkspace = (workspace, menuEvent) => {
+                if (!workspace || !menuEvent ||
+                    typeof menuEvent.clientX !== 'number' || typeof menuEvent.clientY !== 'number') {
+                    return null;
+                }
+                const canvas = typeof workspace.getCanvas === 'function' ? workspace.getCanvas() : null;
+                const svg = typeof workspace.getParentSvg === 'function' ?
+                    workspace.getParentSvg() : (canvas && canvas.ownerSVGElement);
+                if (canvas && svg && typeof canvas.getScreenCTM === 'function' &&
+                    typeof svg.createSVGPoint === 'function') {
+                    try {
+                        const ctm = canvas.getScreenCTM();
+                        if (ctm && typeof ctm.inverse === 'function') {
+                            const point = svg.createSVGPoint();
+                            point.x = menuEvent.clientX;
+                            point.y = menuEvent.clientY;
+                            const transformed = point.matrixTransform(ctm.inverse());
+                            if (Number.isFinite(transformed.x) && Number.isFinite(transformed.y)) {
+                                return {x: transformed.x, y: transformed.y};
+                            }
+                        }
+                    } catch (err) {
+                        // fall through to rect-based conversion
+                    }
+                }
+                if (!svg || typeof svg.getBoundingClientRect !== 'function') return null;
+                const rect = svg.getBoundingClientRect();
+                const scale = workspace.scale || 1;
+                return {
+                    x: ((menuEvent.clientX - rect.left) / scale) + (workspace.scrollX || 0),
+                    y: ((menuEvent.clientY - rect.top) / scale) + (workspace.scrollY || 0)
+                };
+            };
+
+            const insertCommentBlock = (opcode, anchorBlock, workspace, menuEvent) => {
+                if (!workspace || workspace.isDisposed) return;
+                const definition = getCommentBlockDefinitions().find(item => item.opcode === opcode);
+                if (!definition) return;
+                const xml = ScratchBlocks.Xml.textToDom(definition.xml);
+                const createdBlock = ScratchBlocks.Xml.domToBlock(xml, workspace);
+                if (!createdBlock) return;
+                const current = createdBlock.getRelativeToSurfaceXY();
+                const anchor = anchorBlock && anchorBlock.workspace === workspace && !anchorBlock.isInFlyout ?
+                    anchorBlock : null;
+                let targetX = current.x;
+                let targetY = current.y;
+                if (anchor) {
+                    const anchorXY = anchor.getRelativeToSurfaceXY();
+                    const anchorSize = typeof anchor.getHeightWidth === 'function' ?
+                        anchor.getHeightWidth() : {width: anchor.width || 100, height: anchor.height || 40};
+                    const ownSize = typeof createdBlock.getHeightWidth === 'function' ?
+                        createdBlock.getHeightWidth() : {width: createdBlock.width || 100};
+                    const gap = 20;
+                    targetX = workspace.RTL ?
+                        anchorXY.x - ownSize.width - gap :
+                        anchorXY.x + anchorSize.width + gap;
+                    targetY = anchorXY.y;
+                } else {
+                    const point = menuClientToWorkspace(workspace, menuEvent);
+                    if (point) {
+                        targetX = point.x;
+                        targetY = point.y;
+                    }
+                }
+                const dx = targetX - current.x;
+                const dy = targetY - current.y;
+                if (dx || dy) createdBlock.moveBy(dx, dy);
+                try {
+                    workspace.resizeContents();
+                } catch (err) {
+                    // ignore
+                }
+            };
+
+            const createInsertCommentItem = (block, workspace, menuEvent) => {
+                const definitions = getCommentBlockDefinitions();
+                const targetWorkspace = workspace || (block && block.workspace) || null;
+                const submenu = definitions.length ?
+                    definitions.map(definition => ({
+                        text: definition.text,
+                        enabled: true,
+                        separator: false,
+                        callback: () => insertCommentBlock(
+                            definition.opcode,
+                            block || null,
+                            targetWorkspace,
+                            menuEvent
+                        )
+                    })) :
+                    [{text: '注释积木扩展未加载', enabled: false, separator: false}];
+                return {
+                    text: '插入注释块',
+                    enabled: false,
+                    separator: false,
+                    _skySubmenu: submenu
+                };
+            };
+
+            const createUnifiedExportSubmenu = (exportSvg, exportPng, copySvg, copyPng) => {
+                const entries = [
+                    exportSvg ? {...exportSvg, text: '导出为 SVG', separator: false} : null,
+                    exportPng ? {...exportPng, text: '导出为 PNG', separator: false} : null,
+                    copySvg ? {...copySvg, text: '复制为 SVG', separator: false} : null,
+                    copyPng ? {...copyPng, text: '复制为 PNG', separator: false} : null
+                ].filter(Boolean);
+                if (!entries.length) return null;
+                return {
+                    text: '导出',
+                    enabled: false,
+                    separator: false,
+                    _skySubmenu: entries
+                };
+            };
+
+            const createBlockCopyAsItems = block => [
+                {
+                    text: '复制为 SVG',
+                    enabled: true,
+                    separator: false,
+                    _skyMenuId: 'copy-block-svg',
+                    callback: () => {
+                        Promise.resolve(blockSelection.copyBlockAs(block, false)).catch(error => {
+                            console.error('Failed to copy block as SVG:', error);
+                        });
+                    }
+                },
+                {
+                    text: '复制为 PNG',
+                    enabled: true,
+                    separator: false,
+                    _skyMenuId: 'copy-block-png',
+                    callback: () => {
+                        Promise.resolve(blockSelection.copyBlockAs(block, true)).catch(error => {
+                            console.error('Failed to copy block as PNG:', error);
+                        });
+                    }
+                }
+            ];
+
+            const createWorkspaceCopyAsItems = workspace => {
+                let hasBlocks = false;
+                try {
+                    hasBlocks = Boolean(workspace && typeof workspace.getTopBlocks === 'function' &&
+                        (workspace.getTopBlocks(false) || []).length);
+                } catch (err) {
+                    hasBlocks = false;
+                }
+                return [
+                    {
+                        text: '复制为 SVG',
+                        enabled: hasBlocks,
+                        separator: false,
+                        _skyMenuId: 'copy-all-svg',
+                        callback: () => {
+                            Promise.resolve(blockSelection.copyWorkspaceAs(workspace, false)).catch(error => {
+                                console.error('Failed to copy workspace as SVG:', error);
+                            });
+                        }
+                    },
+                    {
+                        text: '复制为 PNG',
+                        enabled: hasBlocks,
+                        separator: false,
+                        _skyMenuId: 'copy-all-png',
+                        callback: () => {
+                            Promise.resolve(blockSelection.copyWorkspaceAs(workspace, true)).catch(error => {
+                                console.error('Failed to copy workspace as PNG:', error);
+                            });
+                        }
+                    }
+                ];
+            };
+
+            const appendMenuSection = (target, section) => {
+                const filtered = section
+                    .filter(Boolean)
+                    .map(item => ({...item, separator: false}));
+                if (!filtered.length) return;
+                if (target.length) filtered[0].separator = true;
+                target.push(...filtered);
+            };
+
+            const createSaveToBackpackItem = block => ({
+                text: '存入背包',
+                enabled: true,
+                separator: false,
+                _skyMenuId: 'save-to-backpack',
+                callback: () => {
+                    Promise.resolve(saveBlocksToBackpack({
+                        ScratchBlocks,
+                        vm: addonVm,
+                        block,
+                        selection: blockSelection
+                    })).then(items => {
+                        if (!items || !items.length) return;
+                        if (blockSelection && typeof blockSelection.showToast === 'function') {
+                            blockSelection.showToast(
+                                items.length > 1 ? `已将 ${items.length} 个内容存入背包` : '已存入背包'
+                            );
+                        }
+                    }).catch(error => {
+                        console.error('Failed to save blocks to backpack:', error);
+                        if (blockSelection && typeof blockSelection.showToast === 'function') {
+                            blockSelection.showToast('存入背包失败');
+                        }
+                    });
+                }
+            });
+
+            const normalizeBlockContextMenu = (items, block, originalItems, menuEvent) => {
+                const roles = findNativeBlockMenuParts(originalItems, block);
+                if (!roles) return null;
+                const selectionActive = blockSelection.isActiveOnWorkspace(block.workspace);
+
+                const byId = Object.create(null);
+                const convertItems = [];
+                const extraItems = [];
+                for (const item of items) {
+                    if (!item) continue;
+                    const menuId = item._skyMenuId;
+                    if (menuId) {
+                        if (menuId === 'convert-block') {
+                            convertItems.push(item);
+                        } else {
+                            byId[menuId] = item;
+                        }
+                    } else if (roles.extras.includes(item) || !originalItems.includes(item)) {
+                        extraItems.push(item);
+                    }
+                }
+
+                const blockCopyItems = createBlockCopyAsItems(block);
+                const Msg = ScratchBlocks.Msg || {};
+                const nativeCommentItem = roles.comment && !(
+                    selectionActive && roles.comment.text !== Msg.REMOVE_COMMENT
+                ) ? {...roles.comment, _skyMenuId: 'native-comment'} : null;
+                const normalized = [];
+                // R141：积木菜单按「编辑」「注释与选择」「导出」三组排列。
+                appendMenuSection(normalized, [
+                    roles.duplicate ? {...roles.duplicate, text: '复制并粘贴', _skyMenuId: 'native-duplicate'} : null,
+                    byId['copy-block'],
+                    byId['copy-stack'],
+                    byId['cut-block'],
+                    roles.deleteItem ? {...roles.deleteItem, _skyMenuId: 'native-delete'} : null
+                ]);
+                appendMenuSection(normalized, [
+                    nativeCommentItem,
+                    selectionActive ? null : createInsertCommentItem(block, block.workspace, menuEvent),
+                    createSaveToBackpackItem(block),
+                    byId['make-space'],
+                    blockSelection.createSelectItem(block),
+                    blockSelection.createFrameFromSelectionItem(block)
+                ]);
+                appendMenuSection(normalized, [...convertItems, ...extraItems]);
+                appendMenuSection(normalized, [
+                    byId['swap-variable'],
+                    byId['convert-variable-scope']
+                ]);
+                // R58：所有导出与复制为合并进唯一「导出」二级菜单，并固定在右键菜单最后。
+                appendMenuSection(normalized, [
+                    createUnifiedExportSubmenu(
+                        byId['export-block-svg'],
+                        byId['export-block-png'],
+                        blockCopyItems[0],
+                        blockCopyItems[1]
+                    )
+                ]);
+                blockSelection.decorateBlockMenu(normalized, block);
+                return normalized;
+            };
+
+            const normalizeWorkspaceContextMenu = (items, workspace, originalItems, menuEvent) => {
+                const roles = findNativeWorkspaceMenuParts(originalItems);
+                if (!roles) return null;
+
+                const byId = Object.create(null);
+                const workspaceExtras = [];
+                for (const item of items) {
+                    if (!item) continue;
+                    if (item._skyMenuId) {
+                        byId[item._skyMenuId] = item;
+                    } else if (roles.extras.includes(item) || !originalItems.includes(item)) {
+                        workspaceExtras.push(item);
+                    }
+                }
+
+                let deleteCount = getWorkspaceBlockCount(workspace);
+                if (deleteCount === null) {
+                    const match = String(roles.deleteAll.text || '').match(/\d+/);
+                    if (match) deleteCount = Number(match[0]);
+                    else deleteCount = roles.deleteAll.enabled ? 1 : 0;
+                }
+                const deleteAllItem = {
+                    ...roles.deleteAll,
+                    text: `删除全部 ${deleteCount} 个积木`,
+                    separator: false
+                };
+                const nativeCleanup = roles.cleanup;
+                const cleanupItem = nativeCleanup ? {
+                    ...nativeCleanup,
+                    text: '整理积木',
+                    separator: false,
+                    callback: () => {
+                        const codeFrames = ScratchBlocks.__skyCodeFrames;
+                        if (codeFrames && typeof codeFrames.cleanUpWorkspace === 'function') {
+                            codeFrames.cleanUpWorkspace(workspace);
+                            return;
+                        }
+                        if (typeof nativeCleanup.callback === 'function') {
+                            nativeCleanup.callback.call(nativeCleanup.scope, nativeCleanup.callbackArg);
+                        } else if (workspace && typeof workspace.cleanUp === 'function') {
+                            workspace.cleanUp(true);
+                        }
+                    }
+                } : null;
+                const commentItem = roles.comment ? {...roles.comment, separator: false} : null;
+
+                const createCodeFrameItem = {
+                    text: '创建代码框',
+                    enabled: true,
+                    separator: false,
+                    callback: () => {
+                        const manager = ScratchBlocks.__skyCodeFrames;
+                        if (manager && typeof manager.createFromMenu === 'function') {
+                            manager.createFromMenu(workspace);
+                        }
+                    }
+                };
+
+                const workspaceCopyItems = createWorkspaceCopyAsItems(workspace);
+                const normalized = [];
+                appendMenuSection(normalized, [
+                    roles.undo,
+                    roles.redo,
+                    byId['paste']
+                ]);
+                appendMenuSection(normalized, [
+                    cleanupItem,
+                    createCodeFrameItem,
+                    commentItem,
+                    createInsertCommentItem(null, workspace, menuEvent),
+                    deleteAllItem,
+                    ...workspaceExtras
+                ]);
+                // R58：所有导出与复制为合并进唯一「导出」二级菜单，并固定在右键菜单最后。
+                appendMenuSection(normalized, [
+                    createUnifiedExportSubmenu(
+                        byId['export-all-svg'],
+                        byId['export-all-png'],
+                        workspaceCopyItems[0],
+                        workspaceCopyItems[1]
+                    )
+                ]);
+                return normalized;
+            };
+
+            ScratchBlocks.ContextMenu.show = function (event, items, rtl, options) {
+                const skipInjections = Boolean(options && options.skipInjections);
+                const sourceBlock = activeBlockSource;
+                const sourceWorkspace = activeWorkspaceSource;
+                const initialGesture = (
+                    (sourceBlock && sourceBlock.workspace && sourceBlock.workspace.currentGesture_) ||
+                    (sourceWorkspace && sourceWorkspace.currentGesture_) ||
+                    (ScratchBlocks.mainWorkspace && ScratchBlocks.mainWorkspace.currentGesture_) ||
+                    null
+                );
+                const callbackBlock = sourceBlock || (
+                    sourceWorkspace ? null : ((initialGesture && initialGesture.targetBlock_) || null)
+                );
+                const isFlyout = Boolean(
+                    (initialGesture && initialGesture.flyout_) ||
+                    (callbackBlock && callbackBlock.isInFlyout)
+                );
+                const isBubble = Boolean(initialGesture && initialGesture.startBubble_);
+                const originalItems = items.slice();
 
                 // eslint-disable-next-line no-shadow
-                for (const {callback, workspace, blocks, flyout, comments} of contextMenuCallbacks) {
+                if (!skipInjections) for (const {callback, workspace, blocks, flyout, comments} of contextMenuCallbacks) {
                     const injectMenu =
                         // Workspace
-                        (workspace && !block && !gesture.flyout_ && !gesture.startBubble_) ||
+                        (workspace && !callbackBlock && !isFlyout && !isBubble) ||
                         // Block in workspace
-                        (blocks && block && !gesture.flyout_) ||
+                        (blocks && callbackBlock && !isFlyout) ||
                         // Block in flyout
-                        (flyout && gesture.flyout_) ||
+                        (flyout && isFlyout) ||
                         // Comments
-                        (comments && gesture.startBubble_);
+                        (comments && isBubble);
                     if (injectMenu) {
                         try {
-                            items = callback(items, block);
+                            items = callback(items, callbackBlock);
                         } catch (e) {
                             console.error('Error while calling context menu callback: ', e);
                         }
                     }
                 }
 
+                let normalizedItems = null;
+                if (!skipInjections) {
+                    if (callbackBlock && !isFlyout && !isBubble && !callbackBlock.isInFlyout) {
+                        normalizedItems = normalizeBlockContextMenu(items, callbackBlock, originalItems, event);
+                    } else if (!callbackBlock && sourceWorkspace && !isFlyout && !isBubble) {
+                        normalizedItems = normalizeWorkspaceContextMenu(items, sourceWorkspace, originalItems, event);
+                    }
+                    if (normalizedItems) items = normalizedItems;
+                }
+
+                closeActiveBlocklySubmenu();
                 oldShow.call(this, event, items, rtl);
 
                 const widgetDiv = ScratchBlocks.WidgetDiv.DIV;
@@ -603,11 +1294,12 @@ class Tab extends EventTargetShim {
                     node.getAttribute('role') === 'menuitem'
                 ));
                 if (menuChildren.length !== items.length) return;
+                const itemNodes = menuChildren.slice();
 
                 // 倒序遍历：插入新节点不会影响尚未处理的索引。
                 for (let i = items.length - 1; i > 0; i--) {
                     if (!items[i] || !items[i].separator) continue;
-                    const itemElt = menuChildren[i];
+                    const itemElt = itemNodes[i];
                     if (!itemElt || !itemElt.parentNode) continue;
                     // 真命令项保持可见；只有无文案的纯占位项才移出可视流
                     const hasText = typeof items[i].text === 'string' && items[i].text.trim() !== '';
@@ -642,6 +1334,102 @@ class Tab extends EventTargetShim {
                         'pointer-events:none'
                     ].join(';');
                     itemElt.parentNode.insertBefore(dividerElt, itemElt);
+                }
+
+                // 为带二级菜单的顶层菜单项恢复可交互样式并绑定悬停/点击打开子菜单
+                for (let i = 0; i < items.length; i++) {
+                    const item = items[i];
+                    const itemElt = itemNodes[i];
+                    if (!item || !itemElt || !item._skySubmenu || !item._skySubmenu.length) continue;
+                    itemElt.classList.remove('goog-menuitem-disabled');
+                    itemElt.classList.add('sky-blockly-submenu-parent');
+                    itemElt.removeAttribute('aria-disabled');
+                    itemElt.setAttribute('aria-haspopup', 'true');
+                    const submenuItems = item._skySubmenu;
+                    let hoverTimer = null;
+                    const openSubmenu = () => {
+                        if (hoverTimer) {
+                            clearTimeout(hoverTimer);
+                            hoverTimer = null;
+                        }
+                        openBlocklySubmenu(itemElt, submenuItems);
+                    };
+                    itemElt.addEventListener('mouseenter', () => {
+                        if (hoverTimer) clearTimeout(hoverTimer);
+                        hoverTimer = setTimeout(openSubmenu, 50);
+                    });
+                    itemElt.addEventListener('mouseleave', () => {
+                        if (hoverTimer) {
+                            clearTimeout(hoverTimer);
+                            hoverTimer = null;
+                        }
+                    });
+                    itemElt.addEventListener('click', evt => {
+                        evt.preventDefault();
+                        evt.stopPropagation();
+                        openSubmenu();
+                    });
+                }
+
+                for (let i = 0; i < items.length; i++) {
+                    const item = items[i];
+                    const itemElt = itemNodes[i];
+                    if (!item || !itemElt) continue;
+                    if (item._skyDanger) {
+                        itemElt.classList.add('sky-blockly-menu-danger');
+                    }
+                    if (typeof item._skyCustomRender === 'function') {
+                        try {
+                            item._skyCustomRender(itemElt, item);
+                        } catch (err) {
+                            console.error('Blockly custom menu item render error: ', err);
+                        }
+                    }
+                }
+
+                blocklyContextMenu.addEventListener('mouseover', evt => {
+                    if (!activeBlocklySubmenu) return;
+                    const itemElt = evt.target && evt.target.closest ?
+                        evt.target.closest('.goog-menuitem') : null;
+                    if (!itemElt) return;
+                    if (itemElt === activeBlocklySubmenu.parent ||
+                        itemElt.classList.contains('sky-blockly-submenu-parent')) return;
+                    closeActiveBlocklySubmenu();
+                });
+
+                // 后处理会插入分割线、色块等改变菜单实际高度；旧 show 已按修改前尺寸
+                // 给 WidgetDiv 写死 height，这里按真实内容高度重新同步并避让视口边缘。
+                try {
+                    const widgetDiv = ScratchBlocks.WidgetDiv && ScratchBlocks.WidgetDiv.DIV;
+                    if (widgetDiv && widgetDiv.style.display !== 'none') {
+                        widgetDiv.style.height = 'auto';
+                        const naturalRect = blocklyContextMenu.getBoundingClientRect();
+                        const menuWidth = Math.ceil(blocklyContextMenu.scrollWidth || naturalRect.width || 0);
+                        const menuHeight = Math.ceil(blocklyContextMenu.scrollHeight || naturalRect.height || 0);
+                        if (menuWidth > 0 && menuHeight > 0) {
+                            const viewportW = window.innerWidth || document.documentElement.clientWidth || 0;
+                            const viewportH = window.innerHeight || document.documentElement.clientHeight || 0;
+                            const margin = 8;
+                            const eventX = (event && typeof event.clientX === 'number') ?
+                                event.clientX : naturalRect.left;
+                            const eventY = (event && typeof event.clientY === 'number') ?
+                                event.clientY : naturalRect.top;
+                            let left = rtl ? eventX - menuWidth : eventX;
+                            if (left + menuWidth > viewportW - margin) left = viewportW - margin - menuWidth;
+                            if (left < margin) left = margin;
+                            let top = eventY;
+                            if (top + menuHeight > viewportH - margin) top = eventY - menuHeight;
+                            if (top + menuHeight > viewportH - margin) {
+                                top = viewportH - margin - menuHeight;
+                            }
+                            if (top < margin) top = margin;
+                            widgetDiv.style.left = `${Math.round(left)}px`;
+                            widgetDiv.style.top = `${Math.round(top)}px`;
+                            widgetDiv.style.height = `${menuHeight}px`;
+                        }
+                    }
+                } catch (err) {
+                    // ignore layout sync failure; native menu remains usable
                 }
             };
         });
@@ -717,10 +1505,31 @@ class Tab extends EventTargetShim {
     }
 
     confirm (...args) {
+        const options = args[2] || {};
+        // 仅文件夹插件显式请求时接管：文件夹弹窗必须使用编辑器统一窗口体系
+        // （ThemedWindow），而不是 addons/modal.js 的 Scratch/TurboWarp DOM。
+        if (options.skyDialog && typeof window !== 'undefined' && window.__skyFolderDialog) {
+            return window.__skyFolderDialog.confirm({
+                title: args[0],
+                message: args[1],
+                confirmText: options.confirmText,
+                cancelText: options.cancelText
+            });
+        }
         return modal.confirm(this, ...args);
     }
 
     prompt (...args) {
+        const options = args[3] || {};
+        if (options.skyDialog && typeof window !== 'undefined' && window.__skyFolderDialog) {
+            return window.__skyFolderDialog.prompt({
+                title: args[0],
+                message: args[1],
+                defaultValue: args[2],
+                confirmText: options.confirmText,
+                cancelText: options.cancelText
+            });
+        }
         return modal.prompt(this, ...args);
     }
 
@@ -1010,9 +1819,25 @@ class AddonRunner {
 }
 AddonRunner.instances = [];
 
+const reportAddonLoadFailure = (addonId, error) => {
+    const manifest = addons[addonId];
+    const addonName = (manifest && manifest.name) || addonId;
+    // 扩展是可选能力：加载失败不能让整个编辑器进入崩溃页。
+    // 保留错误日志，便于在控制台和崩溃日志里定位，但吞掉 Promise 拒绝。
+    // eslint-disable-next-line no-console
+    console.error(`[SKYEditor] 扩展「${addonName}」加载失败，已跳过：`, error);
+};
+
 const runAddon = addonId => {
     const runner = new AddonRunner(addonId);
-    runner.run();
+    runner.run().catch(error => {
+        runner.loading = false;
+        const index = AddonRunner.instances.indexOf(runner);
+        if (index !== -1) {
+            AddonRunner.instances.splice(index, 1);
+        }
+        reportAddonLoadFailure(addonId, error);
+    });
 };
 
 SettingsStore.addEventListener('addon-changed', e => {

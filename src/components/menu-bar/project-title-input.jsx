@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import {defineMessages, intlShape, injectIntl} from 'react-intl';
 import {setProjectTitle} from '../../reducers/project-title';
+import {PROJECT_PAGE_HOME} from '../../reducers/project-page';
 
 import BufferedInputHOC from '../forms/buffered-input-hoc.jsx';
 import Input from '../forms/input.jsx';
@@ -22,28 +23,37 @@ const messages = defineMessages({
 const ProjectTitleInput = ({
     className,
     intl,
+    isHome,
     onSubmit,
     projectTitle
-}) => (
-    <BufferedInput
-        className={classNames(styles.titleField, className)}
-        maxLength="100"
-        placeholder={intl.formatMessage(messages.projectTitlePlaceholder)}
-        tabIndex="0"
-        type="text"
-        value={projectTitle}
-        onSubmit={onSubmit}
-    />
-);
+}) => {
+    const handleSubmit = value => {
+        if (!isHome) onSubmit(value);
+    };
+    return (
+        <BufferedInput
+            className={classNames(styles.titleField, className)}
+            maxLength="100"
+            placeholder={intl.formatMessage(messages.projectTitlePlaceholder)}
+            readOnly={isHome}
+            tabIndex={isHome ? '-1' : '0'}
+            type="text"
+            value={projectTitle}
+            onSubmit={handleSubmit}
+        />
+    );
+};
 
 ProjectTitleInput.propTypes = {
     className: PropTypes.string,
     intl: intlShape.isRequired,
+    isHome: PropTypes.bool,
     onSubmit: PropTypes.func,
     projectTitle: PropTypes.string
 };
 
 const mapStateToProps = state => ({
+    isHome: state.scratchGui.projectPage.activePage === PROJECT_PAGE_HOME,
     projectTitle: state.scratchGui.projectTitle
 });
 

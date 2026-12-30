@@ -1,0 +1,172 @@
+.layer {
+    --bp-surface: #ffffff;
+    --bp-surface-muted: #f0f1f2;
+    --bp-border: #e4e5e8;
+    --bp-border-strong: #d0d2d6;
+    --bp-text: #1e2024;
+    --bp-text-2: #6b6f77;
+    --bp-text-3: #8f939b;
+    --bp-hover: #eceef0;
+    --bp-focus: #35383e;
+    --bp-danger: #b44747;
+    --bp-danger-solid: #b44747;
+    --bp-overlay: rgba(24, 26, 29, 0.16);
+
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--bp-overlay);
+    pointer-events: auto;
+}
+
+:global(html[data-ui-dark='true']) .layer {
+    --bp-surface: #26282c;
+    --bp-surface-muted: #24262a;
+    --bp-border: #303238;
+    --bp-border-strong: #3d4046;
+    --bp-text: #eceef1;
+    --bp-text-2: #a2a7af;
+    --bp-text-3: #7f848c;
+    --bp-hover: #2a2c31;
+    --bp-focus: #d9dbe0;
+    --bp-danger: #e08c8c;
+    --bp-danger-solid: #b85959;
+    --bp-overlay: rgba(0, 0, 0, 0.42);
+}
+
+.layer * {
+    box-sizing: border-box;
+}
+
+.dialog {
+    width: min(360px, 100%);
+    padding: 18px;
+    border: 1px solid var(--bp-border-strong);
+    border-radius: 12px;
+    background: var(--bp-surface);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.18);
+    color: var(--bp-text);
+    font-family: inherit;
+}
+
+.title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.hint {
+    margin-top: 5px;
+    color: var(--bp-text-2);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.message {
+    margin-top: 8px;
+    color: var(--bp-text);
+    font-size: 12px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.note {
+    margin-top: 4px;
+    color: var(--bp-text-3);
+    font-size: 11px;
+    line-height: 17px;
+}
+
+.input {
+    width: 100%;
+    height: 34px;
+    margin-top: 14px;
+    padding: 0 10px;
+    border: 1px solid var(--bp-border-strong);
+    border-radius: 7px;
+    outline: none;
+    background: var(--bp-surface-muted);
+    color: var(--bp-text);
+    font: inherit;
+    font-size: 13px;
+    transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.input:focus {
+    border-color: var(--bp-focus);
+    background: var(--bp-surface);
+}
+
+.input:disabled {
+    opacity: 0.6;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.cancel,
+.confirm {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 7px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.cancel {
+    border: 1px solid var(--bp-border);
+    background: var(--bp-surface-muted);
+    color: var(--bp-text);
+}
+
+.cancel:hover {
+    background: var(--bp-hover);
+}
+
+.cancel:focus:not(:focus-visible),
+.confirm:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.cancel:focus-visible,
+.confirm:focus-visible {
+    outline: 2px solid var(--bp-focus);
+    outline-offset: 2px;
+}
+
+.confirm {
+    border: 1px solid var(--bp-focus);
+    background: var(--bp-focus);
+    color: var(--bp-surface);
+}
+
+.confirm:hover {
+    opacity: 0.88;
+}
+
+.confirm:disabled,
+.cancel:disabled {
+    opacity: 0.42;
+    cursor: default;
+}
+
+.confirmDanger {
+    border-color: var(--bp-danger-solid);
+    background: var(--bp-danger-solid);
+    color: #ffffff;
+}
+
+.confirmDanger:hover {
+    opacity: 0.9;
+}

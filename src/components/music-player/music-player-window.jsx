@@ -6,7 +6,16 @@ import {connect} from 'react-redux';
 import ThemedWindow from '../tw-themed-window/themed-window.jsx';
 import styles from './music-player.css';
 import {TRACKS} from './tracks';
-import {SOURCE_BUILTIN, SOURCE_FAVORITES, SOURCE_HOME, buildFavoriteKey, fmtTime} from './utils';
+import {
+    SOURCE_BUILTIN,
+    SOURCE_FAVORITES,
+    SOURCE_HOME,
+    buildFavoriteKey,
+    fmtTime,
+    buildNetSourceId,
+    isNetSourceId,
+    netPlaylistIdOf
+} from './utils';
 import {mpMessage, displaySourceName} from './i18n';
 import Sidebar from './sidebar.jsx';
 import TrackList from './track-list.jsx';
@@ -20,6 +29,26 @@ import HomeView from './home-view.jsx';
 import MyView from './my-view.jsx';
 import ManagePane from './manage-pane.jsx';
 import ContextMenu from './context-menu.jsx';
+import {
+    getNeteaseSongId,
+    getCachedLyrics,
+    setCachedLyrics,
+    fetchNeteaseLyricsWithTranslation,
+    clearLyricsCache
+} from './cloud-lyrics.js';
+import {
+    isForeignLyrics,
+    getLyricsTranslationKey,
+    getCachedLyricTranslation,
+    setCachedLyricTranslation,
+    translateLyricsAuto,
+    clearTranslationCache
+} from './lyric-translation.js';
+import {
+    MP_ROOT_ATTR,
+    handleMusicPlayerContextMenuCapture,
+    isInsideMusicPlayer
+} from './context-menu-scope.js';
 import ConfirmDialog from './confirm-dialog.jsx';
 import {
     PlayIcon,
@@ -33,7 +62,8 @@ import {
     EditIcon,
     DownloadIcon,
     MusicIcon,
-    PlusIcon
+    PlusIcon,
+    ImageIcon
 } from './icons.jsx';
 import {
     loadMeta,
@@ -43,7 +73,8 @@ import {
     deleteAudioBlob,
     clearAllLocalData
 } from './storage';
-import {readAuth} from './netease-auth';
+import {readAuth, withCookie} from './netease-auth';
+import {accounts} from '../../../../skyeditor-account/src/index.js';
 import {
     closeMusicPlayer,
     setCurrentTrack,
@@ -56,11 +87,13 @@ import {
     removeTrackFromSource,
     updateTrackInSource,
     updateTrackCover,
+    updateSourceCover,
     toggleFavorite,
     renameSource,
     restoreMusicPlayer,
     resetMusicPlayer
 } from '../../reducers/music-player';
+import {t as skyT} from '../../Theme/sky-editor/lib/i18n.js';
 
 
 // 本地导入支持的音频类型：accept 供系统文件选择器过滤，正则用于拖拽时二次校验
@@ -83,7 +116,8 @@ const DEFAULT_PREFS = {
     preferOfficialLrc: true,
     lyricFontSize: 18,
     lyricAlign: 'center',
-    lyricOpacity: 100
+    lyricOpacity: 100,
+    lyricTranslation: true
 };
 
 // IndexedDB 音频二进制键：导入时生成，随曲目元数据落 localStorage，刷新后据此取回 blob
@@ -92,6 +126,75 @@ const buildAudioKey = () => 'ak_' + Date.now().toString(36) + '_' +
 
 // 内置曲库来源（tracks 直接引用内置 TRACKS 数组）
 const BUILTIN_SOURCE = {id: SOURCE_BUILTIN, name: '内置曲库', builtin: true, tracks: TRACKS};
+
+// 网易云歌曲对象 → 播放器曲目（与网易云抽屉 toTrack 保持同一字段规范）
+// duration 单位为毫秒，这里换算成秒；外链用 outer/url 直链，fee=1 表示 VIP 专享走试听
+const netSongToTrack = function (song) {
+    if (!song || !song.id) return null;
+    const artists = (song.ar || song.artists || []).map(a => a && a.name).filter(Boolean);
+    const album = song.al || song.album || {};
+    const ms = Number(song.dt || song.duration || 0);
+    const id = Number(song.id);
+    return {
+        title: String(song.name || '未知歌曲'),
+        artist: artists.length ? artists.join(' / ') : '未知歌手',
+        album: String(album.name || ''),
+        seconds: isFinite(ms) && ms > 0 ? Math.round(ms / 1000) : 0,
+        file: `https://music.163.com/song/media/outer/url?id=${id}.mp3`,
+        cover: album.picUrl || undefined,
+        // fee=1（VIP）不代表不可播：有版权且有直链时可播，无直链则退化为试听
+        preview: false
+    };
+};
+
+// 拉取网络歌单曲目：优先 /api/v6/playlist/detail（返回完整 tracks），
+// 失败或无曲目时回退 /api/playlist/track/all
+const fetchNetPlaylistTracks = function (playlistId, withAuth) {
+    const id = String(playlistId || '').replace(/[^0-9]/g, '');
+    if (!id) return Promise.resolve([]);
+    const request = url => (withAuth ? fetch(withCookie(url)) : fetch(url))
+        .then(res => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))));
+    return request(`/netease/api/v6/playlist/detail?id=${id}&n=1000`)
+        .then(data => {
+            const playlist = (data && data.playlist) || null;
+            const songs = (playlist && playlist.tracks) || [];
+            if (songs.length) return songs.map(netSongToTrack).filter(Boolean);
+            return request(`/netease/api/playlist/track/all?id=${id}&limit=1000&offset=0`)
+                .then(more => ((more && more.songs) || []).map(netSongToTrack).filter(Boolean));
+        })
+        .catch(() => request(`/netease/api/playlist/track/all?id=${id}&limit=1000&offset=0`)
+            .then(more => ((more && more.songs) || []).map(netSongToTrack).filter(Boolean)));
+};
+
+// 歌单头图选图后的读取与压缩：等比缩到最长边 512px、输出 JPEG(0.86)，
+// 单张控制在 200KB 量级，避免 localStorage 元数据膨胀
+const readImageAsCoverDataUrl = file => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('读取图片失败'));
+    reader.onload = () => {
+        const image = new Image();
+        image.onerror = () => reject(new Error('图片解析失败，请换一张'));
+        image.onload = () => {
+            const maxSide = 512;
+            const srcW = image.naturalWidth || image.width || maxSide;
+            const srcH = image.naturalHeight || image.height || maxSide;
+            const ratio = Math.min(1, maxSide / Math.max(srcW, srcH));
+            const width = Math.max(1, Math.round(srcW * ratio));
+            const height = Math.max(1, Math.round(srcH * ratio));
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            // 铺白底：PNG 透明区域转 JPEG 后不会变黑
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(image, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', 0.86));
+        };
+        image.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+});
 
 const MusicPlayerWindow = function ({
     intl,
@@ -113,6 +216,7 @@ const MusicPlayerWindow = function ({
     onRemoveTrack,
     onUpdateTrack,
     onUpdateTrackCover,
+    onUpdateSourceCover,
     onToggleFavorite,
     onRenameSource,
     onRestore,
@@ -149,6 +253,19 @@ const MusicPlayerWindow = function ({
     //  account 来自本地持久化的登录资料，未登录为 null（侧栏按钮显示「登录」）
     const [myOpen, setMyOpen] = useState(false);
     const [account, setAccount] = useState(() => readAuth().profile);
+    // 统一账号中心：设置页「绑定/解除绑定」、其它功能登录都会同步到侧栏与「网络」分组
+    useEffect(() => accounts.subscribe(() => setAccount(readAuth().profile)), []);
+    // v17：「网络」分组 —— 登录后拉取账号「我的歌单」，只读展示，不写入用户本地歌单存储。
+    //  netPlaylists 为网易云歌单数组；netTracks 缓存已加载过的网络歌单曲目（key=sourceId）
+    const [netPlaylists, setNetPlaylists] = useState([]);
+    const [netLoading, setNetLoading] = useState(false);
+    const [netHint, setNetHint] = useState('');
+    const [netTracks, setNetTracks] = useState({});
+    const [netTrackLoading, setNetTrackLoading] = useState(false);
+    const [netReloadTick, setNetReloadTick] = useState(0);
+    // 头图文件选择框（右键自建歌单封面 → 选图 → 压缩后写入歌单 cover）
+    const coverInputRef = useRef(null);
+    const coverTargetRef = useRef(null);
     // 顶部搜索为「可展开」形态：默认只有 32x32 图标，点击后输入框从 32px 展开到 200px
     // 添加歌曲相关：网易云抽屉开关、外部触发新建歌单的自增信号、轻提示文案
     const [neteaseOpen, setNeteaseOpen] = useState(false);
@@ -178,6 +295,9 @@ const MusicPlayerWindow = function ({
     const [lyricsOpen, setLyricsOpen] = useState(false);
     const [lyricsCoverInit, setLyricsCoverInit] = useState(null);
     const [desktopLyrics, setDesktopLyrics] = useState(false);
+    // 桌面歌词窗出场动画：关闭时不立即卸载，先挂 closing 让 .desktop-lyrics-closing 播完再 unmount
+    const [desktopLyricsClosing, setDesktopLyricsClosing] = useState(false);
+    const desktopLyricsTimerRef = useRef(0);
     const nowCoverRef = useRef(null);
     // 音频加载失败提示（版权受限歌曲外链被网易云拦截、格式不支持等）
     const [audioError, setAudioError] = useState('');
@@ -187,6 +307,21 @@ const MusicPlayerWindow = function ({
     // 正在播放的音乐不中断，播放栏/歌词页始终跟随这里。
     const [nowPlaying, setNowPlaying] = useState({track: null, list: [], index: -1});
     const nowPlayingRef = useRef(nowPlaying);
+    // 云端歌词按需加载状态：{[neteaseId]: {status:'loading'|'ready'|'error', lyrics}}
+    // 并在 ref 中记录进行中的 id，避免同一首歌重复发请求。
+    const [cloudLyrics, setCloudLyrics] = useState({});
+    const lyricRequestsRef = useRef(new Set());
+    // 未附带翻译的歌词（本地/导入/无 tlyric 的云曲）自动翻译状态：{key: {status, translation}}
+    const [autoTranslations, setAutoTranslations] = useState({});
+    const translationRequestsRef = useRef(new Set());
+    // v20：全局刷新（侧栏右上角）—— 主页走独立刷新信号与长期缓存，其他页面重播舞台动画并同步可更新数据
+    const [homeRefreshTick, setHomeRefreshTick] = useState(0);
+    const [refreshing, setRefreshing] = useState(false);
+    const refreshingRef = useRef(false);
+    const refreshStartedAtRef = useRef(0);
+    const refreshTimerRef = useRef(0);
+    const viewStageRef = useRef(null);
+    const homeActive = homeOpen && !settingsOpen && !manageOpen;
 
     // 收藏唯一键集合（用于行内红心状态判断），键仅基于歌曲本身（与来源无关）
     const favoriteKeys = useMemo(() => new Set(
@@ -199,12 +334,24 @@ const MusicPlayerWindow = function ({
         if (action && action.id) onSetSource(action.id);
     }, [onAddSource, onSetSource]);
 
-    // 打开歌词页：先记录播放栏封面当前位置（FLIP 起点），再渲染歌词页
+    // 打开歌词页：先记录播放栏封面当前位置与外观（FLIP 起点），再渲染歌词页
     const handleOpenLyrics = useCallback(() => {
         const el = nowCoverRef.current;
         if (el) {
             const r = el.getBoundingClientRect();
-            setLyricsCoverInit({left: r.left, top: r.top, width: r.width, height: r.height});
+            const cs = getComputedStyle(el);
+            const icon = el.querySelector('svg');
+            const iconRect = icon ? icon.getBoundingClientRect() : null;
+            const hoverScale = el.offsetWidth ? r.width / el.offsetWidth : 1;
+            setLyricsCoverInit({
+                left: r.left,
+                top: r.top,
+                width: r.width,
+                height: r.height,
+                radius: (parseFloat(cs.borderRadius) || 0) * hoverScale,
+                backgroundColor: cs.backgroundColor,
+                iconSize: iconRect ? iconRect.width : 0
+            });
         } else {
             setLyricsCoverInit(null);
         }
@@ -219,12 +366,36 @@ const MusicPlayerWindow = function ({
         tracks: favorites.map(f => f.track)
     }), [favorites]);
 
-    // 当前歌单来源：builtin -> 内置曲库；favorites -> 我的歌单；否则从 customSources 查找
+    // 网络歌单（v17）：sourceId 采用 net:<playlistId> 前缀，属于「账号侧只读资源」，
+    // 不进 customSources、不落 localStorage，只以 netPlaylists 元信息 + netTracks 曲目缓存存在。
+    const netSources = useMemo(() => netPlaylists.map(list => ({
+        id: buildNetSourceId(list.id),
+        name: list.name,
+        net: true,
+        netId: list.id,
+        cover: list.coverImgUrl || '',
+        trackCount: list.trackCount || 0,
+        creator: (list.creator && list.creator.nickname) || ''
+    })), [netPlaylists]);
+
+    // 当前歌单来源：builtin -> 内置曲库；favorites -> 我的歌单；net:xxx -> 网络歌单；否则查 customSources
     const currentSource = useMemo(() => {
         if (sourceId === SOURCE_FAVORITES) return favoritesSource;
         if (sourceId === SOURCE_BUILTIN) return BUILTIN_SOURCE;
+        if (isNetSourceId(sourceId)) {
+            const meta = netSources.find(s => s.id === sourceId);
+            return {
+                id: sourceId,
+                name: meta ? meta.name : '网络歌单',
+                net: true,
+                netId: netPlaylistIdOf(sourceId),
+                cover: meta ? meta.cover : '',
+                creator: meta ? meta.creator : '',
+                tracks: netTracks[sourceId] || []
+            };
+        }
         return customSources.find(s => s.id === sourceId) || BUILTIN_SOURCE;
-    }, [sourceId, customSources, favoritesSource]);
+    }, [sourceId, customSources, favoritesSource, netSources, netTracks]);
     // 主页临时队列优先（播放栏与上一首/下一首都基于该列表）；离开主页即清空回落原歌单
     const currentTracks = homeQueue.length ? homeQueue : currentSource.tracks;
     const currentTracksRef = useRef(currentTracks);
@@ -407,8 +578,18 @@ const MusicPlayerWindow = function ({
         if (!audio || !audio.src) return;
         // 元数据未就绪时 duration 为 NaN/0，此时 seek 无意义，忽略避免污染 currentTime
         if (!isFinite(audio.duration) || audio.duration <= 0) return;
-        audio.currentTime = (value / 100) * audio.duration;
-        setCurrentTime(audio.currentTime);
+        const pct = Math.max(0, Math.min(100, Number(value) || 0));
+        const dur = audio.duration;
+        let target = (pct / 100) * dur;
+        // 所有音乐软件共识：拖到最末尾松手也不直接结束切歌，
+        // 而是回退到结尾前几秒继续播放（极短音频按 10% 时长保底回退）。
+        if (pct >= 99.5 || target >= dur - 0.5) {
+            const guard = Math.min(3, dur * 0.1);
+            target = Math.max(0, dur - guard);
+        }
+        target = Math.max(0, Math.min(target, dur));
+        audio.currentTime = target;
+        setCurrentTime(target);
     }, []);
     const handleVolumeChange = useCallback((value) => {
         const audio = audioRef.current;
@@ -509,8 +690,35 @@ const MusicPlayerWindow = function ({
         setMyOpen(false);
     }, [onSetSource]);
     const closeLyrics = useCallback(() => setLyricsOpen(false), []);
-    const toggleDesktopLyrics = useCallback(() => setDesktopLyrics(v => !v), []);
-    const closeDesktopLyrics = useCallback(() => setDesktopLyrics(false), []);
+    // 桌面歌词开关：开启立即挂载播入场动画；关闭先置 closing 播出场动画（160ms，与 CSS 对齐）
+    // 再真正卸载，使底栏开关、设置页开关、窗内叉号三条路径手感一致，不再硬出现/硬消失。
+    const closeDesktopLyrics = useCallback(() => {
+        if (desktopLyricsTimerRef.current) return;
+        setDesktopLyricsClosing(true);
+        desktopLyricsTimerRef.current = window.setTimeout(() => {
+            desktopLyricsTimerRef.current = 0;
+            setDesktopLyrics(false);
+            setDesktopLyricsClosing(false);
+        }, 170);
+    }, []);
+    const toggleDesktopLyrics = useCallback(() => {
+        // 出场动画未结束时再次点击 = 撤销关闭（不留残影，状态回到打开）
+        if (desktopLyricsTimerRef.current) {
+            window.clearTimeout(desktopLyricsTimerRef.current);
+            desktopLyricsTimerRef.current = 0;
+            setDesktopLyricsClosing(false);
+            return;
+        }
+        if (desktopLyrics) closeDesktopLyrics();
+        else setDesktopLyrics(true);
+    }, [desktopLyrics, closeDesktopLyrics]);
+    // 卸载时清掉未完成的出场计时器，避免对已卸载组件 setState
+    useEffect(() => () => {
+        if (desktopLyricsTimerRef.current) {
+            window.clearTimeout(desktopLyricsTimerRef.current);
+            desktopLyricsTimerRef.current = 0;
+        }
+    }, []);
 
     // ——— 添加歌曲：三处入口（HERO「+ 添加」菜单 / 空态按钮 / 列表区拖拽）共用同一套导入逻辑 ———
     // 轻提示：2s 后自动消失，重复触发时重置计时器
@@ -522,6 +730,140 @@ const MusicPlayerWindow = function ({
     }, []);
     useEffect(() => () => {
         if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    }, []);
+
+    // ——— v17 网络歌单：登录后拉取账号「我的歌单」，只读展示在侧栏「网络」分组 ———
+    // uid 优先取 userId（登录返回的资料字段），兼容 id 命名
+    const netUid = account ? (account.userId || account.id || null) : null;
+
+    // 拉取「我的歌单」：复用 netease-auth 的 withCookie 携带 MUSIC_U 等凭证，
+    // 未登录（无账号资料）时清空分组，不发起请求
+    useEffect(() => {
+        if (!netUid) {
+            setNetPlaylists([]);
+            setNetHint('');
+            setNetLoading(false);
+            return undefined;
+        }
+        let alive = true;
+        setNetLoading(true);
+        setNetHint('');
+        fetch(withCookie(`/netease/api/user/playlist?uid=${netUid}&limit=200&offset=0`))
+            .then(res => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+            .then(data => {
+                if (!alive) return;
+                const list = (data && data.playlist) || [];
+                // 「我喜欢的音乐」由侧栏既有「我的歌单 / 收藏」承载，网络分组不重复列出
+                setNetPlaylists(list.filter(item => item && item.id && item.name !== '我喜欢的音乐'));
+                setNetLoading(false);
+            })
+            .catch(error => {
+                if (!alive) return;
+                setNetPlaylists([]);
+                setNetLoading(false);
+                setNetHint(skyT("歌单拉取失败：{p0}", {p0: error && error.message ? error.message : '网络异常'}));
+            });
+        return () => {
+            alive = false;
+        };
+    }, [netUid, netReloadTick]);
+
+    // 选中网络歌单时按需拉取该歌单曲目，结果按 sourceId 缓存在 netTracks（同歌单只拉一次）
+    const currentNetPlaylistId = netPlaylistIdOf(sourceId);
+    useEffect(() => {
+        if (!currentNetPlaylistId) return undefined;
+        const key = buildNetSourceId(currentNetPlaylistId);
+        if (netTracks[key]) return undefined;
+        let alive = true;
+        setNetTrackLoading(true);
+        fetchNetPlaylistTracks(currentNetPlaylistId, !!netUid)
+            .then(tracks => {
+                if (!alive) return;
+                setNetTracks(prev => Object.assign({}, prev, {[key]: tracks}));
+                setNetTrackLoading(false);
+                if (!tracks.length) showToast('该网络歌单暂无可播放歌曲');
+            })
+            .catch(error => {
+                if (!alive) return;
+                setNetTracks(prev => Object.assign({}, prev, {[key]: []}));
+                setNetTrackLoading(false);
+                showToast(skyT("歌单加载失败：{p0}", {p0: error && error.message ? error.message : '网络异常'}));
+            });
+        return () => {
+            alive = false;
+        };
+    }, [currentNetPlaylistId, netTracks, netUid, showToast]);
+
+    // v20：侧栏右上角全局刷新
+    // - 主页：递增 refreshTick，由 HomeView 重播入场动画并强制重拉（保留已有内容直到新数据返回）
+    // - 其他页面：重播当前舞台入场动画，刷新网络歌单列表/当前网络歌单曲目，保留各自页面状态不重挂
+    const finishRefresh = useCallback(() => {
+        if (refreshTimerRef.current) {
+            window.clearTimeout(refreshTimerRef.current);
+            refreshTimerRef.current = 0;
+        }
+        const elapsed = Date.now() - refreshStartedAtRef.current;
+        const wait = Math.max(0, 420 - elapsed);
+        const done = () => {
+            refreshTimerRef.current = 0;
+            refreshingRef.current = false;
+            setRefreshing(false);
+        };
+        if (wait <= 0) done();
+        else refreshTimerRef.current = window.setTimeout(done, wait);
+    }, []);
+
+    const beginRefresh = useCallback(() => {
+        if (refreshingRef.current) return false;
+        refreshingRef.current = true;
+        refreshStartedAtRef.current = Date.now();
+        setRefreshing(true);
+        if (netUid) setNetReloadTick(tick => tick + 1);
+        return true;
+    }, [netUid]);
+
+    const handleHomeRefreshEnd = useCallback(() => {
+        finishRefresh();
+    }, [finishRefresh]);
+
+    const replayViewStageAnimation = useCallback(() => {
+        const node = viewStageRef.current;
+        if (!node) return;
+        node.style.animation = 'none';
+        // 强制回流后再恢复类上的 animation，重播当前页面入场动画且不重挂组件/重置页内状态
+        void node.offsetWidth;
+        node.style.animation = '';
+    }, []);
+
+    const handleRefresh = useCallback(() => {
+        if (!beginRefresh()) return;
+        if (homeActive) {
+            setHomeRefreshTick(tick => tick + 1);
+            return;
+        }
+        replayViewStageAnimation();
+        const trackListActive = !settingsOpen && !manageOpen;
+        if (trackListActive && currentNetPlaylistId) {
+            const key = buildNetSourceId(currentNetPlaylistId);
+            fetchNetPlaylistTracks(currentNetPlaylistId, !!netUid)
+                .then(tracks => {
+                    setNetTracks(prev => Object.assign({}, prev, {[key]: tracks}));
+                    if (!tracks.length) showToast('该网络歌单暂无可播放歌曲');
+                })
+                .catch(error => {
+                    showToast(skyT("歌单刷新失败：{p0}", {p0: error && error.message ? error.message : '网络异常'}));
+                })
+                .finally(() => finishRefresh());
+            return;
+        }
+        finishRefresh();
+    }, [beginRefresh, homeActive, replayViewStageAnimation, settingsOpen, manageOpen, currentNetPlaylistId, netUid, showToast, finishRefresh]);
+
+    useEffect(() => () => {
+        if (refreshTimerRef.current) {
+            window.clearTimeout(refreshTimerRef.current);
+            refreshTimerRef.current = 0;
+        }
     }, []);
 
     // 统一的音频导入：按扩展名/MIME 过滤，逐个 dispatch 到当前歌单（复用原有 onAddTrack action，不改底层）。
@@ -743,9 +1085,10 @@ const MusicPlayerWindow = function ({
     const closeCtxMenu = useCallback(() => setCtxMenu(null), []);
     const closeDialog = useCallback(() => setDialog(null), []);
 
-    // 内置曲库与「我的歌单」为只读集合：不提供删除歌曲/重命名，避免破坏内置数据
+    // 内置曲库、「我的歌单」、网络歌单均为只读集合：不提供删除歌曲/重命名/改头图，
+    // 避免破坏内置数据、收藏记录与账号侧歌单（网络歌单在侧栏右键里以「禁用项」呈现，见 handlePlaylistContextMenu）
     const isReadOnlySource = useCallback(
-        id => id === SOURCE_BUILTIN || id === SOURCE_FAVORITES,
+        id => id === SOURCE_BUILTIN || id === SOURCE_FAVORITES || isNetSourceId(id),
         []
     );
 
@@ -939,8 +1282,41 @@ const MusicPlayerWindow = function ({
     }, [closeDialog, customSources, isReadOnlySource, onRenameSource, showToast, t]);
 
     // 位置②：侧栏歌单项右键
+    // 三类来源行为不同（v17）：
+    //  网络歌单 —— 重命名 / 删除为禁用项（账号侧数据，只读）
+    //  本地音乐（内置曲库 / 收藏）—— 不弹菜单（不能改名）
+    //  自建歌单 —— 重命名 / 删除 / 导出全部可用
     const handlePlaylistContextMenu = useCallback((event, source) => {
-        if (!source || isReadOnlySource(source.id)) return;
+        if (!source) return;
+        if (isNetSourceId(source.id)) {
+            setCtxMenu({
+                x: event.clientX,
+                y: event.clientY,
+                items: [
+                    {
+                        id: 'ctx-net-rename',
+                        label: t('ctxRenamePlaylist'),
+                        icon: <EditIcon size={13} />,
+                        disabled: true
+                    },
+                    {
+                        id: 'ctx-net-delete',
+                        label: t('ctxDeletePlaylist'),
+                        icon: <TrashIcon size={13} />,
+                        disabled: true
+                    },
+                    {separator: true},
+                    {
+                        id: 'ctx-net-note',
+                        label: '网络歌单由网易云账号管理，不可改名或删除',
+                        icon: <InfoIcon size={13} />,
+                        disabled: true
+                    }
+                ]
+            });
+            return;
+        }
+        if (isReadOnlySource(source.id)) return;
         const count = (source.tracks || []).length;
         setCtxMenu({
             x: event.clientX,
@@ -1010,6 +1386,119 @@ const MusicPlayerWindow = function ({
             ]
         });
     }, [handleNewPlaylist, handleOpenNetease, handlePickLocalFiles, t]);
+
+    // ═══════════ v17 自建歌单头图：HERO 大封面右键 → 选图 → 压缩 → 写入歌单 cover ═══════════
+
+    // 打开系统选图（仅自建歌单：既非本地音乐也非网络歌单）
+    const openCoverPicker = useCallback(source => {
+        if (!source || !source.id) return;
+        const isCustom = customSources.some(item => item.id === source.id);
+        if (!isCustom) {
+            showToast('仅自建歌单可修改头图');
+            return;
+        }
+        coverTargetRef.current = source;
+        if (coverInputRef.current) {
+            coverInputRef.current.value = '';
+            coverInputRef.current.click();
+        }
+    }, [customSources, showToast]);
+
+    // 选图回调：等比压缩后写回 reducer（'上传失败' 等异常统一走 toast）
+    const handleCoverFileChange = useCallback(event => {
+        const file = event.target.files && event.target.files[0];
+        const target = coverTargetRef.current;
+        coverTargetRef.current = null;
+        if (!file || !target) return;
+        if (!/^image\//.test(file.type || '')) {
+            showToast('请选择图片文件');
+            return;
+        }
+        readImageAsCoverDataUrl(file)
+            .then(dataUrl => {
+                onUpdateSourceCover(target.id, dataUrl);
+                showToast('歌单头图已更新');
+            })
+            .catch(error => showToast(
+                error && error.message ? error.message : '图片处理失败'
+            ));
+    }, [onUpdateSourceCover, showToast]);
+
+    // HERO 封面右键：修改头图 / 恢复默认（恢复后回退到首曲封面或渐变占位）
+    // 仅在当前来源是自建歌单时生效，其余来源（本地音乐 / 收藏 / 网络歌单）返回空不弹菜单
+    const handleCoverContextMenu = useCallback(event => {
+        const source = customSources.find(item => item.id === sourceId);
+        if (!source) return;
+        if (event && event.preventDefault) event.preventDefault();
+        setCtxMenu({
+            x: event.clientX,
+            y: event.clientY,
+            items: [
+                {
+                    id: 'ctx-cover-change',
+                    label: '修改歌单头图',
+                    icon: <ImageIcon size={13} />,
+                    onClick: () => openCoverPicker(source)
+                },
+                source.cover ? {
+                    id: 'ctx-cover-reset',
+                    label: '恢复默认头图',
+                    icon: <TrashIcon size={13} />,
+                    onClick: () => {
+                        onUpdateSourceCover(source.id, '');
+                        showToast('已恢复默认头图');
+                    }
+                } : null
+            ].filter(Boolean)
+        });
+    }, [customSources, sourceId, onUpdateSourceCover, openCoverPicker, showToast]);
+
+    // 主页搜索结果「加入歌单」（v17）：点击 + 时在指针处弹出目标歌单菜单，
+    // 目标仅限自建歌单（内置曲库 / 收藏 / 网络歌单均不可写入），重名曲目提示跳过
+    const handleAddSongToPlaylist = useCallback((track, event) => {
+        if (!track) return;
+        if (!customSources.length) {
+            showToast('还没有自建歌单，先点侧栏「+」新建一个');
+            return;
+        }
+        const items = customSources.map(source => ({
+            id: `add-song-${source.id}`,
+            label: source.name,
+            icon: <FolderIcon size={13} />,
+            onClick: () => {
+                const dup = (source.tracks || []).some(item =>
+                    item.title === track.title && item.artist === track.artist);
+                if (dup) {
+                    showToast(skyT("「{p0}」已包含这首歌", {p0: source.name}));
+                    return;
+                }
+                onAddTrack(source.id, track);
+                showToast(skyT("已加入「{p0}」", {p0: source.name}));
+            }
+        }));
+        const px = event && typeof event.clientX === 'number' && event.clientX;
+        const py = event && typeof event.clientY === 'number' && event.clientY;
+        setCtxMenu({
+            x: px || Math.round(window.innerWidth / 2),
+            y: py || Math.round(window.innerHeight / 2),
+            items
+        });
+    }, [customSources, onAddTrack, showToast]);
+
+    // 主页搜索结果「收藏」：与本地曲目共用收藏数据；sourceId 记录为 home 仅作来源追溯
+    const handleSearchFavorite = useCallback(track => {
+        if (!track) return;
+        onToggleFavorite(track, SOURCE_HOME);
+    }, [onToggleFavorite]);
+
+    // 主页搜索结果「下一首播放」：把整份搜索结果作为临时播放队列插入 nextUp，
+    // 当前曲目播完后优先播放所点曲目，并可在该搜索结果队列内继续自动切歌
+    const handleSearchQueueNext = useCallback((queue, index) => {
+        if (!queue || !queue.length) return;
+        const safeIndex = Math.max(0, Math.min(index, queue.length - 1));
+        setNextUp({list: queue, index: safeIndex});
+        showToast(skyT("已加入下一首播放"));
+    }, [showToast]);
 
     // ═══════════ v7-C 管理视图：批量操作与数据清理 ═══════════
 
@@ -1106,6 +1595,11 @@ const MusicPlayerWindow = function ({
                 });
                 objectUrlsRef.current = [];
                 clearAllLocalData().catch(() => {});
+                clearLyricsCache();
+                clearTranslationCache();
+                translationRequestsRef.current.clear();
+                setCloudLyrics({});
+                setAutoTranslations({});
                 onReset();
                 setVolume(70);
                 setPrefsState(DEFAULT_PREFS);
@@ -1130,11 +1624,155 @@ const MusicPlayerWindow = function ({
     // 无播放记录时回退到当前显示列表第一首（保持原观感）。
     const currentTrack = nowTrack || currentTracks[currentIndex] || currentTracks[0];
 
+    // 云端歌曲歌词补齐：首页推荐 / 搜索 / 网络歌单返回的曲目默认没有 LRC，
+    // 播放到当前云曲时按网易云 id 懒加载并缓存；已带歌词的曲目（内置/手动添加）不请求。
+    const currentCloudId = currentTrack && !currentTrack.lyrics
+        ? getNeteaseSongId(currentTrack)
+        : null;
+    const currentCloudLyric = currentCloudId ? cloudLyrics[currentCloudId] : null;
+    const currentTrackForLyrics = useMemo(() => {
+        if (!currentTrack || currentTrack.lyrics) return currentTrack;
+        if (currentCloudLyric && currentCloudLyric.status === 'ready' && currentCloudLyric.lyrics) {
+            return Object.assign({}, currentTrack, {
+                lyrics: currentCloudLyric.lyrics,
+                translation: currentCloudLyric.translation || ''
+            });
+        }
+        return currentTrack;
+    }, [currentTrack, currentCloudLyric]);
+    const lyricsLoading = !!currentCloudId &&
+        (!currentCloudLyric || currentCloudLyric.status === 'loading');
+    const lyricsError = !!currentCloudId && !!currentCloudLyric &&
+        currentCloudLyric.status === 'error';
+    const currentLyricsText = currentTrackForLyrics && currentTrackForLyrics.lyrics
+        ? currentTrackForLyrics.lyrics
+        : '';
+    const lyricsAreForeign = useMemo(() => isForeignLyrics(currentLyricsText), [currentLyricsText]);
+    const lyricsTranslationKey = currentLyricsText ? getLyricsTranslationKey(currentLyricsText) : '';
+    const cloudLyricsTranslation = currentTrackForLyrics && currentTrackForLyrics.translation
+        ? currentTrackForLyrics.translation
+        : '';
+    const autoTranslationEntry = lyricsTranslationKey ? autoTranslations[lyricsTranslationKey] : null;
+    const currentLyricsTranslation = cloudLyricsTranslation ||
+        (autoTranslationEntry && autoTranslationEntry.translation) || '';
+    const lyricTranslationOn = prefs.lyricTranslation !== false;
+
+    useEffect(() => {
+        if (!currentTrack || currentTrack.lyrics) return;
+        const id = getNeteaseSongId(currentTrack);
+        if (!id) return;
+        const cached = getCachedLyrics(id);
+        if (cached) {
+            setCloudLyrics(prev => {
+                const cur = prev[id];
+                const nextTranslation = cached.translation || '';
+                if (cur && cur.status === 'ready' &&
+                    cur.lyrics === cached.lyrics &&
+                    (cur.translation || '') === nextTranslation) return prev;
+                return Object.assign({}, prev, {
+                    [id]: {status: 'ready', lyrics: cached.lyrics, translation: nextTranslation}
+                });
+            });
+            return;
+        }
+        if (lyricRequestsRef.current.has(id)) return;
+        lyricRequestsRef.current.add(id);
+        setCloudLyrics(prev => Object.assign({}, prev, {
+            [id]: {status: 'loading', lyrics: '', translation: ''}
+        }));
+        fetchNeteaseLyricsWithTranslation(id).then(result => {
+            const lyrics = result && typeof result.lyrics === 'string' ? result.lyrics : '';
+            const translation = result && typeof result.translation === 'string' ? result.translation : '';
+            setCachedLyrics(id, lyrics, translation);
+            setCloudLyrics(prev => Object.assign({}, prev, {
+                [id]: {status: 'ready', lyrics, translation}
+            }));
+        }).catch(() => {
+            setCloudLyrics(prev => Object.assign({}, prev, {
+                [id]: {status: 'error', lyrics: '', translation: ''}
+            }));
+        }).finally(() => {
+            lyricRequestsRef.current.delete(id);
+        });
+    }, [currentTrack, currentCloudId]);
+
+    // 外语歌词且网易云未提供翻译（或本地歌词）时，自动翻译并缓存；
+    // 翻译与歌词同样按行跟随播放高亮，显示开关不影响后台预取。
+    useEffect(() => {
+        if (!open || !currentLyricsText || !lyricsAreForeign || cloudLyricsTranslation || !lyricsTranslationKey) {
+            return;
+        }
+        const key = lyricsTranslationKey;
+        const cached = getCachedLyricTranslation(key);
+        if (cached) {
+            setAutoTranslations(prev => {
+                const cur = prev[key];
+                if (cur && cur.status === 'ready' && cur.translation === cached) return prev;
+                return Object.assign({}, prev, {[key]: {status: 'ready', translation: cached}});
+            });
+            return;
+        }
+        if (translationRequestsRef.current.has(key)) return;
+        translationRequestsRef.current.add(key);
+        setAutoTranslations(prev => Object.assign({}, prev, {
+            [key]: {status: 'loading', translation: ''}
+        }));
+        translateLyricsAuto(currentLyricsText).then(value => {
+            const translation = typeof value === 'string' ? value : '';
+            if (translation) setCachedLyricTranslation(key, translation);
+            setAutoTranslations(prev => Object.assign({}, prev, {
+                [key]: {status: 'ready', translation}
+            }));
+        }).catch(() => {
+            setAutoTranslations(prev => Object.assign({}, prev, {
+                [key]: {status: 'error', translation: ''}
+            }));
+        }).finally(() => {
+            translationRequestsRef.current.delete(key);
+        });
+    }, [open, currentLyricsText, lyricsAreForeign, cloudLyricsTranslation, lyricsTranslationKey]);
+
+    const handleToggleLyricTranslation = useCallback(() => {
+        if (!lyricsAreForeign) return;
+        setPrefs({lyricTranslation: !lyricTranslationOn});
+    }, [lyricsAreForeign, lyricTranslationOn, setPrefs]);
+
     // 播放栏左区心形收藏：当前播放曲的收藏状态（收藏键仅基于歌曲本身，与来源无关）
     const isCurrentFavorite = useMemo(
         () => (currentTrack ? favoriteKeys.has(buildFavoriteKey(currentTrack)) : false),
         [currentTrack, favoriteKeys]
     );
+
+    // v19：window 捕获阶段接管 contextmenu（早于 document/body 与 React 合成事件），
+    // 只处理落在播放器内的右键（含 Portal 到 body 的自绘菜单）—— 菜单区放行给播放器
+    // 自身菜单，非菜单区直接吞掉；收起编辑器菜单只走其自身 hideMenu()，不动其 DOM。
+    const contentRef = useRef(null);
+    useEffect(() => {
+        if (!open) {
+            // 窗口关闭时清掉自绘菜单状态，重开时不残留上次的右键菜单
+            setCtxMenu(null);
+            return undefined;
+        }
+        const onContextMenuCapture = event => {
+            // 归属判断走 DOM 层级（目标是否在内容区根或 Portal 菜单层内），不做几何矩形判断，
+            // 视口尺寸变化/重排后仍能准确命中，不再出现既未 preventDefault 也未拦住冒泡的漏判。
+            const node = contentRef.current;
+            const insideByAttr = isInsideMusicPlayer(event.target);
+            const insideByNode = !!node && node.contains(event.target);
+            if (!insideByAttr && !insideByNode) return;
+            handleMusicPlayerContextMenuCapture(event);
+        };
+        window.addEventListener('contextmenu', onContextMenuCapture, true);
+        return () => {
+            window.removeEventListener('contextmenu', onContextMenuCapture, true);
+        };
+    }, [open]);
+
+    const viewKey = manageOpen
+        ? 'manage'
+        : (settingsOpen
+            ? `settings-${settingsTabInit}`
+            : (homeOpen ? 'home' : 'tracks'));
 
     return (
         <>
@@ -1148,11 +1786,26 @@ const MusicPlayerWindow = function ({
             defaultHeight={680}
             flushBody
         >
-            <div className={styles.content}>
+            <div
+                className={styles.content}
+                ref={contentRef}
+                {...{[MP_ROOT_ATTR]: ''}}
+            >
+                {/* 歌单头图选图入口（隐藏）：由 HERO 封面右键菜单触发，仅接受图片 */}
+                <input
+                    accept="image/*"
+                    className={styles.coverFileInput}
+                    onChange={handleCoverFileChange}
+                    ref={coverInputRef}
+                    type="file"
+                />
                 {audioError && (
-                    <div className={styles.playerErrorBar}>{audioError}</div>
+                    <div key={audioError} className={styles.playerErrorBar}>{audioError}</div>
                 )}
-                <div className={styles.body}>
+                <div
+                    className={styles.body}
+                    data-sky-scrollbar-ignore-subtree={lyricsOpen ? '' : undefined}
+                >
                     <Sidebar
                         activeId={homeOpen ? SOURCE_HOME : sourceId}
                         customSources={customSources}
@@ -1160,13 +1813,23 @@ const MusicPlayerWindow = function ({
                         onOpenSettings={handleOpenSettings}
                         onOpenManage={handleOpenManage}
                         onOpenMy={handleOpenMy}
+                        onRefresh={handleRefresh}
+                        refreshing={refreshing}
                         onNewPlaylist={handleNewPlaylist}
                         onPlaylistContextMenu={handlePlaylistContextMenu}
                         settingsActive={settingsOpen}
                         manageActive={manageOpen}
                         myActive={myOpen}
                         account={account}
+                        netSources={netSources}
+                        netLoading={netLoading}
+                        netHint={netHint}
                     />
+                    <div
+                        key={viewKey}
+                        ref={viewStageRef}
+                        className={homeActive ? `${styles.viewStage} ${styles.viewStageHome}` : styles.viewStage}
+                    >
                     {manageOpen ? (
                         <ManagePane
                             t={t}
@@ -1212,7 +1875,16 @@ const MusicPlayerWindow = function ({
                             onPrefsChange={setPrefs}
                         />
                     ) : homeOpen ? (
-                        <HomeView onPlayQueue={playHomeQueue} />
+                        <HomeView
+                            onPlayQueue={playHomeQueue}
+                            onAddSong={handleAddSongToPlaylist}
+                            favoriteKeys={favoriteKeys}
+                            onToggleFavorite={handleSearchFavorite}
+                            onQueueNext={handleSearchQueueNext}
+                            onTrackInfo={openTrackInfo}
+                            refreshTick={homeRefreshTick}
+                            onRefreshEnd={handleHomeRefreshEnd}
+                        />
                     ) : (
                         <TrackList
                             tracks={filteredTracks}
@@ -1235,11 +1907,16 @@ const MusicPlayerWindow = function ({
                             onOpenNetease={handleOpenNetease}
                             onNewPlaylist={handleNewPlaylist}
                             onImportFiles={importAudioFiles}
-                            loading={restoring}
+                            loading={restoring || (!!currentNetPlaylistId && netTrackLoading)}
+                            sourceCover={currentSource && currentSource.cover}
+                            onCoverContextMenu={customSources.some(item => item.id === sourceId)
+                                ? handleCoverContextMenu
+                                : undefined}
                             onRowContextMenu={handleRowContextMenu}
                             onBlankContextMenu={handleBlankContextMenu}
                         />
                     )}
+                    </div>
                 </div>
                 <PlaybackBar
                     currentTrack={currentTrack || {title: t('noTrack'), artist: '', c1: '#888888', c2: '#888888', seconds: 0}}
@@ -1264,6 +1941,9 @@ const MusicPlayerWindow = function ({
                     onToggleCurrentFavorite={onToggleFavorite}
                     desktopLyrics={desktopLyrics}
                     onToggleDesktopLyrics={toggleDesktopLyrics}
+                    lyricTranslation={lyricTranslationOn}
+                    lyricTranslationAvailable={lyricsAreForeign}
+                    onToggleLyricTranslation={handleToggleLyricTranslation}
                 />
                 {neteaseOpen && (
                     <NeteaseDrawer
@@ -1275,7 +1955,7 @@ const MusicPlayerWindow = function ({
                         onClose={closeNetease}
                     />
                 )}
-                {toast && <div className={styles.importToast}>{toast}</div>}
+                {toast && <div key={toast} className={styles.importToast}>{toast}</div>}
                 {myOpen && (
                     <MyView
                         onAuthChange={handleAuthChange}
@@ -1320,10 +2000,18 @@ const MusicPlayerWindow = function ({
                 {lyricsOpen && currentTrack && (
                     <LyricPage
                         key={currentTrack.file}
-                        track={currentTrack}
+                        track={currentTrackForLyrics}
+                        loading={lyricsLoading}
+                        error={lyricsError}
                         audioRef={audioRef}
                         coverInit={lyricsCoverInit}
                         onClose={closeLyrics}
+                        translation={currentLyricsTranslation}
+                        showTranslation={lyricTranslationOn}
+                        lyricTranslationAvailable={lyricsAreForeign}
+                        onToggleLyricTranslation={handleToggleLyricTranslation}
+                        desktopLyrics={desktopLyrics}
+                        onToggleDesktopLyrics={toggleDesktopLyrics}
                     />
                 )}
             </div>
@@ -1332,12 +2020,15 @@ const MusicPlayerWindow = function ({
             {desktopLyrics && currentTrack && (
                 <DesktopLyrics
                     key={currentTrack.file}
-                    track={currentTrack}
+                    track={currentTrackForLyrics}
+                    loading={lyricsLoading}
+                    error={lyricsError}
                     audioRef={audioRef}
                     onClose={closeDesktopLyrics}
                     fontSize={prefs.lyricFontSize}
                     align={prefs.lyricAlign}
                     opacity={prefs.lyricOpacity}
+                    closing={desktopLyricsClosing}
                 />
             )}
         </>
@@ -1365,6 +2056,7 @@ const mapDispatchToProps = dispatch => ({
     onRemoveTrack: (sid, index) => dispatch(removeTrackFromSource(sid, index)),
     onUpdateTrack: (sid, index, track) => dispatch(updateTrackInSource(sid, index, track)),
     onUpdateTrackCover: (sid, index, cover) => dispatch(updateTrackCover(sid, index, cover)),
+    onUpdateSourceCover: (id, cover) => dispatch(updateSourceCover(id, cover)),
     onToggleFavorite: (track, sourceId) => dispatch(toggleFavorite(track, sourceId)),
     onRenameSource: (id, name) => dispatch(renameSource(id, name)),
     onRestore: (meta, urlMap) => dispatch(restoreMusicPlayer(meta, urlMap)),

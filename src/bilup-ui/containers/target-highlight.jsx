@@ -5,6 +5,8 @@ import PropTypes from 'prop-types';
 import {connect} from 'react-redux';
 import VM from 'scratch-vm';
 
+import {reportSkyError} from '../../lib/crash-diagnostics.js';
+
 class TargetHighlight extends React.Component {
     constructor (props) {
         super(props);
@@ -36,6 +38,22 @@ class TargetHighlight extends React.Component {
             vm.runtime.getTargetById(highlightedTargetId))) return null;
 
         const target = vm.runtime.getTargetById(highlightedTargetId);
+        // 3D 角色本来就不进 2D renderer，没有 drawable 是正常状态，直接跳过，
+        // 不记为 SKY-3D-0006；0006 只留给“本应有 drawable 的 2D 角色异常”。
+        if (target && String(target.kind || '').toLowerCase() === '3d') return null;
+        if (!target || target.drawableID === null || typeof target.drawableID === 'undefined') {
+            reportSkyError({
+                code: 'SKY-3D-0006',
+                error: new Error('舞台高亮拿到了没有绘制对象的角色'),
+                action: '舞台角色高亮',
+                module: '3d',
+                dedupeKey: `highlight:${highlightedTargetId}`,
+                once: true,
+                silent: true,
+                details: {target: target && target.getName ? target.getName() : highlightedTargetId}
+            });
+            return null;
+        }
         const bounds = vm.renderer.getBounds(target.drawableID);
         const [left, top] = this.getPageCoords(bounds.left, bounds.top);
         const [right, bottom] = this.getPageCoords(bounds.right, bounds.bottom);

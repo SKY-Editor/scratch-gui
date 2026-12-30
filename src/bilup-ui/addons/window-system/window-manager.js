@@ -3,6 +3,15 @@
  * Provides a unified API for creating and managing draggable, resizable windows
  */
 
+import {
+    registerSkyWindow,
+    setSkyWindowActive,
+    unregisterSkyWindow,
+    updateSkyWindow
+} from '../../../lib/sky-window-registry.js';
+import {isSkyWindowPinned} from '../../../lib/sky-dock-pins.js';
+import {isDesktop} from '../../../platform/host.js';
+
 const css = `
 .addon-window-btn {
   background: transparent;
@@ -81,8 +90,7 @@ const IN_PAGE_WINDOW_IDS = new Set([
 ]);
 
 const canUseNativeWindows = () =>
-    typeof window !== 'undefined' &&
-    typeof window.EditorPreload !== 'undefined' &&
+    isDesktop() &&
     // In the desktop app (Electron), window.open() is intercepted and denied
     // by the main process, so native popup windows can never be shown.
     // Render windows inside the editor window instead of spawning new ones.
@@ -158,6 +166,8 @@ class AddonWindow {
     constructor (options = {}) {
         this.id = options.id || `addon-window-${++windowCount}`;
         this.title = options.title || 'Addon Window';
+        this.icon = options.icon || '';
+        this.iconColor = !!options.iconColor;
         this.msg = options.msg || (key => key);
         this.width = options.width || 400;
         this.height = options.height || 300;
@@ -204,9 +214,48 @@ class AddonWindow {
         this._dragRaf = null; // Pending drag RAF id
         this._pendingResize = null; // RAF-batched resize state
         this._resizeRaf = null; // Pending resize RAF id
+        // SKYEditor 左侧栏 / Shift+Tab 窗口切换器登记状态。只在窗口首次显示时登记，
+        // 关闭或销毁时注销；隐藏但未销毁的窗口保留登记，状态显示为 closed。
+        this._skyWindowRegistered = false;
+        this._skyWindowUnregister = null;
         
         this.createWindow();
         activeWindows.set(this.id, this);
+    }
+    
+    registerInSkyWindowRegistry () {
+        if (this._skyWindowRegistered) return;
+        this._skyWindowRegistered = true;
+        this._skyWindowUnregister = registerSkyWindow({
+            id: this.id,
+            title: this.title,
+            icon: this.icon,
+            iconColor: this.iconColor,
+            state: this.isMinimized ? 'minimized' : 'open',
+            source: 'addon',
+            getPreviewNode: () => this.element,
+            previewWidth: this.width,
+            previewHeight: this.height,
+            activate: () => {
+                // restore() 会处理最小化状态并调用 show()；未最小化时只补一次置顶。
+                this.restore();
+                this.bringToFront();
+            },
+            minimize: () => this.minimize(),
+            restore: () => this.restore(),
+            close: () => this.close()
+        });
+    }
+    
+    unregisterFromSkyWindowRegistry () {
+        if (!this._skyWindowRegistered) return;
+        this._skyWindowRegistered = false;
+        if (this._skyWindowUnregister) {
+            this._skyWindowUnregister();
+            this._skyWindowUnregister = null;
+        } else {
+            unregisterSkyWindow(this.id);
+        }
     }
     
     createWindow () {
@@ -330,15 +379,6 @@ class AddonWindow {
         
         // Add to DOM
         document.body.appendChild(this.element);
-
-        this.escapeHandler = e => {
-            if (e.key !== 'Escape' || !this.closable || !this.isVisible) return;
-            const top = Array.from(activeWindows.values())
-                .filter(w => w.isVisible)
-                .sort((a, b) => b.zIndex - a.zIndex)[0];
-            if (top === this) this.close();
-        };
-        document.addEventListener('keydown', this.escapeHandler);
     }
 
     createControlButton (type, title, onClick) {
@@ -758,6 +798,7 @@ class AddonWindow {
     };
     
     bringToFront () {
+        if (this._skyWindowRegistered) setSkyWindowActive(this.id);
         const isOnTopTier = this.alwaysOnTop;
         const baseZ = isOnTopTier ? WINDOW_ON_TOP_Z_INDEX_BASE : WINDOW_Z_INDEX_BASE;
         const maxZ = isOnTopTier ? WINDOW_ON_TOP_Z_INDEX_MAX : WINDOW_Z_INDEX_MAX;
@@ -797,6 +838,12 @@ class AddonWindow {
         activeWindows.set(this.id, this);
         const wasVisible = this.isVisible;
         this.isVisible = true;
+        this.registerInSkyWindowRegistry();
+        updateSkyWindow(this.id, {
+            title: this.title,
+            state: this.isMinimized ? 'minimized' : 'open'
+        });
+        setSkyWindowActive(this.id);
 
         // Always ensure the element is displayed immediately
         this.element.style.display = 'flex';
@@ -872,6 +919,7 @@ class AddonWindow {
         }
 
         this.isVisible = false;
+        updateSkyWindow(this.id, {state: 'closed'});
 
         if (!WindowManager.getAnimationsEnabled()) {
             this.element.style.display = 'none';
@@ -947,11 +995,8 @@ class AddonWindow {
         const needsAnimation = WindowManager.getAnimationsEnabled() && this.isVisible;
 
         // Clean up event handlers immediately
-        if (this.escapeHandler) {
-            document.removeEventListener('keydown', this.escapeHandler);
-            this.escapeHandler = null;
-        }
         activeWindows.delete(this.id);
+        this.unregisterFromSkyWindowRegistry();
 
         if (needsAnimation) {
             // Play hide animation
@@ -1030,6 +1075,11 @@ class AddonWindow {
     }
 
     close () {
+        // 固定到 Dock 的 addon 窗口：关闭只收进 Dock，保留图标可恢复。
+        if (this.id && !this.destroyOnMinimize && isSkyWindowPinned(this.id)) {
+            this.minimize();
+            return;
+        }
         this.destroy(true);
     }
     
@@ -1048,6 +1098,7 @@ class AddonWindow {
 
         this.hide();
         this.isMinimized = true;
+        updateSkyWindow(this.id, {state: 'minimized'});
         this.onMinimize();
         this.updateMaximizeButton();
         return this;
@@ -1227,6 +1278,7 @@ class AddonWindow {
     
     setTitle (newTitle) {
         this.title = newTitle;
+        updateSkyWindow(this.id, {title: newTitle});
         const titleElement = this.headerElement.querySelector('.addon-window-title');
         if (titleElement) {
             titleElement.textContent = newTitle;
@@ -1391,12 +1443,6 @@ class NativeAddonWindow {
         doc.body.appendChild(this.element);
         ensureStyleObserver();
 
-        doc.addEventListener('keydown', e => {
-            if (e.key === 'Escape' && this.closable) {
-                this.close();
-            }
-        });
-
         popup.addEventListener('resize', () => {
             this.width = popup.innerWidth;
             this.height = popup.innerHeight;
@@ -1456,6 +1502,11 @@ class NativeAddonWindow {
     }
 
     close () {
+        // 固定到 Dock 的 addon 窗口：关闭只收进 Dock，保留图标可恢复。
+        if (this.id && !this.destroyOnMinimize && isSkyWindowPinned(this.id)) {
+            this.minimize();
+            return;
+        }
         this.destroy(true);
     }
 

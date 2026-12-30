@@ -198,6 +198,53 @@ const SOURCE_TW = {
     }))
 };
 
+// ─── 创客次元（forum.ctspace.xyz）扩展广场 ──────────────────────────────
+// 开放 API：GET /api/extensions 返回 {items:[{id,title,summary,category,author,...}]}，
+// 源码可取 https://<base>/api/extensions/<id>/raw.js（Content-Type: application/javascript，
+// Access-Control-Allow-Origin: *），因此可以直接交给 vm.extensionManager.loadExtensionURL。
+// 该站没有扩展封面图，iconURL 留空由库内统一兜底图顶替。
+//
+// 注意列表接口本身**不带** Access-Control-Allow-Origin：浏览器直连会在读 body 时
+// 抛 "Failed to fetch"（Network 面板仍显示 200，很容易误判）。所以列表优先走同源
+// `/api` 代理（webpack devServer.proxy），代理不可用时再退回绝对地址。
+export const CTSPACE_BASE = 'https://forum.ctspace.xyz';
+const CTSPACE_LIST_PATH = '/extensions?sort=score&page=1&pageSize=100';
+/** 同源代理地址（loadExtensionURL 要求绝对地址，所以补 origin） */
+const ctspaceRawUrl = id => (
+    typeof window !== 'undefined' && window.location ?
+        `${window.location.origin}/api/extensions/${id}/raw.js` :
+        `/api/extensions/${id}/raw.js`
+);
+const mapCtspaceExtensions = data => (data.items || []).map(extension => ({
+    name: extension.title,
+    nameTranslations: {},
+    description: extension.summary || '',
+    descriptionTranslations: {},
+    extensionId: `ctspace-${extension.id}`,
+    // 源码也走同源代理：浏览器带 Origin 直连 forum.ctspace.xyz 会一直挂住不返回，
+    // 代理下 1s 内就拿到（站点对跨源请求的响应不稳定）。
+    // 注意 vm.extensionManager.loadExtensionURL 只接受绝对地址，这里补 origin。
+    extensionURL: ctspaceRawUrl(extension.id),
+    // 打包环境没有 devServer 代理时兜底
+    fallbackURL: `${CTSPACE_BASE}/api/extensions/${extension.id}/raw.js`,
+    iconURL: null,
+    tags: ['ctspace'],
+    credits: [
+        (extension.author && (extension.author.nickname || extension.author.username)) || '创客次元'
+    ],
+    docsURI: null,
+    samples: null,
+    incompatibleWithScratch: false,
+    featured: false
+}));
+
+const SOURCE_CTSPACE = {
+    // 先走同源代理，打包环境下代理不存在时退回绝对地址
+    url: `/api${CTSPACE_LIST_PATH}`,
+    fallbackUrls: [`${CTSPACE_BASE}/api${CTSPACE_LIST_PATH}`],
+    map: mapCtspaceExtensions
+};
+
 const SOURCE_SHARKPOOL = {
     url: 'https://sharkpoolextensions.02studio.xyz/Gallery%20Files/Extension-Keys.json',
     map: data => Object.entries(data.extensions).map(([slug, extension]) => ({
@@ -297,17 +344,21 @@ let cachedGallery = null;
 // customSources：用户在「自定义扩展库」中添加的源；任一源失败只少一个分组，不影响内置源。
 const fetchLibrary = async (customSources = []) => {
     const safeFetch = async (source, defaultData = []) => {
-        try {
-            const res = await fetch(source.url);
-            if (!res.ok) {
-                throw new Error(`HTTP status ${res.status}`);
+        // fallbackUrls：同源代理优先、绝对地址兜底（或反之），任一如失败再试下一个
+        const urls = [source.url, ...(source.fallbackUrls || [])];
+        for (const url of urls) {
+            try {
+                const res = await fetch(url);
+                if (!res.ok) {
+                    throw new Error(`HTTP status ${res.status}`);
+                }
+                const data = source.raw ? await res.text() : await res.json();
+                return source.map(data);
+            } catch (error) {
+                log.error(error);
             }
-            const data = source.raw ? await res.text() : await res.json();
-            return source.map(data);
-        } catch (error) {
-            log.error(error);
-            return defaultData;
         }
+        return defaultData;
     };
 
     const safeFetchCustom = async source => {
@@ -323,6 +374,9 @@ const fetchLibrary = async (customSources = []) => {
         safeFetch(SOURCE_02ENGINE),
         safeFetch(SOURCE_TW),
         safeFetch(SOURCE_SHARKPOOL),
+        // 创客次元的列表接口经代理转发要 15–30s（755KB），不能放进这批一起等：
+        // 否则一个慢源会把整个扩展库拖住，切到「创客次元」分类时一片空白。
+        // 它由 fetchCtspaceGallery 单独拉，返回后再追加进列表。
         safeFetchCustom(SOURCE_PEDITOR),
         ...RW_SOURCES.map(source => safeFetch(source)),
         safeFetch(SOURCE_REMIXWARP),
@@ -339,11 +393,113 @@ const fetchLibrary = async (customSources = []) => {
     return merged;
 };
 
+/**
+ * 创客次元扩展列表（慢源，单独拉）。
+ * 走同源 /api 代理拿数据；代理不可用时退回绝对地址（站点对本地源不返回 ACAO，
+ * 直连通常在读 body 时失败，所以顺序不能反）。结果缓存，避免每次开窗口等 20s。
+ */
+let ctspaceGallery = null;
+let ctspacePending = null;
+const CTSPACE_TIMEOUT = 75000;
+// 慢源结果落 localStorage：第二次打开扩展库直接出卡片，不必再等 20–40s
+const CTSPACE_CACHE_KEY = 'skyeditor:ctspace:extensions';
+const CTSPACE_CACHE_TTL = 6 * 60 * 60 * 1000;
+const readCtspaceCache = () => {
+    try {
+        const raw = window.localStorage.getItem(CTSPACE_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.items) || !parsed.items.length) return null;
+        if (Date.now() - (parsed.t || 0) > CTSPACE_CACHE_TTL) return null;
+        return parsed.items;
+    } catch (error) {
+        return null;
+    }
+};
+const writeCtspaceCache = items => {
+    try {
+        window.localStorage.setItem(CTSPACE_CACHE_KEY, JSON.stringify({
+            t: Date.now(),
+            items
+        }));
+    } catch (error) {
+        // 配额超了就算了，不影响功能
+    }
+};
+try {
+    ctspaceGallery = readCtspaceCache();
+} catch (error) {
+    ctspaceGallery = null;
+}
+const fetchCtspaceGallery = () => {
+    if (ctspaceGallery) return Promise.resolve(ctspaceGallery);
+    if (ctspacePending) return ctspacePending;
+    const load = async () => {
+        const urls = [SOURCE_CTSPACE.url, ...(SOURCE_CTSPACE.fallbackUrls || [])];
+        for (const url of urls) {
+            const controller = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), CTSPACE_TIMEOUT) : null;
+            try {
+                /* eslint-disable no-await-in-loop */
+                const res = await fetch(url, controller ? {signal: controller.signal} : undefined);
+                if (!res.ok) throw new Error(`HTTP status ${res.status}`);
+                const data = await res.json();
+                const items = SOURCE_CTSPACE.map(data) || [];
+                ctspaceGallery = items;
+                writeCtspaceCache(items);
+                return items;
+            } catch (error) {
+                log.error(error);
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+        }
+        return [];
+    };
+    ctspacePending = load().then(items => {
+        ctspacePending = null;
+        return items;
+    });
+    return ctspacePending;
+};
+
+// SKY Editor：Gandi3 官方扩展库（远程 webpack 扩展服务，由 VM 的 Gandi 接入模块解析）。
+// 入口脚本约 1MB 且需要执行后再枚举注册表，和创客次元一样单独拉取、拿到后追加进主列表。
+let gandiGallery = null;
+let gandiPending = null;
+const fetchGandiGallery = vm => {
+    if (gandiGallery) return Promise.resolve(gandiGallery);
+    if (gandiPending) return gandiPending;
+    const manager = vm && vm.extensionManager;
+    if (!manager || typeof manager.getGandiExtensionCatalog !== 'function') {
+        return Promise.resolve([]);
+    }
+    gandiPending = manager.getGandiExtensionCatalog()
+        .then(items => {
+            const mapped = (items || []).map(item => ({
+                ...item,
+                tags: ['gandi', ...((item.tags || []).filter(tag => tag !== 'gandi'))],
+                sourceTag: 'gandi'
+            }));
+            gandiGallery = mapped;
+            gandiPending = null;
+            return mapped;
+        })
+        .catch(error => {
+            gandiPending = null;
+            throw error;
+        });
+    return gandiPending;
+};
+
 // 聚合扩展的来源分组（顺序即展示顺序，标题与 tw-extension-tags 的 intlLabel 对应）。
 // SKY Editor：各编辑器扩展库按来源分区展示，避免全部内容混在一起。
 const SOURCE_GROUP_ORDER = [
     CUSTOM_SOURCE_TAG,
     'tw',
+    'skyeditor',
+    'ctspace',
+    'gandi',
     'peditor',
     'ztengine',
     'astra',
@@ -358,6 +514,8 @@ const SOURCE_GROUP_ORDER = [
 const SOURCE_GROUP_LABELS = {
     [CUSTOM_SOURCE_TAG]: '自定义扩展库',
     tw: 'TurboWarp',
+    ctspace: '创客次元',
+    gandi: 'Gandi',
     peditor: 'PointerEditor',
     ztengine: '02Engine',
     astra: 'AstraEditor',
@@ -377,10 +535,12 @@ const sourceGroupOf = item => {
 };
 
 // SKY Editor：扩展来源品牌色映射（卡片右下角来源标签底色）。
-// 前 8 个为各编辑器官方品牌色；remixwarp/mist/cy/yesshape 暂用中性灰蓝兜底（品牌色未确认）。
+// 各来源均使用已确认的品牌色；自定义库单独用紫色区分。
 export const SOURCE_COLORS = {
     scratch: '#FF7B26', // Scratch 官方橙
     tw: '#FF4C4C', // TurboWarp
+    ctspace: '#3B70E4', // 创客次元（极光论坛）品牌蓝
+    gandi: '#4B5563', // Gandi：中性深灰（贴合扩展库整体中性色规范）
     peditor: '#446ce0', // PointerEditor 品牌色
     skyeditor: '#1C86FF', // SKY Editor
     ztengine: '#00BAAD', // 02Engine
@@ -388,10 +548,10 @@ export const SOURCE_COLORS = {
     pm: '#51D3F4', // PenguinMod
     sp: '#00A6FF', // SharkPool
     bilup: '#75C1C4', // Bilup
-    remixwarp: '#7A8A99', // 未确认品牌色，中性灰蓝兜底
-    mist: '#7A8A99',
-    cy: '#7A8A99',
-    yesshape: '#7A8A99',
+    remixwarp: '#75C1C4', // RemixWarp 品牌青绿
+    mist: '#B862BB', // MistWarp 品牌紫
+    cy: '#5960C6', // CY ScrExt Hub 品牌蓝紫
+    yesshape: '#267C45', // Yesshape 品牌绿
     [CUSTOM_SOURCE_TAG]: '#8B5CF6' // 用户自定义扩展库
 };
 
@@ -409,6 +569,8 @@ class ExtensionLibrary extends React.PureComponent {
             'handleItemUninstall',
             'getInstalledIds',
             'loadGallery',
+            'loadCtspaceExtras',
+            'loadGandiExtras',
             'handleAddCustomSource',
             'handleRemoveCustomSource'
         ]);
@@ -419,7 +581,9 @@ class ExtensionLibrary extends React.PureComponent {
             galleryError: null,
             galleryTimedOut: false,
             offline: false,
-            customSources
+            customSources,
+            gandiResolved: false,
+            gandiFailed: false
         };
         this.galleryTimeout = null;
     }
@@ -427,9 +591,59 @@ class ExtensionLibrary extends React.PureComponent {
         if (!this.state.gallery) {
             this.loadGallery(this.state.customSources);
         }
+        // 创客次元是慢源，单独拉，拿到后再追加，不阻塞其它来源
+        this.loadCtspaceExtras();
+        // Gandi 官方扩展服务同样单独拉取，不阻塞其它来源
+        this.loadGandiExtras();
     }
     componentWillUnmount () {
         clearTimeout(this.galleryTimeout);
+    }
+    // SKY Editor：创客次元扩展晚到 → 追加到当前列表（已合并过就跳过）
+    loadCtspaceExtras () {
+        fetchCtspaceGallery()
+            .then(items => {
+                this.ctspaceResolved = true;
+                if (!items || items.length === 0) {
+                    this.forceUpdate();
+                    return;
+                }
+                this.pendingCtspace = items;
+                this.setState(prev => {
+                    if (!prev.gallery) return null;
+                    if (prev.gallery.some(item => item && item.tags && item.tags.includes('ctspace'))) return null;
+                    return {gallery: prev.gallery.concat(items)};
+                });
+            })
+            .catch(error => {
+                this.ctspaceResolved = true;
+                log.error(error);
+                this.forceUpdate();
+            });
+    }
+    // SKY Editor：Gandi 扩展库晚到 → 追加到当前列表（已合并过就跳过）
+    loadGandiExtras () {
+        fetchGandiGallery(this.props.vm)
+            .then(items => {
+                this.pendingGandi = items;
+                this.setState(prev => {
+                    if (!prev.gallery) {
+                        return {gandiResolved: true, gandiFailed: false};
+                    }
+                    if (prev.gallery.some(item => item && item.tags && item.tags.includes('gandi'))) {
+                        return {gandiResolved: true, gandiFailed: false};
+                    }
+                    return {
+                        gallery: prev.gallery.concat(items),
+                        gandiResolved: true,
+                        gandiFailed: false
+                    };
+                });
+            })
+            .catch(error => {
+                log.error(error);
+                this.setState({gandiResolved: true, gandiFailed: true});
+            });
     }
     // SKY Editor：拉取全部扩展源（内置 + 自定义）。自定义源增删后重跑一次即可，无需刷新页面。
     loadGallery (customSources) {
@@ -442,9 +656,14 @@ class ExtensionLibrary extends React.PureComponent {
 
         fetchLibrary(customSources)
             .then(gallery => {
-                cachedGallery = gallery;
+                // 创客次元 / Gandi 若先到（慢源），这里一起并进主列表
+                const extras = [];
+                if (this.pendingCtspace && this.pendingCtspace.length) extras.push(...this.pendingCtspace);
+                if (this.pendingGandi && this.pendingGandi.length) extras.push(...this.pendingGandi);
+                const merged = extras.length ? gallery.concat(extras) : gallery;
+                cachedGallery = merged;
                 this.setState({
-                    gallery,
+                    gallery: merged,
                     galleryError: null,
                     offline: false
                 });
@@ -510,14 +729,38 @@ class ExtensionLibrary extends React.PureComponent {
             if (this.props.vm.extensionManager.isExtensionLoaded(extensionId)) {
                 this.props.onCategorySelected(extensionId);
             } else {
-                this.props.vm.extensionManager.loadExtensionURL(url)
-                    .then(() => {
-                        this.props.onCategorySelected(extensionId);
+                // fallbackURL：创客次元源码先走同源代理，失败时再试绝对地址；
+                // 每段都加超时，避免某个源一直挂住让卡片「点了没反应」。
+                const candidates = [url, item.fallbackURL].filter(Boolean);
+                const loadOne = target => Promise.race([
+                    this.props.vm.extensionManager.loadExtensionURL(target),
+                    new Promise((resolve, reject) => {
+                        setTimeout(() => reject(new Error(
+                            '扩展加载超时：该扩展源码没有向编辑器注册（可能是作者上传的空壳扩展）'
+                        )), 20000);
+                    })
+                ]);
+                const tryLoad = index => loadOne(candidates[index]).catch(error => {
+                    if (index + 1 < candidates.length) return tryLoad(index + 1);
+                    throw error;
+                });
+                // 远程扩展的 id 由扩展自己 getInfo().id 决定（创客次元不按 URL 命名），
+                // 加载后取「新增的那个 id」来切分类，否则会切到空分类。
+                const before = new Set(this.getInstalledIds());
+                tryLoad(0)
+                    .then(result => {
+                        const after = this.getInstalledIds().filter(id => !before.has(id));
+                        // Gandi 扩展会返回实际注册进运行时的扩展 ID（大小写/别名可能与卡片 ID 不同）
+                        const loadedId = (typeof result === 'string' && result) ?
+                            result :
+                            (after.length === 1 ? after[0] : null);
+                        this.props.onCategorySelected(loadedId || extensionId);
                     })
                     .catch(err => {
                         log.error(err);
+                        const reason = err && err.message ? err.message : String(err);
                         // eslint-disable-next-line no-alert
-                        alert(err);
+                        alert(`扩展加载失败：${reason}`);
                     });
             }
         }
@@ -534,6 +777,17 @@ class ExtensionLibrary extends React.PureComponent {
                 ids.push(key);
                 if (value && typeof value.id === 'string') ids.push(value.id);
             });
+            // 创客次元的扩展 id 与库里的 item id 不同名，改按 URL 判定已安装，
+            // 否则装完卡片还显示「安装」。
+            const gallery = this.state.gallery || [];
+            if (typeof extensionManager.isExtensionURLLoaded === 'function') {
+                for (const item of gallery) {
+                    if (item && item.extensionURL && item.extensionId &&
+                        extensionManager.isExtensionURLLoaded(item.extensionURL)) {
+                        ids.push(item.extensionId);
+                    }
+                }
+            }
         } catch (error) {
             // ignore
         }
@@ -633,6 +887,66 @@ class ExtensionLibrary extends React.PureComponent {
                     // key 必须稳定唯一，"所有"视图与单来源视图之间才可正确 diff。
                     grouped.push(...groups[group].map(item => makeKey(item, group)));
                 }
+                // 创客次元列表接口很慢（10–60s）：还没回来时先放一个占位小节，
+                // 免得切到「创客次元」分类看到一片空白，以为功能没做。
+                if (!groups.ctspace && !this.ctspaceResolved) {
+                    grouped.push({
+                        type: 'sectionTitle',
+                        title: SOURCE_GROUP_LABELS.ctspace,
+                        tags: ['ctspace'],
+                        key: 'section-ctspace-pending'
+                    });
+                    grouped.push({
+                        name: '创客次元扩展加载中…',
+                        nameTranslations: {},
+                        description: '站点响应较慢，通常需要 10–60 秒；加载完会自动出现在这里',
+                        descriptionTranslations: {},
+                        extensionId: 'ctspace-pending',
+                        extensionURL: null,
+                        iconURL: null,
+                        rawURL: extensionIcon,
+                        tags: ['ctspace'],
+                        credits: [],
+                        docsURI: null,
+                        samples: null,
+                        incompatibleWithScratch: false,
+                        featured: false,
+                        disabled: true,
+                        sourceTag: 'ctspace',
+                        key: 'ctspace-pending'
+                    });
+                }
+                // Gandi 官方扩展库：入口脚本 + 注册表约 1MB，尚未到达时显示占位小节；失败时给出可重试提示
+                if (!groups.gandi && (!this.state.gandiResolved || this.state.gandiFailed)) {
+                    const gandiFailed = this.state.gandiFailed;
+                    grouped.push({
+                        type: 'sectionTitle',
+                        title: SOURCE_GROUP_LABELS.gandi,
+                        tags: ['gandi'],
+                        key: 'section-gandi-pending'
+                    });
+                    grouped.push({
+                        name: gandiFailed ? 'Gandi 扩展库加载失败' : 'Gandi 扩展库加载中…',
+                        nameTranslations: {},
+                        description: gandiFailed ?
+                            '请检查网络后重新打开扩展库' :
+                            '正在读取 Gandi 官方扩展服务，加载完会自动出现在这里',
+                        descriptionTranslations: {},
+                        extensionId: gandiFailed ? 'gandi-error' : 'gandi-pending',
+                        extensionURL: null,
+                        iconURL: null,
+                        rawURL: extensionIcon,
+                        tags: ['gandi'],
+                        credits: [],
+                        docsURI: null,
+                        samples: null,
+                        incompatibleWithScratch: false,
+                        featured: false,
+                        disabled: true,
+                        sourceTag: 'gandi',
+                        key: gandiFailed ? 'gandi-error' : 'gandi-pending'
+                    });
+                }
                 library.push(...grouped);
             } else if (this.state.galleryError) {
                 library.push(toLibraryItem(galleryError));
@@ -651,9 +965,12 @@ class ExtensionLibrary extends React.PureComponent {
                 title={this.props.intl.formatMessage(messages.extensionTitle)}
                 icon={extensionIcon}
                 windowed={this.props.uiTheme === 'sky-editor'}
+                // SKY Mods：嵌进 Mods 窗口时只交出内容层（外壳由宿主窗口提供）
+                embedded={this.props.embedded}
                 visible={this.props.visible}
                 theme={this.props.theme}
                 sourceColors={SOURCE_COLORS}
+                vm={this.props.vm}
                 onItemSelected={this.handleItemSelect}
                 onItemUninstall={this.handleItemUninstall}
                 getInstalledIds={this.getInstalledIds}
@@ -668,6 +985,8 @@ class ExtensionLibrary extends React.PureComponent {
 
 ExtensionLibrary.propTypes = {
     intl: intlShape.isRequired,
+    // SKY Mods：嵌入模式（不渲染自带窗口外壳）
+    embedded: PropTypes.bool,
     onCategorySelected: PropTypes.func,
     onEnableProcedureReturns: PropTypes.func,
     onOpenCustomExtensionModal: PropTypes.func,

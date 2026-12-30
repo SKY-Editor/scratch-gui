@@ -2,9 +2,11 @@ import classNames from 'classnames';
 import bindAll from 'lodash.bindall';
 import PropTypes from 'prop-types';
 import React from 'react';
+import ReactDOM from 'react-dom';
 import {defineMessages, injectIntl, intlShape} from 'react-intl';
 
 import LibraryItem from '../../containers/library-item.jsx';
+import ExtensionDetail from './extension-detail.jsx';
 import Modal from '../../containers/modal.jsx';
 import ThemedWindow from '../tw-themed-window/themed-window.jsx';
 import Divider from '../divider/divider.jsx';
@@ -20,9 +22,18 @@ import {GUI_LIGHT} from '../../lib/themes/index.js';
 import check from '../menu-bar/check.svg';
 // SKY Editor：自定义扩展库地址归一化（补协议 / 去空白），与持久化层同一实现
 import {CUSTOM_SOURCE_TAG, normalizeSourceUrl} from '../../lib/libraries/extensions/custom-sources.js';
+// SKY Editor：侧栏导航图标（16px 单色，设置窗口 .window-tab-icon 同款：浅色模式滤镜转深）
+import navAllIcon from './mods-nav-icons/all.svg';
+import navStarIcon from './mods-nav-icons/star.svg';
+import navFolderIcon from './mods-nav-icons/folder-plus.svg';
+import navFlaskIcon from './mods-nav-icons/flask.svg';
 
 import styles from './library.css';
 import skyStyles from './sky-library.css';
+// SKY Editor：原生素材库（角色/造型/背景/声音）窗口化后的现代化排版（全局类名，见文件内 :global 规则）
+import './sky-native-library.css';
+// SKY Editor R81：Gandi3 风格扩展卡片与扩展详情预览弹窗（全局类名，见文件内 :global 规则）
+import './sky-gandi-library.css';
 
 const messages = defineMessages({
     filterPlaceholder: {
@@ -41,12 +52,36 @@ const ALL_TAG = {tag: 'all', intlLabel: messages.allTag};
 const tagListPrefix = [ALL_TAG];
 
 // SKY Editor：窗口化扩展库「行级虚拟渲染」参数
-// 卡片 CSS 固定高 17.25rem（276px）、网格行间距 14px，行高因此是常量，可精确换算滚动偏移。
+// 卡片 CSS 固定高 21rem（336px，Gandi 风格大封面卡片）、网格行间距 14px，行高因此是常量，可精确换算滚动偏移。
 const SKY_VIRTUAL_GAP = 14;
-const SKY_VIRTUAL_ITEM_H = 276;
+const SKY_VIRTUAL_ITEM_H = 336;
 const SKY_VIRTUAL_SEP_H = 44;
+
+// Gandi3 风格扩展详情弹窗：来源显示名映射（与 library-item.jsx 的 SOURCE_LABELS 保持同一套文案）
+const SOURCE_NAME_LABELS = {
+    scratch: 'Scratch',
+    tw: 'TurboWarp',
+    ctspace: '创客次元',
+    gandi: 'Gandi',
+    peditor: 'PointerEditor',
+    skyeditor: 'SKY Editor',
+    ztengine: '02Engine',
+    astra: 'AstraEditor',
+    pm: 'PenguinMod',
+    sp: 'SharkPool',
+    bilup: 'Bilup',
+    remixwarp: 'RemixWarp',
+    mist: 'Mist',
+    cy: 'CY ScrExt Hub',
+    yesshape: 'Yesshape',
+    custom: '自定义'
+};
 // 可见区之外额外保留的行数（上下各 3 行）
 const SKY_VIRTUAL_OVERSCAN_ROWS = 3;
+// SKY Editor：窗口化扩展库分批加载——首批与每次追加的条目数（滚到底自动追加）
+const SKY_BATCH_SIZE = 60;
+// 距底部多少像素内就预取下一批（提前一点，滚动不会卡在空白处）
+const SKY_BATCH_TRIGGER = 320;
 
 class LibraryComponent extends React.Component {
     constructor (props) {
@@ -63,6 +98,8 @@ class LibraryComponent extends React.Component {
             'handleFavorite',
             'handleTagClick',
             'handleMyClick',
+            // SKYEditor 扩展制作器（侧栏「制作扩展」主按钮）
+            'handleCreateExtensionClick',
             'handleToggleGroup',
             'handleSortByChange',
             'handleSortDirToggle',
@@ -86,12 +123,23 @@ class LibraryComponent extends React.Component {
             'renderLibraryGrid',
             'renderLibraryItem',
             'renderVirtualGrid',
+            'renderBatchGrid',
             'handleGridScroll',
-            'setFilteredDataRef'
+            'maybeLoadMore',
+            'setFilteredDataRef',
+            // SKY Editor R81：扩展卡片详情预览弹窗
+            'handlePreviewOpen',
+            'handlePreviewClose',
+            'handlePreviewInstall',
+            'handlePreviewFavorite',
+            'getPreviewEntry',
+            'renderExtensionDetail'
         ]);
         this.windowBodyRef = React.createRef();
         // SKY Editor：「我的」页排序下拉菜单容器 ref（外点关闭用）
         this.sortMenuRef = React.createRef();
+        // SKY Editor：主列表（所有 / 分类 / 自定义库）排序菜单容器 ref
+        this.librarySortMenuRef = React.createRef();
         const favorites = this.readFavoritesFromStorage();
         this.state = {
             playingItem: null,
@@ -111,6 +159,10 @@ class LibraryComponent extends React.Component {
             favoritesSortDir: 'desc',
             // 「我的」页排序下拉菜单展开状态
             favoritesSortMenuOpen: false,
+            // 主列表（所有 / 分类 / 自定义库）排序：默认按来源给出的原始顺序
+            librarySortBy: 'default',
+            librarySortDir: 'asc',
+            librarySortMenuOpen: false,
             // SKY Editor 窗口化扩展库：当前已安装扩展 id 列表（卡片按钮据此显示「安装」/「删除」）
             installedIds: [],
             // SKY Editor：自定义扩展库页——添加表单展开状态与输入内容
@@ -122,7 +174,10 @@ class LibraryComponent extends React.Component {
             virtualStart: 0,
             virtualEnd: 8,
             // 当前列数（默认窗口 922 宽 → 3 列）；由 ResizeObserver 观测宽度后更新
-            virtualCols: 3
+            virtualCols: 3,
+            // SKY Editor R81：扩展详情预览弹窗（当前打开的筛选后下标 + 持久化 key 校验）
+            previewIndex: null,
+            previewKey: null
         };
         // SKY Editor：虚拟渲染缓存（行切分结果、行高实测值、行偏移前缀和、滚动节流帧）
         this.virtualRows = null;
@@ -131,6 +186,13 @@ class LibraryComponent extends React.Component {
         this.virtualOffsets = null;
         this.virtualScrollFrame = null;
         this.virtualSyncFrame = null;
+        // SKY Editor：分批加载——当前批次的筛选签名与已渲染条目数（签名变化即回落到首批 60）
+        this.batchSignature = '';
+        this.batchLimit = SKY_BATCH_SIZE;
+        // 渲染时实际生效的签名/批大小/总数，供滚动处理器判断还能不能继续加
+        this.batchSigInUse = '';
+        this.batchLimitInUse = SKY_BATCH_SIZE;
+        this.batchTotalInUse = 0;
     }
     componentDidMount () {
         // Rendering all the items in the library can take a bit, so we'll always
@@ -141,11 +203,10 @@ class LibraryComponent extends React.Component {
             });
         });
         if (this.props.setStopHandler) this.props.setStopHandler(this.handlePlayingEnd);
-        // SKY Editor：windowed 模式下列数随窗口宽度分档（默认 3 列、全屏最多 6 列、
-        // 中间按宽度递增 4/5 列自动排列）。用 ResizeObserver 观测窗口内容区宽度，
-        // 实时写入 --sky-cols，窗口缩放时列数即时跟随。
+        // SKY Editor：windowed 模式下列数完全交给 CSS Grid auto-fill（固定 240px 轨道）：
+        // 窗口缩放时浏览器直接重排，不再由 ResizeObserver / React state 整网格重建，
+        // 避免缩放过程中的延迟跳变、卡片重挂载与入场动画重播。
         if (this.props.windowed) {
-            this.setupColumnObserver();
             // SKY Editor：「我的」页排序下拉菜单——外点关闭（与设置窗口语言下拉同款 mousedown 判定）
             document.addEventListener('mousedown', this.handleSortMenuMouseDown);
         }
@@ -163,8 +224,13 @@ class LibraryComponent extends React.Component {
     componentDidUpdate (prevProps, prevState) {
         if (prevState.filterQuery !== this.state.filterQuery ||
             prevState.selectedTag !== this.state.selectedTag ||
-            prevState.activeView !== this.state.activeView) {
+            prevState.activeView !== this.state.activeView ||
+            prevState.customSourceFilter !== this.state.customSourceFilter) {
             this.scrollToTop();
+            // 切换分类 / 搜索 / 自定义库 / 视图时关闭已打开的扩展详情，避免下标指向别的条目
+            if (this.state.previewIndex !== null) {
+                this.setState({previewIndex: null, previewKey: null});
+            }
         }
 
         if (this.state.favorites !== prevState.favorites) {
@@ -182,8 +248,6 @@ class LibraryComponent extends React.Component {
     }
 
     componentWillUnmount () {
-        if (this.resizeObserver) this.resizeObserver.disconnect();
-        clearTimeout(this.columnTimer);
         clearInterval(this.installedTimer);
         if (this.virtualScrollFrame) cancelAnimationFrame(this.virtualScrollFrame);
         if (this.virtualSyncFrame) cancelAnimationFrame(this.virtualSyncFrame);
@@ -215,42 +279,6 @@ class LibraryComponent extends React.Component {
         this.setState({installedIds: ids});
     }
 
-    setupColumnObserver () {
-        const el = this.windowBodyRef && this.windowBodyRef.current;
-        if (!el || typeof ResizeObserver === 'undefined') return;
-        // 窗口最大化/还原有过渡动画，宽度连续变化会反复触发整网格重排造成卡顿。
-        // 因此不实时更新列数，改为宽度稳定后一次切换，避免逐帧重排；
-        // 防抖取 50ms（虚拟渲染已让重排开销归零，故可较以前更激进，让切换更跟手）。
-        this.resizeObserver = new ResizeObserver(entries => {
-            const width = entries[0].contentRect.width;
-            clearTimeout(this.columnTimer);
-            this.columnTimer = setTimeout(() => {
-                this.updateColumnCount(width);
-            }, 50);
-        });
-        this.resizeObserver.observe(el);
-        // 初始同步一次（默认窗口 922 → 3 列）
-        this.updateColumnCount(el.getBoundingClientRect().width);
-    }
-
-    updateColumnCount (width) {
-        // 按窗口内容区实际宽度换算列数：≥1500→6（全屏）、≥1240→5、≥980→4，否则 3
-        const cols = width >= 1500 ? 6 : width >= 1240 ? 5 : width >= 980 ? 4 : 3;
-        if (this.getVirtualCols() === cols) return;
-        // SKY Editor：列数改为 React state 驱动——虚拟渲染的行切分与 grid 的 --sky-cols
-        // 在同一次渲染里一起更新，不会出现「列变了、行分组还是旧的」的错位帧。
-        // 原 FLIP 位移动画依赖卡片 DOM 在两种布局间保持同一节点，行切分重建后不再成立，
-        // 重排过程改由行内卡片的 CSS 入场过渡（淡入 + 轻微上移）表现。
-        if (this.flipTimer) {
-            clearTimeout(this.flipTimer);
-            this.flipTimer = null;
-        }
-        this.setState({virtualCols: cols}, () => {
-            // 行切分已在本次渲染中按新列数重建：用新偏移重新计算可视区间，
-            // 保持当前滚动位置继续显示对应内容，不会出现中间空白。
-            this.scheduleVirtualSync();
-        });
-    }
     cleanupFlip () {
         if (this.windowBodyRef && this.windowBodyRef.current) {
             const cards = this.windowBodyRef.current.querySelectorAll('.sky-library-card');
@@ -274,6 +302,103 @@ class LibraryComponent extends React.Component {
         const dataItem = this.getFilteredData()[id];
         if (!dataItem) return;
         this.props.onItemUninstall(dataItem);
+    }
+    // SKY Editor R81：点击卡片打开 Gandi 风格扩展详情预览（index 是当前筛选结果里的下标）
+    handlePreviewOpen (id) {
+        if (!this.props.windowed) return;
+        const list = this.getFilteredData();
+        const dataItem = list[id];
+        if (!dataItem || this.isVirtualSeparator(dataItem)) return;
+        const key = this.props.persistableKey ? dataItem[this.props.persistableKey] : null;
+        this.setState({previewIndex: id, previewKey: key});
+    }
+    handlePreviewClose () {
+        if (this.state.previewIndex === null && this.state.previewKey === null) return;
+        this.setState({previewIndex: null, previewKey: null});
+    }
+    // 当前打开的详情条目；筛选/排序变化导致对不上时自动不渲染
+    getPreviewEntry () {
+        const index = this.state.previewIndex;
+        if (index === null || index === undefined) return null;
+        const list = this.getFilteredData();
+        const dataItem = list[index];
+        if (!dataItem || this.isVirtualSeparator(dataItem)) return null;
+        if (this.props.persistableKey && this.state.previewKey !== null) {
+            if (dataItem[this.props.persistableKey] !== this.state.previewKey) return null;
+        }
+        return {dataItem, index};
+    }
+    // 详情弹窗底部「安装 / 卸载」按钮：沿用卡片按钮同一套确认与安装逻辑
+    handlePreviewInstall () {
+        const entry = this.getPreviewEntry();
+        if (!entry) return;
+        const {dataItem, index} = entry;
+        if (dataItem.disabled) return;
+        const isInstalled = Boolean(dataItem.extensionId) &&
+            this.state.installedIds.indexOf(dataItem.extensionId) !== -1;
+        if (isInstalled) {
+            // eslint-disable-next-line no-alert
+            if (!confirm('确定要删除这个扩展吗？已使用该扩展积木的项目将不再支持这些积木。')) {
+                return;
+            }
+            if (this.props.onItemUninstall) this.props.onItemUninstall(dataItem);
+            setTimeout(this.refreshInstalledIds, 300);
+            setTimeout(this.refreshInstalledIds, 1200);
+            return;
+        }
+        const isFavorite = this.state.favorites.some(f => f.id === dataItem[this.props.persistableKey]);
+        if (
+            !isFavorite &&
+            dataItem.incompatibleWithScratch &&
+            // eslint-disable-next-line no-alert
+            !confirm(this.props.intl.formatMessage({
+                id: 'tw.confirmIncompatibleExtension',
+                defaultMessage: 'This extension is incompatible with Scratch. Projects made with it ' +
+                    'cannot be uploaded to the Scratch website. Are you sure you want to enable it?'
+            }))
+        ) {
+            return;
+        }
+        if (dataItem.href) {
+            window.open(dataItem.href);
+            return;
+        }
+        this.handleSelect(index);
+    }
+    // 详情弹窗标题右侧收藏星：与卡片星标共用同一份收藏存储
+    handlePreviewFavorite () {
+        if (this.state.previewIndex === null) return;
+        this.handleFavorite(this.state.previewIndex);
+    }
+    // 详情弹窗：窗口化扩展库专用，普通素材库/非 windowed 不渲染
+    renderExtensionDetail () {
+        if (!this.props.windowed) return null;
+        const entry = this.getPreviewEntry();
+        if (!entry) return null;
+        const {dataItem, index} = entry;
+        const sourceTag = dataItem.sourceTag;
+        const sourceLabel = sourceTag ? (SOURCE_NAME_LABELS[sourceTag] || sourceTag) : '扩展';
+        const itemKey = dataItem[this.props.persistableKey] ||
+            dataItem.extensionId || dataItem.rawURL || index;
+        const isLight = Boolean(this.props.theme && this.props.theme.gui === GUI_LIGHT);
+        return (
+            <ExtensionDetail
+                key={`extdet-${String(itemKey)}`}
+                item={dataItem}
+                vm={this.props.vm}
+                light={isLight}
+                installed={Boolean(dataItem.extensionId) &&
+                    this.state.installedIds.indexOf(dataItem.extensionId) !== -1}
+                favorite={this.state.favorites.some(f => f.id === dataItem[this.props.persistableKey])}
+                sourceLabel={sourceLabel}
+                sourceColor={this.props.sourceColors && sourceTag ?
+                    this.props.sourceColors[sourceTag] : undefined}
+                onClose={this.handlePreviewClose}
+                onInstall={this.handlePreviewInstall}
+                onUninstall={this.handlePreviewInstall}
+                onToggleFavorite={this.handlePreviewFavorite}
+            />
+        );
     }
     readFavoritesFromStorage () {
         let data;
@@ -345,6 +470,13 @@ class LibraryComponent extends React.Component {
             favoritesSortMenuOpen: false
         });
     }
+    // SKYEditor：侧栏「制作扩展」——请求打开 SKYEditor扩展制作器独立窗口
+    // （由 gui.jsx 监听 document 上的 sky-editor-open-extensions-editor 事件挂载窗口）
+    handleCreateExtensionClick () {
+        if (typeof document !== 'undefined') {
+            document.dispatchEvent(new CustomEvent('sky-editor-open-extensions-editor'));
+        }
+    }
     // SKY Editor：侧栏分组标题——展开/收起指定分组（regular 常规 / custom 自定义）
     handleToggleGroup (group = 'regular') {
         this.setState(oldState => ({
@@ -364,35 +496,59 @@ class LibraryComponent extends React.Component {
             customSourceFilter: sourceId
         });
     }
-    // SKY Editor：「我的」页排序方式切换（收藏时间 / 名称首字母）——点击下拉选项后更新并关闭菜单
-    handleSortByChange (value) {
+    // SKY Editor：排序方式切换（scope: 'favorites' 我的收藏 / 'library' 扩展列表）
+    handleSortByChange (value, scope = 'favorites') {
+        if (scope === 'library') {
+            this.setState({
+                librarySortBy: value,
+                librarySortMenuOpen: false
+            });
+            return;
+        }
         this.setState({
             favoritesSortBy: value,
             favoritesSortMenuOpen: false
         });
     }
-    // SKY Editor：「我的」页排序下拉菜单开合
-    handleSortMenuToggle () {
+    // SKY Editor：排序下拉菜单开合
+    handleSortMenuToggle (scope = 'favorites') {
+        if (scope === 'library') {
+            this.setState(oldState => ({
+                librarySortMenuOpen: !oldState.librarySortMenuOpen
+            }));
+            return;
+        }
         this.setState(oldState => ({
             favoritesSortMenuOpen: !oldState.favoritesSortMenuOpen
         }));
     }
-    // SKY Editor：「我的」页排序下拉菜单外点关闭（document mousedown 时菜单容器不含目标则收起）
+    // SKY Editor：排序下拉菜单外点关闭（两个菜单容器都不含目标才收起）
     handleSortMenuMouseDown (e) {
-        if (this.sortMenuRef.current && !this.sortMenuRef.current.contains(e.target)) {
+        const inFav = this.sortMenuRef.current && this.sortMenuRef.current.contains(e.target);
+        const inLib = this.librarySortMenuRef.current && this.librarySortMenuRef.current.contains(e.target);
+        if (inFav || inLib) return;
+        if (this.state.favoritesSortMenuOpen || this.state.librarySortMenuOpen) {
             this.setState({
-                favoritesSortMenuOpen: false
+                favoritesSortMenuOpen: false,
+                librarySortMenuOpen: false
             });
         }
     }
-    // SKY Editor：「我的」页排序方向切换（升序 / 降序）
+    // SKY Editor：排序方向切换（升序 / 降序）
     handleSortDirToggle () {
         this.setState(oldState => ({
             favoritesSortDir: oldState.favoritesSortDir === 'desc' ? 'asc' : 'desc'
         }));
     }
 
-    handleSortDirSelect (dir) {
+    handleSortDirSelect (dir, scope = 'favorites') {
+        if (scope === 'library') {
+            this.setState({
+                librarySortDir: dir,
+                librarySortMenuOpen: false
+            });
+            return;
+        }
         this.setState({
             favoritesSortDir: dir,
             favoritesSortMenuOpen: false
@@ -523,6 +679,69 @@ class LibraryComponent extends React.Component {
     handleFilterClear () {
         this.setState({filterQuery: ''});
     }
+    // SKY Editor：取条目显示名（intl 描述符或纯字符串都兼容），排序与去重共用
+    getItemName (dataItem) {
+        if (!dataItem || !dataItem.name) return '';
+        if (typeof dataItem.name === 'string') return dataItem.name;
+        try {
+            return this.props.intl.formatMessage(dataItem.name.props || dataItem.name, {APP_NAME});
+        } catch (error) {
+            return '';
+        }
+    }
+    // SKY Editor：主列表按名称排序——只重排「同一段落内」的真实条目，
+    // 分隔符（'---'）与小节标题留在原位，避免排序把来源分组结构打散
+    sortWithinSections (list, dir) {
+        const out = [];
+        let bucket = [];
+        const flush = () => {
+            if (!bucket.length) return;
+            bucket.sort((a, b) => {
+                const r = this.getItemName(a).localeCompare(this.getItemName(b), 'zh');
+                return dir === 'desc' ? -r : r;
+            });
+            out.push(...bucket);
+            bucket = [];
+        };
+        list.forEach(dataItem => {
+            if (dataItem === '---' || (dataItem && dataItem.type === 'sectionTitle')) {
+                flush();
+                out.push(dataItem);
+            } else {
+                bucket.push(dataItem);
+            }
+        });
+        flush();
+        return out;
+    }
+    // SKY Editor：主列表页头标题（所有 / 某来源 / 自定义库 / 实验性）
+    getViewTitle () {
+        const {selectedTag, customSourceFilter} = this.state;
+        if (customSourceFilter) {
+            const source = (this.props.customSources || []).find(item => item.id === customSourceFilter);
+            return (source && (source.name || source.url)) || '自定义扩展库';
+        }
+        if (selectedTag === ALL_TAG.tag) return '所有扩展';
+        if (selectedTag === 'experimental') return '实验性扩展';
+        const tagInfo = (this.props.tags || []).find(item => String(item.tag).toLowerCase() === selectedTag);
+        if (!tagInfo) return '扩展库';
+        if (typeof tagInfo.intlLabel === 'string') return tagInfo.intlLabel;
+        try {
+            return this.props.intl.formatMessage(tagInfo.intlLabel);
+        } catch (error) {
+            return '扩展库';
+        }
+    }
+    // SKY Editor：主列表条目数（不计分隔符与小节标题）
+    getViewCount () {
+        const list = (this.props.data && this.state.canDisplay) ? this.getFilteredData() : [];
+        let count = 0;
+        list.forEach(dataItem => {
+            if (dataItem !== '---' && !(dataItem && dataItem.type === 'sectionTitle')) count += 1;
+        });
+        return count;
+    }
+
     getFilteredData () {
         // SKY Editor 窗口化扩展库：收藏不再无条件前置，通过左侧栏「我的」按钮进入收藏视图；
         // 此改造仅作用于 windowed 模式，其他库（非窗口化）保留原有行为。
@@ -576,15 +795,22 @@ class LibraryComponent extends React.Component {
             // 侧栏「自定义」分类下选中了具体库：只保留该库的扩展及其小节标题
             if (this.state.customSourceFilter) {
                 const sectionKey = `section-custom-${this.state.customSourceFilter}`;
-                return list.filter(dataItem => (
+                const filtered = list.filter(dataItem => (
                     dataItem !== '---' && (
                         dataItem.type === 'sectionTitle' ?
                             dataItem.key === sectionKey :
                             dataItem.customSourceId === this.state.customSourceFilter
                     )
                 ));
+                // 名称排序：仅在每段真实条目内部重排，离开「默认」时保持分组结构
+                return this.state.librarySortBy === 'name' ?
+                    this.sortWithinSections(filtered, this.state.librarySortDir) :
+                    filtered;
             }
-            return list;
+            // 名称排序：按来源小节分段排序，分隔符 / 小节标题位置不变
+            return this.state.librarySortBy === 'name' ?
+                this.sortWithinSections(list, this.state.librarySortDir) :
+                list;
         }
 
         // When no filtering, favorites get their own section
@@ -838,14 +1064,98 @@ class LibraryComponent extends React.Component {
         this.setState({virtualStart: range.start, virtualEnd: range.end});
     }
 
+    // SKY Editor：分批加载的筛选指纹——视图/分类/搜索/自定义库/排序/列数/数据量任一变化，
+    // 批次就回落到首批 60，避免换了分类还带着上一次翻出来的几百个。
+    getBatchSignature () {
+        // 只认「换了内容」的维度：视图 / 分类 / 搜索 / 自定义库 / 排序。
+        // 列数变化与数据流式补齐不算换内容——否则用户滚到 300 个时窗口一缩放就被打回 60。
+        return [
+            this.state.activeView,
+            this.state.selectedTag,
+            this.state.filterQuery,
+            this.state.customSourceFilter,
+            this.state.librarySortBy,
+            this.state.librarySortDir,
+            this.state.favoritesSortBy,
+            this.state.favoritesSortDir
+        ].join('|');
+    }
+
     handleGridScroll () {
         if (!this.props.windowed) return;
         if (this.virtualScrollFrame) return;
         this.virtualScrollFrame = requestAnimationFrame(() => {
             this.virtualScrollFrame = null;
-            this.updateVirtualWindow(false);
+            this.maybeLoadMore();
         });
     }
+
+    // 滚到接近底部再追加一批 60 个。签名对不上说明列表已换过，先不动（等重渲染落回首批）。
+    maybeLoadMore () {
+        const el = this.filteredDataRef;
+        if (!el || !this.props.windowed) return;
+        if (this.batchSigInUse !== this.getBatchSignature()) return;
+        if (this.batchLimitInUse >= this.batchTotalInUse) return;
+        const remaining = el.scrollHeight - el.scrollTop - el.clientHeight;
+        if (remaining > SKY_BATCH_TRIGGER) return;
+        this.batchSignature = this.batchSigInUse;
+        this.batchLimit = Math.min(this.batchLimitInUse + SKY_BATCH_SIZE, this.batchTotalInUse);
+        this.forceUpdate();
+    }
+
+    // 分批渲染：首屏 60 个，滚到底自动再铺 60 个。
+    // 条目直接作为 CSS Grid（auto-fill 240px 轨道）的子项，不再按列数切成行容器：
+    // 列数/行数全由浏览器随容器宽度即时重排，窗口缩放不触发 React 重建或卡片重挂载。
+    renderBatchGrid (filteredData) {
+        const signature = this.getBatchSignature();
+        const limit = this.batchSignature === signature ? this.batchLimit : SKY_BATCH_SIZE;
+        const totalItems = filteredData.reduce(
+            (sum, dataItem) => sum + (this.isVirtualSeparator(dataItem) ? 0 : 1),
+            0
+        );
+        // 记录本帧生效值，供滚动处理器判断还能不能继续追加（不在 render 里改 state）
+        this.batchSigInUse = signature;
+        this.batchLimitInUse = limit;
+        this.batchTotalInUse = totalItems;
+
+        const children = [];
+        let shown = 0;
+        for (let i = 0; i < filteredData.length; i++) {
+            // 额度满了就停住，不会在底部留下一个没有卡片的尾部分组标题
+            if (shown >= limit) break;
+            const dataItem = filteredData[i];
+            if (this.isVirtualSeparator(dataItem)) {
+                children.push(
+                    <div
+                        key={`sky-batch-sep-${i}`}
+                        className="sky-virtual-row sky-virtual-row-sep"
+                    >
+                        {dataItem === '---' ? (
+                            <Separator />
+                        ) : (
+                            <Separator title={dataItem.title} />
+                        )}
+                    </div>
+                );
+                continue;
+            }
+            children.push(this.renderLibraryItem(dataItem, i));
+            shown++;
+        }
+        if (shown < totalItems) {
+            children.push(
+                <div
+                    key="sky-batch-more"
+                    className="sky-batch-more"
+                >
+                    {`已加载 ${shown} / ${totalItems}，继续向下滚动自动加载`}
+                </div>
+            );
+        }
+        return children;
+    }
+
+    // 单张扩展卡（虚拟渲染与非虚拟渲染共用同一份 props 映射）
 
     // 实测各行真实高度（分隔符行与卡片行不同），修正占位高度，防止滚动条长度/位置漂移
     syncVirtualHeights () {
@@ -970,14 +1280,25 @@ class LibraryComponent extends React.Component {
                 samples={dataItem.samples}
                 docsURI={dataItem.docsURI}
                 showPlayButton={this.props.showPlayButton}
+                showFallback={this.props.skyWindow}
                 onMouseEnter={this.handleMouseEnter}
                 onMouseLeave={this.handleMouseLeave}
                 onSelect={this.handleSelect}
+                onPreview={this.props.windowed ? this.handlePreviewOpen : undefined}
                 sourceTag={dataItem.sourceTag}
                 sourceColor={this.props.sourceColors && this.props.sourceColors[dataItem.sourceTag]}
                 windowed={this.props.windowed}
             />
         );
+    }
+
+    // SKY Editor：侧栏来源标签左侧圆点的品牌色（CSS 变量 --sky-tag-color）
+    // 品牌色统一来自容器透传的 sourceColors（SOURCE_COLORS），缺省时不传、由 CSS 用中性灰兜底
+    getTagDotStyle (tag) {
+        const colors = this.props.sourceColors;
+        if (!colors || !tag) return null;
+        const color = colors[String(tag).toLowerCase()];
+        return color ? {'--sky-tag-color': color} : null;
     }
 
     // SKY Editor：渲染「常规」分组内的标签按钮（windowed 侧栏使用，非窗口化 tagWrapper 复用）
@@ -1006,6 +1327,8 @@ class LibraryComponent extends React.Component {
                 )}
                 key={`tag-button-${id}`}
                 onClick={this.handleTagClick}
+                // SKY Editor：左侧 6px 圆点取各来源品牌色（SOURCE_COLORS），品牌色不改
+                style={this.getTagDotStyle(tagProps.tag)}
                 {...tagProps}
             />
         ));
@@ -1031,6 +1354,7 @@ class LibraryComponent extends React.Component {
                     intlLabel={source.name || source.url}
                     key={`custom-source-${source.id}`}
                     onClick={() => this.handleCustomSourceClick(source.id)}
+                    style={this.getTagDotStyle(CUSTOM_SOURCE_TAG)}
                     tag={source.id}
                     title={source.name || source.url}
                 />
@@ -1149,35 +1473,149 @@ class LibraryComponent extends React.Component {
             </div>
         );
     }
+    // SKY Editor：骨架屏——数据未就绪时直接铺占位卡，列数由 CSS auto-fill 自动决定，
+    // 数据到达后就地换成真卡片；固定 12 张，窗口缩放不会重建骨架。 
+    renderSkeletons () {
+        const count = 12;
+        const items = [];
+        for (let i = 0; i < count; i++) {
+            items.push(
+                <div
+                    className="sky-mod-skeleton"
+                    key={`sky-skeleton-${i}`}
+                    aria-hidden="true"
+                >
+                    <div className="sky-mod-skeleton-thumb" />
+                    <div className="sky-mod-skeleton-line sky-mod-skeleton-line-title" />
+                    <div className="sky-mod-skeleton-line" />
+                    <div className="sky-mod-skeleton-line sky-mod-skeleton-line-short" />
+                    <div className="sky-mod-skeleton-btn" />
+                </div>
+            );
+        }
+        return items;
+    }
+    // SKY Editor：排序控件（scope: 'favorites' 我的收藏 / 'library' 扩展列表）
+    // 两个页面共用同一套 DOM 与类名，只换数据源与文案
+    renderSortControl (scope) {
+        const isFav = scope === 'favorites';
+        const sortBy = isFav ? this.state.favoritesSortBy : this.state.librarySortBy;
+        const sortDir = isFav ? this.state.favoritesSortDir : this.state.librarySortDir;
+        const menuOpen = isFav ? this.state.favoritesSortMenuOpen : this.state.librarySortMenuOpen;
+        const byLabel = isFav ?
+            (sortBy === 'name' ? '名称' : '收藏时间') :
+            (sortBy === 'name' ? '名称' : '默认顺序');
+        const dirLabel = sortDir === 'desc' ? '降序' : '升序';
+        return (
+            <div
+                className="sky-extension-sort"
+                ref={isFav ? this.sortMenuRef : this.librarySortMenuRef}
+            >
+                <button
+                    type="button"
+                    className={classNames('sky-extension-sort-trigger', {
+                        'sky-extension-sort-trigger-open': menuOpen
+                    })}
+                    onClick={() => this.handleSortMenuToggle(scope)}
+                    aria-label="排序方式"
+                    aria-expanded={menuOpen}
+                >
+                    <span className="sky-extension-sort-trigger-icon" />
+                    <span className="sky-extension-sort-trigger-text">
+                        {byLabel}
+                        {sortBy !== 'default' && (
+                            <React.Fragment>
+                                <span className="sky-extension-sort-trigger-sep">{'·'}</span>
+                                {dirLabel}
+                            </React.Fragment>
+                        )}
+                    </span>
+                    <span className="sky-extension-sort-trigger-caret" />
+                </button>
+                {menuOpen && (
+                    <div className="sky-extension-sort-panel">
+                        <div className="sky-extension-sort-panel-label">排序方式</div>
+                        {isFav ? (
+                            <button
+                                type="button"
+                                className={classNames('sky-extension-sort-panel-item', {
+                                    'sky-extension-sort-panel-item-selected': sortBy === 'favoriteTime'
+                                })}
+                                onClick={() => this.handleSortByChange('favoriteTime', scope)}
+                            >
+                                <span>收藏时间</span>
+                                <Check selected={sortBy === 'favoriteTime'} />
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                className={classNames('sky-extension-sort-panel-item', {
+                                    'sky-extension-sort-panel-item-selected': sortBy === 'default'
+                                })}
+                                onClick={() => this.handleSortByChange('default', scope)}
+                            >
+                                <span>默认顺序</span>
+                                <Check selected={sortBy === 'default'} />
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            className={classNames('sky-extension-sort-panel-item', {
+                                'sky-extension-sort-panel-item-selected': sortBy === 'name'
+                            })}
+                            onClick={() => this.handleSortByChange('name', scope)}
+                        >
+                            <span>名称首字母</span>
+                            <Check selected={sortBy === 'name'} />
+                        </button>
+                        {sortBy !== 'default' && (
+                            <React.Fragment>
+                                <div className="sky-extension-sort-panel-sep" />
+                                <div className="sky-extension-sort-panel-label">排列顺序</div>
+                                <div className="sky-extension-sort-seg">
+                                    <button
+                                        type="button"
+                                        className={classNames('sky-extension-sort-seg-btn', {
+                                            'sky-extension-sort-seg-btn-active': sortDir === 'asc'
+                                        })}
+                                        onClick={() => this.handleSortDirSelect('asc', scope)}
+                                    >
+                                        升序
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={classNames('sky-extension-sort-seg-btn', {
+                                            'sky-extension-sort-seg-btn-active': sortDir === 'desc'
+                                        })}
+                                        onClick={() => this.handleSortDirSelect('desc', scope)}
+                                    >
+                                        降序
+                                    </button>
+                                </div>
+                            </React.Fragment>
+                        )}
+                    </div>
+                )}
+            </div>
+        );
+    }
     // SKY Editor：渲染扩展网格（含「实验性」空态与「我的」空态）
     renderLibraryGrid () {
         const filteredData = this.state.canDisplay && this.props.data && this.getFilteredData();
         return (
             <React.Fragment>
-                {!filteredData && this.props.windowed && (
-                    /* SKY Editor：窗口内加载层——脱离网格，直接撑满内容区并居中，不用转圈 */
-                    <div className="sky-extension-loader">
-                        <div className="sky-extension-loader-dots">
-                            <span />
-                            <span />
-                            <span />
-                        </div>
-                        <span className="sky-extension-loader-text">正在加载扩展库</span>
-                    </div>
-                )}
                 <div
                     className={classNames(
                         styles.libraryScrollGrid,
-                        {'sky-extension-grid-hidden': !filteredData && this.props.windowed},
                         {
                             [styles.withFilterBar]: this.props.filterable || this.props.tags
                         }
                     )}
                     ref={this.setFilteredDataRef}
-                    // 列数写入 CSS 变量：非窗口化视图不写，保持原有固定列宽不变
-                    style={this.props.windowed ? {'--sky-cols': this.getVirtualCols()} : null}
                     onScroll={this.handleGridScroll}
                 >
+                {/* 骨架屏：数据未就绪时按当前列数铺占位卡，与真实网格同格 */}
+                {!filteredData && this.props.windowed && this.renderSkeletons()}
                 {filteredData && this.props.windowed && this.state.selectedTag === 'experimental' &&
                     filteredData.length === 0 && (
                     <div className="sky-extension-experimental-empty">
@@ -1211,7 +1649,7 @@ class LibraryComponent extends React.Component {
                         <span className="sky-extension-empty-desc">可能是地址不是有效的扩展清单，请检查来源地址</span>
                     </div>
                 )}
-                {filteredData && this.props.windowed && this.renderVirtualGrid(filteredData)}
+                {filteredData && this.props.windowed && this.renderBatchGrid(filteredData)}
                 {filteredData && !this.props.windowed && filteredData.map((dataItem, index) => (
                     dataItem === '---' ? (
                         <Separator key={index} />
@@ -1242,9 +1680,77 @@ class LibraryComponent extends React.Component {
             </React.Fragment>
         );
     }
+    /* SKY Editor：原生素材库（角色 / 造型 / 背景 / 声音）的窗口化排版。
+       与 windowed（扩展库）刻意分开：扩展库左栏有「我的 / 自定义扩展库 / 来源分组」，
+       这里只需要「分类胶囊 + 搜索 + 卡片网格」，所以不复用 .sky-window-body 的那套侧栏规则。
+       复用点：renderTagButtons（标签点击 / 选中态）、renderLibraryItem（卡片与选中逻辑）。 */
+    renderSkyLibraryBody () {
+        const filteredData = this.state.canDisplay && this.props.data && this.getFilteredData();
+        return (
+            <div className={classNames('sky-library-body', `sky-library-body-${this.props.id}`)}>
+                <div className="sky-library-toolbar">
+                    <div className="sky-library-tabs">
+                        {this.props.tags && this.renderTagButtons(true)}
+                    </div>
+                    {filteredData && filteredData.length > 0 && (
+                        <span className="sky-library-count">{filteredData.length} 项</span>
+                    )}
+                    {this.props.filterable && (
+                        <Filter
+                            className="sky-library-search"
+                            filterQuery={this.state.filterQuery}
+                            inputClassName="sky-library-search-input"
+                            placeholderText={this.props.intl.formatMessage(messages.filterPlaceholder)}
+                            onChange={this.handleFilterChange}
+                            onClear={this.handleFilterClear}
+                        />
+                    )}
+                </div>
+                <div className="sky-library-scroll">
+                    {!filteredData && (
+                        <div className="sky-library-loading">
+                            <span className="sky-library-loading-dots">
+                                <span />
+                                <span />
+                                <span />
+                            </span>
+                            <span>正在载入素材…</span>
+                        </div>
+                    )}
+                    {filteredData && filteredData.length === 0 && (
+                        <div className="sky-library-empty">
+                            <span className="sky-library-empty-title">没有找到匹配的素材</span>
+                            <span className="sky-library-empty-desc">换个关键词，或换一个分类试试</span>
+                        </div>
+                    )}
+                    {filteredData && filteredData.length > 0 && (
+                        <div className="sky-library-grid">
+                            {filteredData.map((dataItem, index) => (
+                                dataItem === '---' ? (
+                                    <Separator key={`sep-${index}`} />
+                                ) : dataItem.type === 'sectionTitle' ? (
+                                    <div
+                                        className="sky-library-section"
+                                        key={dataItem.key || dataItem.title || index}
+                                    >
+                                        {dataItem.title}
+                                    </div>
+                                ) : this.renderLibraryItem(dataItem, index)
+                            ))}
+                        </div>
+                    )}
+                    {filteredData && filteredData.length > 0 && this.props.removedTrademarks && (
+                        <React.Fragment>
+                            <Separator />
+                            <RemovedTrademarks />
+                        </React.Fragment>
+                    )}
+                </div>
+            </div>
+        );
+    }
     render () {
-        // SKY Editor：windowed 模式下搜索框放到左侧栏顶部（filterBar 内、标签之前），
-        // 非窗口化仍保留在原顶部导航位置
+        // 非窗口化时搜索框仍在原顶部导航位置
         const filter = this.props.filterable ? (
             <Filter
                 className={classNames(
@@ -1270,6 +1776,8 @@ class LibraryComponent extends React.Component {
         const customSourceCount = (this.props.customSources || []).length;
         // SKY Editor：「我的」「自定义扩展库」都是独立页面，进入后侧栏不标亮任何来源标签
         const isDetachedView = this.state.activeView === 'favorites' || this.state.activeView === 'custom';
+        // SKY Editor：主列表页头的计数（不含分隔符与小节标题）
+        const viewCount = this.state.activeView === 'favorites' ? favoriteCount : this.getViewCount();
         const customSources = this.props.customSources || [];
         const libraryContent = (
             <React.Fragment>
@@ -1278,9 +1786,28 @@ class LibraryComponent extends React.Component {
                         {filter}
                         {this.props.windowed ? (
                             /* SKY Editor 窗口化侧栏（结构对齐高级设置窗口 settings-window.jsx）：
-                               搜索框（顶部）→「我的」置顶独立项(window-tab) →「常规」分类(window-category
-                               + window-category-items 展开动画，子项 window-tab) →「实验性」置顶独立项 */
+                               搜索框（顶部）→「我的」置顶独立项(window-tab) →「自定义扩展库」→「所有」
+                               →「实验性扩展」→「常规」分类(window-category + window-category-items
+                               展开动画，子项 window-tab) →「自定义」分组 */
                             <React.Fragment>
+                                {/* 「制作扩展」：主题色主按钮，位于「我的」正上方；
+                                    点击打开 SKYEditor扩展制作器独立窗口 */}
+                                <button
+                                    className="sky-extension-create-button"
+                                    onClick={this.handleCreateExtensionClick}
+                                    title="SKYEditor扩展制作器：制作 / 编译 / 反编译扩展，兼容 .ab 与 .js"
+                                >
+                                    <svg
+                                        className="sky-extension-create-icon"
+                                        viewBox="0 0 16 16"
+                                        width={16}
+                                        height={16}
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M8 2.8v10.4M2.8 8h10.4" />
+                                    </svg>
+                                    <span>制作扩展</span>
+                                </button>
                                 {/* 「我的」：置顶独立项，对齐设置窗口「账号」的 window-tab 样式 */}
                                 <button
                                     className={classNames(
@@ -1290,6 +1817,14 @@ class LibraryComponent extends React.Component {
                                     onClick={this.handleMyClick}
                                     title="我的"
                                 >
+                                    <img
+                                        className="sky-nav-icon"
+                                        src={navStarIcon}
+                                        draggable={false}
+                                        width={16}
+                                        height={16}
+                                        alt=""
+                                    />
                                     <span>我的</span>
                                     {favoriteCount > 0 && (
                                         <span className="sky-extension-fav-count">{favoriteCount}</span>
@@ -1305,6 +1840,14 @@ class LibraryComponent extends React.Component {
                                     onClick={this.handleCustomClick}
                                     title="自定义扩展库"
                                 >
+                                    <img
+                                        className="sky-nav-icon"
+                                        src={navFolderIcon}
+                                        draggable={false}
+                                        width={16}
+                                        height={16}
+                                        alt=""
+                                    />
                                     <span>自定义扩展库</span>
                                     {customSourceCount > 0 && (
                                         <span className="sky-extension-fav-count">{customSourceCount}</span>
@@ -1323,8 +1866,33 @@ class LibraryComponent extends React.Component {
                                     )}
                                     key="tag-button-all"
                                     onClick={this.handleTagClick}
+                                    iconSrc={navAllIcon}
+                                    iconClassName="sky-nav-icon"
+                                    iconWidth={16}
+                                    iconHeight={16}
                                     {...ALL_TAG}
                                 />
+                                {/* 「实验性扩展」：独立项，紧接「所有」下方 */}
+                                <button
+                                    className={classNames(
+                                        'sky-extension-experimental-button',
+                                        {'sky-extension-experimental-button-active':
+                                            !isDetachedView &&
+                                            this.state.selectedTag === 'experimental'}
+                                    )}
+                                    onClick={this.handleExperimentalClick}
+                                    title="实验性扩展"
+                                >
+                                    <img
+                                        className="sky-nav-icon"
+                                        src={navFlaskIcon}
+                                        draggable={false}
+                                        width={16}
+                                        height={16}
+                                        alt=""
+                                    />
+                                    实验性扩展
+                                </button>
                                 {/* 「常规」：window-category 分组标题（caret + label，点击切换 collapsedGroups.regular） */}
                                 <button
                                     className={classNames(
@@ -1348,19 +1916,6 @@ class LibraryComponent extends React.Component {
                                         {this.renderTagButtons()}
                                     </div>
                                 </div>
-                                {/* 「实验性」：独立项 */}
-                                <button
-                                    className={classNames(
-                                        'sky-extension-experimental-button',
-                                        {'sky-extension-experimental-button-active':
-                                            !isDetachedView &&
-                                            this.state.selectedTag === 'experimental'}
-                                    )}
-                                    onClick={this.handleExperimentalClick}
-                                    title="实验性"
-                                >
-                                    实验性
-                                </button>
                                 {/* 「自定义」：作为分类分组置于侧栏最下方，每个自定义扩展库为一个子项 */}
                                 <button
                                     className={classNames(
@@ -1490,6 +2045,21 @@ class LibraryComponent extends React.Component {
                                         </div>
                                     </div>
                                 )}
+                                {/* SKY Editor：主列表页头（所有 / 来源 / 自定义库）——图标 + 标题 + 计数 + 排序 */}
+                                {this.state.activeView === 'library' && (
+                                    <div className="sky-extension-pagehead">
+                                        <div className="sky-extension-pagehead-lead">
+                                            <span className="sky-extension-pagehead-icon sky-extension-pagehead-icon-library" />
+                                            <span className="sky-extension-pagehead-title">
+                                                {this.getViewTitle()}
+                                            </span>
+                                            {viewCount > 0 && (
+                                                <span className="sky-extension-pagehead-count">{viewCount}</span>
+                                            )}
+                                        </div>
+                                        {this.renderSortControl('library')}
+                                    </div>
+                                )}
                                 {this.renderLibraryGrid()}
                             </React.Fragment>
                         )}
@@ -1498,10 +2068,48 @@ class LibraryComponent extends React.Component {
             </React.Fragment>
         );
 
+        // SKY Editor：原生素材库改为窗口形态（角色 / 造型 / 背景 / 声音）。
+        // 放在 windowed 之前：两者互斥，skyWindow 走独立的「分类胶囊 + 卡片网格」排版。
+        if (this.props.skyWindow) {
+            const libraryWindow = (
+                <ThemedWindow
+                    title={this.props.title}
+                    onClose={this.handleClose}
+                    icon={this.props.icon}
+                    id={this.props.id}
+                    width={1040}
+                    height={700}
+                    flushBody
+                >
+                    {this.renderSkyLibraryBody()}
+                </ThemedWindow>
+            );
+            // 这些库原本是 react-modal 全屏弹层（挂到 body 的 portal）。改成窗口后仍要 portal，
+            // 否则窗口会落进编辑器某一层叠上下文里：标题栏被顶栏盖住、窗口被面板裁切。
+            if (typeof document === 'undefined') return libraryWindow;
+            return ReactDOM.createPortal(libraryWindow, document.body);
+        }
+
         // SKY Editor：扩展库在 sky-editor 主题下以仿 Win11 窗口呈现（铁律：仅该主题生效）
         if (this.props.windowed) {
             // SKY Editor 浅色模式：窗口本身随主题变白，侧栏/卡片等硬编码深色样式需同步切换浅色方案
             const isLight = Boolean(this.props.theme && this.props.theme.gui === GUI_LIGHT);
+            const windowedBody = (
+                <div
+                    className={classNames(skyStyles.skyWindowBody, {
+                        [skyStyles.skyWindowBodyLight]: isLight
+                    })}
+                    ref={this.windowBodyRef}
+                >
+                    {libraryContent}
+                    {this.renderExtensionDetail()}
+                </div>
+            );
+            // SKY Mods：embedded 模式只交出内容层，外壳（标题栏/边框/尺寸）由宿主窗口提供，
+            // 避免在 Mods 窗口里套第二层窗口。布局逻辑仍走 windowed 分支，代码零分叉。
+            if (this.props.embedded) {
+                return windowedBody;
+            }
             return (
                 <ThemedWindow
                     title={this.props.title}
@@ -1511,14 +2119,7 @@ class LibraryComponent extends React.Component {
                     width={922}
                     height={567}
                 >
-                    <div
-                        className={classNames(skyStyles.skyWindowBody, {
-                            [skyStyles.skyWindowBodyLight]: isLight
-                        })}
-                        ref={this.windowBodyRef}
-                    >
-                        {libraryContent}
-                    </div>
+                    {windowedBody}
                 </ThemedWindow>
             );
         }
@@ -1594,6 +2195,10 @@ LibraryComponent.propTypes = {
     title: PropTypes.string.isRequired,
     removedTrademarks: PropTypes.bool,
     windowed: PropTypes.bool,
+    // SKY Editor：原生素材库窗口化（角色/造型/背景/声音）——走独立的胶囊分类 + 卡片网格排版
+    skyWindow: PropTypes.bool,
+    // SKY Editor：嵌入模式——保持 windowed 布局，但不渲染自带窗口外壳（供 SKY Mods 窗口内嵌）
+    embedded: PropTypes.bool,
     // SKY Editor：主题对象，用于判定浅色/深色模式（theme.gui === 'light'）
     theme: PropTypes.shape({
         gui: PropTypes.string
@@ -1615,6 +2220,8 @@ LibraryComponent.defaultProps = {
     persistableKey: 'name',
     showPlayButton: false,
     windowed: false,
+    skyWindow: false,
+    embedded: false,
     customSources: []
 };
 

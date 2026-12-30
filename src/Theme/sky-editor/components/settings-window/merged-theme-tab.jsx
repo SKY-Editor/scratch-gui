@@ -10,10 +10,10 @@ import classNames from 'classnames';
 import styles from '../../../../components/menu-bar/settings-menu.css';
 import {messages, blockOptions, blockIcons, menuBarThemeOptions, windowTabBarThemeOptions} from './settings-messages';
 import {SquareColorIcon, Check, ThemeCard} from './settings-widgets';
+import ThemeAccentControl from './theme-accent-control.jsx';
 import {WINDOW_TAB_BAR_THEME_THEMED, WINDOW_TAB_BAR_THEME_WHITE, detectWindowTabBarTheme, persistWindowTabBarTheme, MENU_BAR_THEME_THEMED, MENU_BAR_THEME_PLAIN, detectMenuBarTheme, persistMenuBarTheme} from '../../../../lib/sky-settings-store.js';
 import {GUI_DARK, GUI_LIGHT, BLOCKS_CUSTOM, BLOCKS_DARK, BLOCKS_HIGH_CONTRAST, BLOCKS_THREE, Theme} from '../../../../lib/themes/index.js';
 import {THEME_PRESETS} from '../../../../lib/themes/presets.js';
-import {accentOptions, ColorIcon} from '../../../../lib/themes/accent-options.jsx';
 import {SkyDropdownMenu} from '../../../../components/sky-popover/sky-popover.jsx';
 import check from '../../../../components/menu-bar/check.svg';
 import threeIcon from '../../../../components/menu-bar/tw-blocks-three.svg';
@@ -21,7 +21,6 @@ import lightModeIcon from '../../../../components/menu-bar/tw-sun.svg';
 import darkModeIcon from '../../../../components/menu-bar/tw-moon.svg';
 import themePaletteIcon from '../../../../components/menu-bar/tw-theme-palette.svg';
 import openLinkIcon from '../../../../components/menu-bar/tw-open-link.svg';
-import rainbowIcon from '../../../../components/menu-bar/tw-accent-rainbow.svg';
 import menuBarIcon from '../../../../components/menu-bar/tw-menu-bar.svg';
 import tabsIcon from '../../../../components/menu-bar/tw-tabs.svg';
 
@@ -34,8 +33,6 @@ const MergedThemeTab = ({
     theme,
     uiTheme
 }) => {
-    const [accentMenuOpen, setAccentMenuOpen] = useState(false);
-    const accentMenuRef = useRef(null);
     const [tabBarThemeMenuOpen, setTabBarThemeMenuOpen] = useState(false);
     const tabBarThemeMenuRef = useRef(null);
     // 主题色窗口标签栏：读 localStorage 初始化，改动即持久化并立刻生效
@@ -45,16 +42,19 @@ const MergedThemeTab = ({
     const menuBarThemeMenuRef = useRef(null);
     const [menuBarTheme, setMenuBarThemeState] = useState(() => detectMenuBarTheme());
 
+    // 外部（如 Agent 功能卡片内嵌的同一控件）修改这两项设置时同步刷新设置页
     useEffect(() => {
-        if (!accentMenuOpen) return undefined;
-        const handleMouseDown = e => {
-            if (accentMenuRef.current && !accentMenuRef.current.contains(e.target)) {
-                setAccentMenuOpen(false);
-            }
+        const sync = () => {
+            setWindowTabBarThemeState(detectWindowTabBarTheme());
+            setMenuBarThemeState(detectMenuBarTheme());
         };
-        document.addEventListener('mousedown', handleMouseDown);
-        return () => document.removeEventListener('mousedown', handleMouseDown);
-    }, [accentMenuOpen]);
+        window.addEventListener('sky-settings-changed', sync);
+        window.addEventListener('storage', sync);
+        return () => {
+            window.removeEventListener('sky-settings-changed', sync);
+            window.removeEventListener('storage', sync);
+        };
+    }, []);
 
     useEffect(() => {
         if (!tabBarThemeMenuOpen) return;
@@ -104,66 +104,18 @@ const MergedThemeTab = ({
         o => o.id === windowTabBarTheme
     ) || windowTabBarThemeOptionsList[0];
 
-    const currentAccent = accentOptions[theme.accent] ?
-        <FormattedMessage {...accentOptions[theme.accent]} /> :
-        theme.accent;
-
     return (
         <div className={styles.windowSettings}>
             {canChangeTheme && (
                 <React.Fragment>
-                    <div className={styles.windowSectionHeader}>
-                        <img
-                            className={styles.windowTabIcon}
-                            src={rainbowIcon}
-                            draggable={false}
-                            width={16}
-                            height={16}
-                            alt=""
-                        />
-                        <FormattedMessage {...messages.accentTab} />
-                        <div className={styles.windowSectionDivider} />
-                    </div>
+                    <ThemeAccentControl
+                        theme={theme}
+                        onChangeTheme={onChangeTheme}
+                    />
                     <div
-                        ref={accentMenuRef}
-                        className={styles.languageDropdown}
+                        className={styles.windowSectionHeader}
+                        data-settings-anchor="theme-mode"
                     >
-                        <button
-                            className={styles.languageDropdownButton}
-                            onClick={() => setAccentMenuOpen(open => !open)}
-                        >
-                            <span>{currentAccent}</span>
-                            <span
-                                className={classNames(styles.languageDropdownCaret, {
-                                    [styles.languageDropdownCaretOpen]: accentMenuOpen
-                                })}
-                            >
-                                {'▾'}
-                            </span>
-                        </button>
-                        <SkyDropdownMenu
-                                open={accentMenuOpen}
-                                anchorRef={accentMenuRef}
-                            >
-
-                                {Object.keys(accentOptions).map(id => (
-                                    <div
-                                        key={id}
-                                        className={styles.windowOption}
-                                        // eslint-disable-next-line react/jsx-no-bind
-                                        onClick={() => {
-                                            onChangeTheme(theme.set('accent', id));
-                                            setAccentMenuOpen(false);
-                                        }}
-                                    >
-                                        <Check selected={theme.accent === id} />
-                                        <ColorIcon id={id} />
-                                        <FormattedMessage {...accentOptions[id]} />
-                                    </div>
-                                ))}
-                                                        </SkyDropdownMenu>
-                    </div>
-                    <div className={styles.windowSectionHeader}>
                         <img
                             className={styles.windowTabIcon}
                             src={themePaletteIcon}
@@ -217,7 +169,10 @@ const MergedThemeTab = ({
                             />
                         ))}
                     </div>
-                    <div className={styles.windowSectionHeader}>
+                    <div
+                        className={styles.windowSectionHeader}
+                        data-settings-anchor="theme-block-colors"
+                    >
                         <img
                             className={styles.windowTabIcon}
                             src={threeIcon}
@@ -274,7 +229,10 @@ const MergedThemeTab = ({
                     </div>
                 </React.Fragment>
             )}
-            <div className={styles.windowSectionHeader}>
+            <div
+                className={styles.windowSectionHeader}
+                data-settings-anchor="theme-menubar"
+            >
                 <img
                     className={styles.windowTabIcon}
                     src={menuBarIcon}
@@ -324,7 +282,10 @@ const MergedThemeTab = ({
                     ))}
                 </SkyDropdownMenu>
             </div>
-            <div className={styles.windowSectionHeader}>
+            <div
+                className={styles.windowSectionHeader}
+                data-settings-anchor="theme-window-tabs"
+            >
                 <img
                     className={styles.windowTabIcon}
                     src={tabsIcon}

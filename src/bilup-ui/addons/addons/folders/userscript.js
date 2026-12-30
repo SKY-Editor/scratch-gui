@@ -49,6 +49,39 @@ const ensureNotReserved = (name) => {
   return name;
 };
 
+// 文件夹插件直接改的是 React 内部组件；SKYEditor 的角色卡会随版本变化。
+// 结构对不上时只跳过增强并记一条可回查的错误，绝不能再把 Promise 打成未处理拒绝。
+const reportFoldersIssue = (action, error, code = "SKY-EXT-0003") => {
+  const issue = error instanceof Error ? error : new Error(String(error || action));
+  try {
+    if (
+      typeof window !== "undefined" &&
+      window.SKYEditorDiagnostics &&
+      typeof window.SKYEditorDiagnostics.reportCode === "function"
+    ) {
+      window.SKYEditorDiagnostics.reportCode({
+        code,
+        error: issue,
+        action: `folders: ${action}`,
+        source: "addon",
+        module: "extension",
+        dedupeKey: `folders:${code}:${action}`,
+        once: true,
+        silent: true,
+      });
+    }
+  } catch (reportError) {
+    // 诊断系统自身不可用时退回控制台，不能影响插件主流程。
+  }
+  try {
+    if (typeof console !== "undefined") {
+      console.warn(`[folders] ${action}，已跳过文件夹增强`, issue);
+    }
+  } catch (logError) {
+    // ignore
+  }
+};
+
 let currentSpriteFolder = null;
 let currentAssetFolder = null;
 
@@ -68,6 +101,7 @@ export const addDefaultAssetFolderIfMissing = (asset) => {
 };
 
 export default async function ({ addon, console, msg }) {
+  try {
   // The basic premise of how this addon works is relative simple.
   // scratch-gui renders the sprite selectors and asset selectors in a hierarchy like this:
   // <SelectorHOC>
@@ -99,14 +133,49 @@ export default async function ({ addon, console, msg }) {
 
   const getSortableHOCFromElement = (el) => {
     const nearestSpriteSelector = el.closest("[class*='sprite-selector_sprite-selector']");
-    if (nearestSpriteSelector) {
+    if (nearestSpriteSelector && nearestSpriteSelector[reactInternalKey]) {
       return nearestSpriteSelector[reactInternalKey].child.sibling.child.stateNode;
     }
     const nearestAssetPanelWrapper = el.closest('[class*="asset-panel_wrapper"]');
-    if (nearestAssetPanelWrapper) {
+    if (nearestAssetPanelWrapper && nearestAssetPanelWrapper[reactInternalKey]) {
       return nearestAssetPanelWrapper[reactInternalKey].child.child.stateNode;
     }
-    throw new Error("cannot find SortableHOC");
+    return null;
+  };
+
+  // 不再依赖 child.child.child 这种固定层级：3D 角色卡内部结构比 2D 多，
+  // 而且项目刚载入时子节点可能还没挂完。直接在角色卡的 fiber 子树里找实例。
+  const getSpriteSelectorItemFromElement = (el) => {
+    const key = Object.keys(el).find((i) =>
+      i.startsWith(REACT_INTERNAL_PREFIX) || i.startsWith("__reactFiber$")
+    );
+    if (!key) return null;
+    const visited = new Set();
+    const stack = [el[key]];
+    while (stack.length) {
+      const fiber = stack.pop();
+      if (!fiber || visited.has(fiber)) continue;
+      visited.add(fiber);
+      const instance = fiber.stateNode;
+      if (instance && typeof instance === "object") {
+        const proto = instance.constructor && instance.constructor.prototype;
+        if (
+          instance.props &&
+          (typeof instance.props.asset === "object" ||
+            instance.props.asset === null ||
+            typeof instance.props.asset === "undefined") &&
+          typeof instance.props.dragType === "string" &&
+          proto &&
+          typeof proto.handleClick === "function" &&
+          typeof proto.handleExport === "function"
+        ) {
+          return instance;
+        }
+      }
+      if (fiber.child) stack.push(fiber.child);
+      if (fiber.sibling) stack.push(fiber.sibling);
+    }
+    return null;
   };
 
   const getBackpackFromElement = (el) => {
@@ -256,6 +325,10 @@ export default async function ({ addon, console, msg }) {
   };
 
   const verifySortableHOC = (sortableHOCInstance) => {
+    if (!sortableHOCInstance) {
+      reportFoldersIssue("未找到角色/素材排序容器", new Error("Can not comprehend SortableHOC"));
+      return false;
+    }
     const SortableHOC = sortableHOCInstance.constructor;
     if (
       Array.isArray(sortableHOCInstance.props.items) &&
@@ -268,40 +341,67 @@ export default async function ({ addon, console, msg }) {
       typeof SortableHOC.prototype.handleRemoveSortable === "function" &&
       typeof SortableHOC.prototype.setRef === "function"
     )
-      return;
-    throw new Error("Can not comprehend SortableHOC");
+      return true;
+    reportFoldersIssue("角色/素材排序容器结构不兼容", new Error("Can not comprehend SortableHOC"));
+    return false;
   };
 
   const verifySpriteSelectorItem = (spriteSelectorItemInstance) => {
-    const SpriteSelectorItem = spriteSelectorItemInstance.constructor;
-    if (
-      typeof spriteSelectorItemInstance.props.asset === "object" &&
-      typeof spriteSelectorItemInstance.props.name === "string" &&
-      typeof spriteSelectorItemInstance.props.dragType === "string" &&
-      typeof SpriteSelectorItem.prototype.handleClick === "function" &&
-      typeof SpriteSelectorItem.prototype.setRef === "function" &&
-      typeof SpriteSelectorItem.prototype.handleDrag === "function" &&
-      typeof SpriteSelectorItem.prototype.handleDragEnd === "function" &&
-      typeof SpriteSelectorItem.prototype.handleDelete === "function" &&
-      typeof SpriteSelectorItem.prototype.handleDuplicate === "function" &&
-      typeof SpriteSelectorItem.prototype.handleExport === "function"
-    )
-      return;
-    throw new Error("Can not comprehend SpriteSelectorItem");
+    const reasons = [];
+    if (!spriteSelectorItemInstance || !spriteSelectorItemInstance.props) {
+      reasons.push("没有角色卡实例或 props");
+    } else {
+      const props = spriteSelectorItemInstance.props;
+      if (
+        typeof props.asset !== "object" &&
+        props.asset !== null &&
+        typeof props.asset !== "undefined"
+      ) {
+        reasons.push("asset 类型异常");
+      }
+      if (typeof props.dragType !== "string") {
+        reasons.push("dragType 不是字符串");
+      }
+    }
+    const SpriteSelectorItem = spriteSelectorItemInstance && spriteSelectorItemInstance.constructor;
+    const proto = SpriteSelectorItem && SpriteSelectorItem.prototype;
+    if (!proto) {
+      reasons.push("没有组件原型");
+    } else {
+      ["handleClick", "setRef", "handleDrag", "handleDragEnd", "handleDuplicate", "handleExport"]
+        .forEach((method) => {
+          if (typeof proto[method] !== "function") reasons.push(`缺少 ${method}`);
+        });
+      if (
+        typeof proto.handleDelete !== "function" &&
+        typeof proto.handleDeleteButtonClick !== "function"
+      ) {
+        reasons.push("缺少删除处理方法");
+      }
+    }
+    if (reasons.length === 0) return true;
+    reportFoldersIssue(
+      `角色卡结构不兼容：${reasons.join("、")}`,
+      new Error("Can not comprehend SpriteSelectorItem")
+    );
+    return false;
   };
 
-  const verifyVM = (vm) => {
-    const target = vm.runtime.targets[0];
+  const verifyVM = (vmInstance) => {
+    const target = vmInstance && vmInstance.runtime && vmInstance.runtime.targets[0];
     if (
-      typeof vm.installTargets === "function" &&
-      typeof vm.reorderTarget === "function" &&
+      vmInstance &&
+      target &&
+      typeof vmInstance.installTargets === "function" &&
+      typeof vmInstance.reorderTarget === "function" &&
       typeof target.reorderCostume === "function" &&
       typeof target.reorderSound === "function" &&
       typeof target.addCostume === "function" &&
       typeof target.addSound === "function"
     )
-      return;
-    throw new Error("Can not comprehend VM");
+      return true;
+    reportFoldersIssue("虚拟机接口结构不兼容", new Error("Can not comprehend VM"));
+    return false;
   };
 
   const verifyBackpack = (backpackInstance) => {
@@ -1282,14 +1382,19 @@ export default async function ({ addon, console, msg }) {
         return;
       }
       setTimeout(() => {
-        const backpackContainer = document.querySelector("[class^='backpack_backpack-list_']");
-        if (!backpackContainer) {
-          return;
+        try {
+          const backpackContainer = document.querySelector("[class^='backpack_backpack-list_']");
+          if (!backpackContainer) {
+            return;
+          }
+          document.removeEventListener("click", clickListener);
+          const backpackInstance = getBackpackFromElement(backpackContainer);
+          verifyBackpack(backpackInstance);
+          patchBackpack(backpackInstance);
+        } catch (error) {
+          // 背包初始化失败同样只跳过增强，不能让 setTimeout 里的异常变成未处理错误。
+          reportFoldersIssue("背包插件初始化失败", error);
         }
-        document.removeEventListener("click", clickListener);
-        const backpackInstance = getBackpackFromElement(backpackContainer);
-        verifyBackpack(backpackInstance);
-        patchBackpack(backpackInstance);
       });
     };
     document.addEventListener("click", clickListener, true);
@@ -1297,16 +1402,28 @@ export default async function ({ addon, console, msg }) {
 
   // Sprite list
   {
+    // 3D 项目会先挂出角色卡外壳、再挂内部条目；实例改用 fiber 子树查找并重试，
+    // 避免结构没挂完时被校验判成“看不懂”并让编辑器报错。
+    await new Promise(resolve => setTimeout(resolve, 300));
     const spriteSelectorItemElement = await addon.tab.waitForElement("[class^='sprite-selector_sprite-wrapper']", {
       reduxCondition: (state) => !state.scratchGui.mode.isPlayerOnly,
     });
     vm = addon.tab.traps.vm;
     reactInternalKey = Object.keys(spriteSelectorItemElement).find((i) => i.startsWith(REACT_INTERNAL_PREFIX));
     const sortableHOCInstance = getSortableHOCFromElement(spriteSelectorItemElement);
-    const spriteSelectorItemInstance = spriteSelectorItemElement[reactInternalKey].child.child.child.stateNode;
-    verifySortableHOC(sortableHOCInstance);
-    verifySpriteSelectorItem(spriteSelectorItemInstance);
-    verifyVM(vm);
+    let spriteSelectorItemInstance = getSpriteSelectorItemFromElement(spriteSelectorItemElement);
+    for (let i = 0; i < 20 && !spriteSelectorItemInstance; i++) {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      spriteSelectorItemInstance = getSpriteSelectorItemFromElement(spriteSelectorItemElement);
+    }
+    if (!spriteSelectorItemInstance) {
+      // 找不到角色卡实例时宁可不启用文件夹增强，也不能把整个编辑器打成崩溃页。
+      console.warn("folders: 未找到角色卡实例，已跳过角色列表文件夹增强");
+      return;
+    }
+    if (!verifySortableHOC(sortableHOCInstance)) return;
+    if (!verifySpriteSelectorItem(spriteSelectorItemInstance)) return;
+    if (!verifyVM(vm)) return;
     patchSortableHOC(sortableHOCInstance.constructor, TYPE_SPRITES);
     patchSpriteSelectorItem(spriteSelectorItemInstance.constructor);
     sortableHOCInstance.saInitialSetup();
@@ -1319,8 +1436,12 @@ export default async function ({ addon, console, msg }) {
       reduxCondition: (state) => state.scratchGui.editorTab.activeTabIndex !== 0 && !state.scratchGui.mode.isPlayerOnly,
     });
     const sortableHOCInstance = getSortableHOCFromElement(selectorListItem);
-    verifySortableHOC(sortableHOCInstance);
+    if (!verifySortableHOC(sortableHOCInstance)) return;
     patchSortableHOC(sortableHOCInstance.constructor, TYPE_ASSETS);
     sortableHOCInstance.saInitialSetup();
+  }
+  } catch (error) {
+    // 任何未预料的插件异常都在这里截停：记录 SKY-EXT-0001，不再冒泡成 SKY-UNKNOWN-0001。
+    reportFoldersIssue("插件初始化失败", error, "SKY-EXT-0001");
   }
 }

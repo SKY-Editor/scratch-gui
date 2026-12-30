@@ -11,10 +11,7 @@ import TWRenderRecoloredImage from '../../lib/tw-recolor/render.jsx';
 import BufferedInputHOC from '../forms/buffered-input-hoc.jsx';
 import AudioSelector from '../../containers/audio-selector.jsx';
 import IconButton from '../icon-button/icon-button.jsx';
-import EnvelopeEditor from './envelope-editor.jsx';
-import SpectrumView from './spectrum-view.jsx';
-import Mixer from './mixer.jsx';
-import PianoRoll from './piano-roll.jsx';
+import SkyMusicEditorEmbed from './sky-music-editor-embed.jsx';
 import {SOUND_BYTE_LIMIT} from '../../lib/audio/audio-util.js';
 
 import styles from './sound-editor.css';
@@ -231,41 +228,6 @@ const messages = defineMessages({
         id: 'tw.soundEditor.fadeOut',
         description: 'Child-friendly title of the button to apply the fade out effect',
         defaultMessage: 'Grow Softer'
-    },
-    viewWave: {
-        id: 'tw.soundEditor.viewWave',
-        description: 'Tab button for the waveform view',
-        defaultMessage: 'Waveform'
-    },
-    viewSpectrum: {
-        id: 'tw.soundEditor.viewSpectrum',
-        description: 'Tab button for the spectrum view',
-        defaultMessage: 'Spectrum'
-    },
-    viewPianoRoll: {
-        id: 'tw.soundEditor.viewPianoRoll',
-        description: 'Tab button for the piano roll view',
-        defaultMessage: 'Piano Roll'
-    },
-    viewMixer: {
-        id: 'tw.soundEditor.viewMixer',
-        description: 'Tab button for the mixer view',
-        defaultMessage: 'Mixer'
-    },
-    applyEnvelope: {
-        id: 'tw.soundEditor.applyEnvelope',
-        description: 'Title of the button to apply the volume envelope to the sound',
-        defaultMessage: 'Apply Envelope'
-    },
-    envelopeHint: {
-        id: 'tw.soundEditor.envelopeHint',
-        description: 'Hint for the volume envelope editor',
-        defaultMessage: 'Drag the curve to shape volume. Double-click to reset.'
-    },
-    pianoRollHint: {
-        id: 'tw.soundEditor.pianoRollHint',
-        description: 'Hint for the piano roll editor',
-        defaultMessage: 'Click to add notes, drag to move, right-click to delete.'
     }
 });
 
@@ -312,7 +274,10 @@ const zoomRangeToLevel = range => 1 - (Math.log(range) / Math.log(MIN_ZOOM_WIDTH
 
 const SoundEditor = props => (
     <div
-        className={styles.editorContainer}
+        className={classNames(styles.editorContainer, {
+            // 高级样式下嵌入了 SKY 音乐编辑器，内容可能高于面板：允许纵向滚动
+            [styles.editorContainerScroll]: props.isAdvancedStyle
+        })}
         ref={props.setRef}
         onMouseDown={props.onContainerClick}
     >
@@ -520,108 +485,8 @@ const SoundEditor = props => (
             </div>
         )}
         {props.isAdvancedStyle && (
-            <div className={styles.row}>
-                <div className={styles.advancedViewTabs}>
-                    <button
-                        className={props.activeView === 'wave' ? styles.advancedTabActive : styles.advancedTab}
-                        title={props.intl.formatMessage(messages.viewWave)}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => props.onSetActiveView('wave')}
-                    >
-                        {props.intl.formatMessage(messages.viewWave)}
-                    </button>
-                    <button
-                        className={props.activeView === 'spectrum' ? styles.advancedTabActive : styles.advancedTab}
-                        title={props.intl.formatMessage(messages.viewSpectrum)}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => props.onSetActiveView('spectrum')}
-                    >
-                        {props.intl.formatMessage(messages.viewSpectrum)}
-                    </button>
-                    <button
-                        className={props.activeView === 'pianoroll' ? styles.advancedTabActive : styles.advancedTab}
-                        title={props.intl.formatMessage(messages.viewPianoRoll)}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => props.onSetActiveView('pianoroll')}
-                    >
-                        {props.intl.formatMessage(messages.viewPianoRoll)}
-                    </button>
-                    <button
-                        className={props.activeView === 'mixer' ? styles.advancedTabActive : styles.advancedTab}
-                        title={props.intl.formatMessage(messages.viewMixer)}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => props.onSetActiveView('mixer')}
-                    >
-                        {props.intl.formatMessage(messages.viewMixer)}
-                    </button>
-                </div>
-                <div className={styles.advancedViewPanel}>
-                    {props.activeView === 'wave' && (
-                        <React.Fragment>
-                            <EnvelopeEditor
-                                envelope={props.envelope}
-                                onChange={props.onEnvelopeChange}
-                                sampleRate={props.sampleRate}
-                                samples={props.samples}
-                                width={600}
-                                height={180}
-                            />
-                            <div className={styles.envelopeToolbar}>
-                                <span className={styles.advancedHint}>
-                                    {props.intl.formatMessage(messages.envelopeHint)}
-                                </span>
-                                <button
-                                    className={styles.envelopeApplyButton}
-                                    title={props.intl.formatMessage(messages.applyEnvelope)}
-                                    onClick={props.onApplyEnvelope}
-                                >
-                                    {props.intl.formatMessage(messages.applyEnvelope)}
-                                </button>
-                            </div>
-                        </React.Fragment>
-                    )}
-                    {props.activeView === 'spectrum' && props.spectrumFrames && (
-                        <SpectrumView
-                            bandLabels={props.spectrumFrames.bandLabels}
-                            frames={props.spectrumFrames.frames}
-                            height={220}
-                            playhead={props.playhead}
-                            width={600}
-                        />
-                    )}
-                    {props.activeView === 'pianoroll' && (
-                        <React.Fragment>
-                            <PianoRoll
-                                bpm={120}
-                                height={300}
-                                notes={props.notes}
-                                onChange={props.onNotesChange}
-                                onExportMidi={props.onExportMidi}
-                                onRenderToTrack={props.onRenderNotes}
-                                width={600}
-                            />
-                            <div className={styles.advancedHint}>
-                                {props.intl.formatMessage(messages.pianoRollHint)}
-                            </div>
-                        </React.Fragment>
-                    )}
-                    {props.activeView === 'mixer' && (
-                        <Mixer
-                            isPlaying={props.mixerPlaying}
-                            tracks={props.tracks || []}
-                            onAddTrack={props.onTrackAdd}
-                            onCommitMix={props.onCommitMix}
-                            onMoveTrack={props.onTrackMove}
-                            onPanChange={props.onPanChange}
-                            onPlayMix={props.onPlayMix}
-                            onRemoveTrack={props.onTrackRemove}
-                            onStopMix={props.onStopMix}
-                            onToggleMute={props.onToggleMute}
-                            onToggleSolo={props.onToggleSolo}
-                            onVolumeChange={props.onVolumeChange}
-                        />
-                    )}
-                </div>
+            <div className={classNames(styles.row, styles.musicEditorRow)}>
+                <SkyMusicEditorEmbed />
             </div>
         )}
         <div className={classNames(styles.row, styles.rowReverse)}>
@@ -881,35 +746,7 @@ SoundEditor.propTypes = {
     onZoomSlider: PropTypes.func,
     onZoomToSelection: PropTypes.func,
     samples: PropTypes.instanceOf(Float32Array),
-    sampleRate: PropTypes.number,
-    activeView: PropTypes.string,
-    envelope: PropTypes.arrayOf(PropTypes.shape({
-        t: PropTypes.number,
-        value: PropTypes.number
-    })),
-    spectrumFrames: PropTypes.shape({
-        frames: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
-        bandLabels: PropTypes.arrayOf(PropTypes.string)
-    }),
-    tracks: PropTypes.arrayOf(PropTypes.object),
-    notes: PropTypes.arrayOf(PropTypes.object),
-    mixerPlaying: PropTypes.bool,
-    onSetActiveView: PropTypes.func,
-    onEnvelopeChange: PropTypes.func,
-    onApplyEnvelope: PropTypes.func,
-    onTrackAdd: PropTypes.func,
-    onTrackRemove: PropTypes.func,
-    onTrackMove: PropTypes.func,
-    onToggleMute: PropTypes.func,
-    onToggleSolo: PropTypes.func,
-    onVolumeChange: PropTypes.func,
-    onPanChange: PropTypes.func,
-    onPlayMix: PropTypes.func,
-    onStopMix: PropTypes.func,
-    onCommitMix: PropTypes.func,
-    onNotesChange: PropTypes.func,
-    onRenderNotes: PropTypes.func,
-    onExportMidi: PropTypes.func
+    sampleRate: PropTypes.number
 };
 
 export default injectIntl(SoundEditor);

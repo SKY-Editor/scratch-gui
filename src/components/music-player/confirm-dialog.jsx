@@ -6,7 +6,7 @@ import styles from './music-player.css';
 // 通用浮层（v7）：沿用新建歌单浮层的视觉规范（居中 360px、背板、Esc 关闭、140ms 退场）。
 // 三种用途：
 //   mode='confirm' → 二次确认（删除歌曲/删除歌单/清除本地数据）
-//   mode='input'   → 单行输入（重命名歌单），自动聚焦、空值禁用提交
+//   mode='input'   → 单行输入（重命名歌单），空值禁用提交
 //   mode='info'    → 只读信息（查看歌曲信息），仅一个关闭按钮
 // items: mode='info' 时的键值行 [{label, value}]
 // danger: 确认按钮实心红（--mp-danger），用于不可恢复操作
@@ -18,11 +18,6 @@ const ConfirmDialog = function (props) {
     } = props;
     const [value, setValue] = React.useState(initialValue || '');
     const [closing, setClosing] = React.useState(false);
-    const inputRef = React.useRef(null);
-
-    React.useEffect(() => {
-        if (mode === 'input' && inputRef.current) inputRef.current.focus();
-    }, [mode]);
 
     const close = React.useCallback(() => {
         setClosing(true);
@@ -77,7 +72,6 @@ const ConfirmDialog = function (props) {
                         className={styles.createInput}
                         onChange={event => setValue(event.target.value)}
                         placeholder={placeholder}
-                        ref={inputRef}
                         spellCheck={false}
                         type="text"
                         value={value}

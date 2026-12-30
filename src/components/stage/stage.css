@@ -26,6 +26,10 @@
     /* enforce overflow + reset position of absolutely-positioned children */
     position: relative;
 
+    /* SKY: 建立独立的层叠上下文。混合项目（SKY 3D）要把 3D 层用 z-index:-1 沉到
+       2D 画布下面，没有这行负层级会掉到整个页面背景之后、直接看不见。 */
+    isolation: isolate;
+
     /* reset dark styles inherited from dark mode */
     color-scheme: light;
     color: $text-primary-default;
@@ -78,6 +82,20 @@ stage doesn't "spill" out from under its rounded corners. instead, shift these o
     position: absolute;
     top: 0;
     left: 0;
+    pointer-events: none;
+}
+
+/* 3D 视口层：DOM 顺序在监视器之前，监视器仍盖在它上面 */
+.three-d {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    /* 2D 项目里这一层是空的：必须让鼠标穿透，否则会挡住舞台上的角色拖拽。
+       3D 真正激活时由内部 .layer 自己恢复 pointer-events。 */
     pointer-events: none;
 }
 

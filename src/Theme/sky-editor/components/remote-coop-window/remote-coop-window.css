@@ -1,0 +1,89 @@
+/*
+ * 远程协作窗口样式（SKYEditor 主题）
+ * addon 面板自身的样式在 addons/addons/remote-cooperation/style.css，
+ * 这里是「窗口容器 + 面板在窗口里的适配」，只做减法不做重绘。
+ */
+
+.body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+.host {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+}
+
+.state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 24px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.stateTitle {
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.stateDetail {
+    max-width: 380px;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: rgba(110, 118, 130, 0.95);
+}
+
+/* ── 面板在窗口内的适配 ───────────────────────────────────────
+   addon 的控件都是普通类名（非 CSS Modules），可以用 :global 直接命中。 */
+
+/* 根面板：窗口已经有底色与外框，去掉它自己的底色与内阴影 */
+.host :global(.sa-remote-coop) {
+    height: 100%;
+    min-height: 0;
+    background: transparent;
+}
+
+.host :global(.sa-remote-coop-shadow) {
+    display: none;
+}
+
+/* 面板自带的标题行只留连接状态胶囊：标题与关闭按钮交给窗口 */
+.host :global(.rc-header) {
+    justify-content: flex-end;
+    padding: 0;
+    border-bottom: 0;
+}
+
+.host :global(.rc-header-left),
+.host :global(.rc-close-btn) {
+    display: none;
+}
+
+.host :global(.rc-status-box) {
+    background: rgba(127, 127, 127, 0.14);
+}
+
+/* 卡片底色在深色主题下要压住窗口底色，避免大面积灰块 */
+:global(html[data-ui-dark='true']) .host :global(.rc-card) {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+:global(html[data-ui-dark='true']) .host :global(.rc-member),
+:global(html[data-ui-dark='true']) .host :global(.rc-remote-snap) {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.12);
+}

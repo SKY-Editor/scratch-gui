@@ -24,8 +24,32 @@ class CustomProcedures extends React.Component {
         };
     }
     componentWillUnmount () {
+        if (this.windowObserver) {
+            this.windowObserver.disconnect();
+            this.windowObserver = null;
+        }
+        if (this.modalWindow && this.handleModalAnimationEnd) {
+            this.modalWindow.removeEventListener('animationend', this.handleModalAnimationEnd);
+            this.modalWindow = null;
+        }
         if (this.workspace) {
             this.workspace.dispose();
+        }
+    }
+    syncActiveFieldEditor () {
+        if (!this.workspace) return;
+        const ScratchBlocks = LazyScratchBlocks.get();
+        const widgetDiv = ScratchBlocks && ScratchBlocks.WidgetDiv;
+        if (!widgetDiv || !widgetDiv.DIV || !widgetDiv.isVisible()) return;
+        const owner = widgetDiv.owner_;
+        if (!owner || typeof owner.resizeEditor_ !== 'function') return;
+        const fieldWorkspace = owner.workspace_ ||
+            (owner.sourceBlock_ && owner.sourceBlock_.workspace);
+        if (fieldWorkspace !== this.workspace) return;
+        try {
+            owner.resizeEditor_();
+        } catch (err) {
+            // 编辑器正在销毁时忽略即可。
         }
     }
     setBlocks (blocksRef) {
@@ -43,6 +67,27 @@ class CustomProcedures extends React.Component {
         ScratchBlocks.Blocks.defaultToolbox = null;
         this.workspace = ScratchBlocks.inject(this.blocks, workspaceConfig);
         ScratchBlocks.Blocks.defaultToolbox = oldDefaultToolbox;
+
+        // 窗口被移动/缩放时，Blockly 的文本输入浮层挂在 body 上不会自动跟随窗口，
+        // 监听窗口几何样式变化并让当前字段编辑器重新对齐到积木内的位置。
+        const modalWindow = this.blocks.closest && this.blocks.closest('[data-sky-popover-boundary]');
+        if (modalWindow) {
+            if (this.modalWindow && this.handleModalAnimationEnd) {
+                this.modalWindow.removeEventListener('animationend', this.handleModalAnimationEnd);
+            }
+            this.modalWindow = modalWindow;
+            // 打开动画会用 CSS transform 缩放整个窗口，动画结束后的最终位置也要重新对齐一次。
+            this.handleModalAnimationEnd = () => this.syncActiveFieldEditor();
+            modalWindow.addEventListener('animationend', this.handleModalAnimationEnd);
+        }
+        if (modalWindow && typeof MutationObserver !== 'undefined') {
+            if (this.windowObserver) this.windowObserver.disconnect();
+            this.windowObserver = new MutationObserver(() => this.syncActiveFieldEditor());
+            this.windowObserver.observe(modalWindow, {
+                attributes: true,
+                attributeFilter: ['style']
+            });
+        }
 
         // Create the procedure declaration block for editing the mutation.
         this.mutationRoot = this.workspace.newBlock('procedures_declaration');
@@ -108,6 +153,8 @@ class CustomProcedures extends React.Component {
         // Allow the initial events to run to position this block, then focus.
         setTimeout(() => {
             this.mutationRoot.focusLastEditor_();
+            // 首次聚焦时积木可能刚完成居中，补一次对齐避免输入框初始偏移。
+            this.syncActiveFieldEditor();
         });
     }
     handleCancel () {

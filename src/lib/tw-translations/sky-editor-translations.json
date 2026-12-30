@@ -1,131 +1,656 @@
 {
-    "en": {
-        "tw.settingsWindow.layoutTab": "Layout",
-        "tw.settingsWindow.wallpaperTab": "Wallpaper",
-        "tw.settingsWindow.fontTab": "Font",
-        "tw.settingsWindow.loadingTab": "Loading Animation",
-        "tw.settingsWindow.skyAppearanceTab": "SKYEditor Appearance",
-        "tw.settingsWindow.menuBarPosition": "Menu Bar Position",
-        "tw.settingsWindow.menuBarPositionLeft": "Left",
-        "tw.settingsWindow.menuBarPositionCenter": "Center",
-        "tw.settingsWindow.tabLayout": "Tab Bar Layout",
-        "tw.settingsWindow.tabLayoutVertical": "Vertical",
-        "tw.settingsWindow.tabLayoutHorizontal": "Horizontal",
-        "tw.settingsWindow.contextMenuStyle": "Right-click Menu Style",
-        "tw.settingsWindow.contextMenuStyleTw": "Classic Style",
-        "tw.settingsWindow.contextMenuStyleSe": "SKYEditor Style",
-        "tw.settingsWindow.wallpaperPlaceholder": "Wallpaper settings are under development, stay tuned",
-        "tw.settingsWindow.fontPlaceholder": "Font settings are under development, stay tuned",
-        "tw.settingsWindow.loadingPlaceholder": "Loading animation settings are under development, stay tuned",
-        "tw.settingsWindow.skyAppearancePlaceholder": "SKYEditor appearance settings are under development, stay tuned",
-        "gui.gui.searchTab": "Search",
-        "sky.musicPlayerButton": "Music",
-        "tw.accent.cyberCatPink": "Cyber Cat Pink",
-        "tw.accent.mikuGreen": "Miku Green",
-        "tw.accent.tianyiBlue": "Tianyi Blue",
-        "tw.settingsModal.storeProjectOptionsHelp": "Stores the selected settings in the project so they are automatically applied when SKYEditor loads the project. Warp timer and disabled compiler are not saved.",
-        "tw.twExtension.name": "TurboWarp Blocks",
-        "tw.extensionGallery.name": "TurboWarp Extension Gallery",
-        "tw.enableExtension": "Enable",
-        "tw.soundEditor.zoomToSelection": "Zoom to Selection",
-        "tw.soundEditor.zoomIn": "Zoom In",
-        "tw.soundEditor.zoomOut": "Zoom Out",
-        "tw.soundEditor.zoomReset": "Show Whole Sound",
-        "tw.soundEditor.gain": "Volume",
-        "tw.soundEditor.applyGain": "Apply Volume",
-        "tw.soundEditor.normalize": "Max Volume",
-        "tw.soundEditor.keepSelection": "Keep Only Selection",
-        "tw.soundEditor.silenceSelection": "Silence Selection",
-        "tw.soundEditor.fadeIn": "Grow Louder",
-        "tw.soundEditor.fadeOut": "Grow Softer",
-        "tw.settingsWindow.menuBarTheme": "Menu Bar Uses Theme Color",
-        "tw.settingsWindow.menuBarThemeThemed": "Enable",
-        "tw.settingsWindow.menuBarThemePlain": "Disable"
-    },
-    "zh-cn": {
-        "tw.settingsWindow.layoutTab": "布局",
-        "tw.settingsWindow.wallpaperTab": "壁纸",
-        "tw.settingsWindow.fontTab": "字体",
-        "tw.settingsWindow.loadingTab": "加载动画",
-        "tw.settingsWindow.skyAppearanceTab": "SKYEditor 外观",
-        "tw.settingsWindow.menuBarPosition": "菜单栏位置",
-        "tw.settingsWindow.menuBarPositionLeft": "靠左",
-        "tw.settingsWindow.menuBarPositionCenter": "居中",
-        "tw.settingsWindow.tabLayout": "标签栏布局",
-        "tw.settingsWindow.tabLayoutVertical": "竖向",
-        "tw.settingsWindow.tabLayoutHorizontal": "横向",
-        "tw.settingsWindow.contextMenuStyle": "右键菜单样式",
-        "tw.settingsWindow.contextMenuStyleTw": "经典样式",
-        "tw.settingsWindow.contextMenuStyleSe": "SKYEditor样式",
-        "tw.settingsWindow.wallpaperPlaceholder": "壁纸设置功能开发中，敬请期待",
-        "tw.settingsWindow.fontPlaceholder": "字体设置功能开发中，敬请期待",
-        "tw.settingsWindow.loadingPlaceholder": "加载动画设置功能开发中，敬请期待",
-        "tw.settingsWindow.skyAppearancePlaceholder": "SKYEditor 外观设置功能开发中，敬请期待",
-        "gui.gui.searchTab": "搜索",
-        "sky.musicPlayerButton": "音乐",
-        "tw.accent.cyberCatPink": "赛博猫猫粉",
-        "tw.accent.mikuGreen": "初音绿",
-        "tw.accent.tianyiBlue": "天依蓝",
-        "tw.settingsModal.storeProjectOptionsHelp": "在作品文件中储存已选择的设置，它们会在 SKYEditor 加载作品文件时自动被应用。循环计时器和不使用编译不会被保存。",
-        "tw.twExtension.name": "TurboWarp积木",
-        "tw.extensionGallery.name": "TurboWarp扩展库",
-        "tw.enableExtension": "启用",
-        "tw.soundEditor.zoomToSelection": "放大选区",
-        "tw.soundEditor.zoomIn": "放大",
-        "tw.soundEditor.zoomOut": "缩小",
-        "tw.soundEditor.zoomReset": "显示全部声音",
-        "tw.soundEditor.gain": "音量",
-        "tw.soundEditor.applyGain": "应用音量",
-        "tw.soundEditor.normalize": "最大音量",
-        "tw.soundEditor.keepSelection": "只保留选区",
-        "tw.soundEditor.silenceSelection": "静音选区",
-        "tw.soundEditor.fadeIn": "慢慢变大",
-        "tw.soundEditor.fadeOut": "慢慢变小",
-        "tw.settingsWindow.menuBarTheme": "编辑器菜单栏使用主题色",
-        "tw.settingsWindow.menuBarThemeThemed": "启用",
-        "tw.settingsWindow.menuBarThemePlain": "关闭"
-    },
-    "zh-tw": {
-        "tw.settingsWindow.layoutTab": "版面配置",
-        "tw.settingsWindow.wallpaperTab": "壁紙",
-        "tw.settingsWindow.fontTab": "字型",
-        "tw.settingsWindow.loadingTab": "載入動畫",
-        "tw.settingsWindow.skyAppearanceTab": "SKYEditor 外觀",
-        "tw.settingsWindow.menuBarPosition": "選單列位置",
-        "tw.settingsWindow.menuBarPositionLeft": "靠左",
-        "tw.settingsWindow.menuBarPositionCenter": "置中",
-        "tw.settingsWindow.tabLayout": "標籤列版面",
-        "tw.settingsWindow.tabLayoutVertical": "垂直",
-        "tw.settingsWindow.tabLayoutHorizontal": "水平",
-        "tw.settingsWindow.contextMenuStyle": "右鍵選單樣式",
-        "tw.settingsWindow.contextMenuStyleTw": "經典樣式",
-        "tw.settingsWindow.contextMenuStyleSe": "SKYEditor 樣式",
-        "tw.settingsWindow.wallpaperPlaceholder": "壁紙設定功能開發中，敬請期待",
-        "tw.settingsWindow.fontPlaceholder": "字型設定功能開發中，敬請期待",
-        "tw.settingsWindow.loadingPlaceholder": "載入動畫設定功能開發中，敬請期待",
-        "tw.settingsWindow.skyAppearancePlaceholder": "SKYEditor 外觀設定功能開發中，敬請期待",
-        "gui.gui.searchTab": "搜尋",
-        "sky.musicPlayerButton": "音樂",
-        "tw.accent.cyberCatPink": "賽博貓貓粉",
-        "tw.accent.mikuGreen": "初音綠",
-        "tw.accent.tianyiBlue": "天依藍",
-        "tw.settingsModal.storeProjectOptionsHelp": "在作品檔案中儲存已選擇的設定，它們會在 SKYEditor 載入作品檔案時自動被套用。循環計時器和不使用編譯不會被儲存。",
-        "tw.twExtension.name": "TurboWarp積木",
-        "tw.extensionGallery.name": "TurboWarp擴展庫",
-        "tw.enableExtension": "啟用",
-        "tw.soundEditor.zoomToSelection": "放大選取範圍",
-        "tw.soundEditor.zoomIn": "放大",
-        "tw.soundEditor.zoomOut": "縮小",
-        "tw.soundEditor.zoomReset": "顯示全部聲音",
-        "tw.soundEditor.gain": "音量",
-        "tw.soundEditor.applyGain": "套用音量",
-        "tw.soundEditor.normalize": "最大音量",
-        "tw.soundEditor.keepSelection": "僅保留選取範圍",
-        "tw.soundEditor.silenceSelection": "靜音選取範圍",
-        "tw.soundEditor.fadeIn": "慢慢變大",
-        "tw.soundEditor.fadeOut": "慢慢變小",
-        "tw.settingsWindow.menuBarTheme": "編輯器選單列使用主題色",
-        "tw.settingsWindow.menuBarThemeThemed": "啟用",
-        "tw.settingsWindow.menuBarThemePlain": "關閉"
-    }
+  "en": {
+    "tw.settingsWindow.layoutTab": "Layout",
+    "tw.settingsWindow.wallpaperTab": "Wallpaper",
+    "tw.settingsWindow.fontTab": "Font",
+    "tw.settingsWindow.loadingTab": "Loading Animation",
+    "tw.settingsWindow.skyAppearanceTab": "SKYEditor Appearance",
+    "tw.settingsWindow.menuBarPosition": "Menu Bar Position",
+    "tw.settingsWindow.menuBarPositionLeft": "Left",
+    "tw.settingsWindow.menuBarPositionCenter": "Center",
+    "tw.settingsWindow.tabLayout": "Tab Bar Layout",
+    "tw.settingsWindow.tabLayoutVertical": "Vertical",
+    "tw.settingsWindow.tabLayoutHorizontal": "Horizontal",
+    "tw.settingsWindow.spritePaneStyle": "Sprite Area",
+    "tw.settingsWindow.spritePaneStyleScratch": "Scratch Original",
+    "tw.settingsWindow.spritePaneStyleSe": "SKYEditor Style",
+    "tw.settingsWindow.costumePaneStyle": "Costume Area",
+    "tw.settingsWindow.costumePaneStyleScratch": "Scratch Original",
+    "tw.settingsWindow.costumePaneStyleSe": "SKYEditor Style",
+    "tw.settingsWindow.contextMenuStyle": "Right-click Menu Style",
+    "tw.settingsWindow.contextMenuStyleTw": "Classic Style",
+    "tw.settingsWindow.contextMenuStyleSe": "SKYEditor Style",
+    "tw.settingsWindow.wallpaperPlaceholder": "Wallpaper settings are under development, stay tuned",
+    "tw.settingsWindow.fontPlaceholder": "Font settings are under development, stay tuned",
+    "tw.settingsWindow.loadingPlaceholder": "Loading animation settings are under development, stay tuned",
+    "tw.settingsWindow.skyAppearancePlaceholder": "SKYEditor appearance settings are under development, stay tuned",
+    "gui.gui.searchTab": "Search",
+    "gui.gui.filesTab": "File Manager",
+    "gui.gui.projectCodeTab": "Code",
+    "gui.spriteSelector.searchSprites": "Search sprites...",
+    "sky.spriteSelector.newSprite": "New sprite",
+    "sky.spriteSelector.newStage": "New stage",
+    "sky.spriteSelector.newBackdrop": "New backdrop",
+    "sky.spriteSelector.newSpriteMenu": "New sprite options",
+    "sky.spriteSelector.newBackdropMenu": "New backdrop options",
+    "sky.spriteSelector.hdUpload": "HD upload",
+    "sky.spriteSelector.importSprite": "Import sprite",
+    "sky.spriteSelector.chooseSprite": "Choose sprite",
+    "sky.spriteSelector.new": "New",
+    "sky.musicPlayerButton": "Music",
+    "tw.accent.cyberCatPink": "Cyber Cat Pink",
+    "tw.accent.mikuGreen": "Miku Green",
+    "tw.accent.tianyiBlue": "Tianyi Blue",
+    "tw.settingsModal.storeProjectOptionsHelp": "Stores the selected settings in the project so they are automatically applied when SKYEditor loads the project. Warp timer and disabled compiler are not saved.",
+    "tw.twExtension.name": "TurboWarp Blocks",
+    "tw.extensionGallery.name": "TurboWarp Extension Gallery",
+    "tw.enableExtension": "Enable",
+    "tw.soundEditor.zoomToSelection": "Zoom to Selection",
+    "tw.soundEditor.zoomIn": "Zoom In",
+    "tw.soundEditor.zoomOut": "Zoom Out",
+    "tw.soundEditor.zoomReset": "Show Whole Sound",
+    "tw.soundEditor.gain": "Volume",
+    "tw.soundEditor.applyGain": "Apply Volume",
+    "tw.soundEditor.normalize": "Max Volume",
+    "tw.soundEditor.keepSelection": "Keep Only Selection",
+    "tw.soundEditor.silenceSelection": "Silence Selection",
+    "tw.soundEditor.fadeIn": "Grow Louder",
+    "tw.soundEditor.fadeOut": "Grow Softer",
+    "tw.settingsWindow.menuBarTheme": "Menu Bar Uses Theme Color",
+    "tw.settingsWindow.menuBarThemeThemed": "Enable",
+    "tw.settingsWindow.menuBarThemePlain": "Disable",
+    "sky.projectFs.stageBoard": "Backdrop Board",
+    "sky.projectFs.backdrops": "Backdrops",
+    "sky.projectFs.costumes": "Costumes",
+    "sky.projectFs.sounds": "Sounds",
+    "sky.projectFs.models": "Models",
+    "sky.projectFs.textures": "Textures",
+    "sky.projectFs.openInFileManager": "Open in File Manager",
+    "sky.stageSelector.previewArea": "Preview Area",
+    "sky.stageSelector.backdropBoard": "Backdrop Board",
+    "gui.gui.backdropsTab": "Backdrop Board"
+  },
+  "zh-cn": {
+    "tw.settingsWindow.layoutTab": "布局",
+    "tw.settingsWindow.wallpaperTab": "壁纸",
+    "tw.settingsWindow.fontTab": "字体",
+    "tw.settingsWindow.loadingTab": "加载动画",
+    "tw.settingsWindow.skyAppearanceTab": "SKYEditor 外观",
+    "tw.settingsWindow.menuBarPosition": "菜单栏位置",
+    "tw.settingsWindow.menuBarPositionLeft": "靠左",
+    "tw.settingsWindow.menuBarPositionCenter": "居中",
+    "tw.settingsWindow.tabLayout": "标签栏布局",
+    "tw.settingsWindow.tabLayoutVertical": "竖向",
+    "tw.settingsWindow.tabLayoutHorizontal": "横向",
+    "tw.settingsWindow.spritePaneStyle": "角色区设置",
+    "tw.settingsWindow.spritePaneStyleScratch": "Scratch 原版",
+    "tw.settingsWindow.spritePaneStyleSe": "SKYEditor 版",
+    "tw.settingsWindow.costumePaneStyle": "造型区设置",
+    "tw.settingsWindow.costumePaneStyleScratch": "Scratch 原版",
+    "tw.settingsWindow.costumePaneStyleSe": "SKYEditor 版",
+    "tw.settingsWindow.contextMenuStyle": "右键菜单样式",
+    "tw.settingsWindow.contextMenuStyleTw": "经典样式",
+    "tw.settingsWindow.contextMenuStyleSe": "SKYEditor样式",
+    "tw.settingsWindow.wallpaperPlaceholder": "壁纸设置功能开发中，敬请期待",
+    "tw.settingsWindow.fontPlaceholder": "字体设置功能开发中，敬请期待",
+    "tw.settingsWindow.loadingPlaceholder": "加载动画设置功能开发中，敬请期待",
+    "tw.settingsWindow.skyAppearancePlaceholder": "SKYEditor 外观设置功能开发中，敬请期待",
+    "gui.gui.searchTab": "搜索",
+    "gui.gui.filesTab": "文件管理",
+    "gui.gui.projectCodeTab": "代码",
+    "gui.spriteSelector.searchSprites": "搜索角色...",
+    "sky.spriteSelector.newSprite": "新建角色",
+    "sky.spriteSelector.newStage": "新建舞台",
+    "sky.spriteSelector.newBackdrop": "新建背景",
+    "sky.spriteSelector.newSpriteMenu": "新建角色选项",
+    "sky.spriteSelector.newBackdropMenu": "新建背景选项",
+    "sky.spriteSelector.hdUpload": "高清上传",
+    "sky.spriteSelector.importSprite": "导入角色",
+    "sky.spriteSelector.chooseSprite": "选择角色",
+    "sky.spriteSelector.new": "新建",
+    "sky.musicPlayerButton": "音乐",
+    "tw.accent.cyberCatPink": "赛博猫猫粉",
+    "tw.accent.mikuGreen": "初音绿",
+    "tw.accent.tianyiBlue": "天依蓝",
+    "tw.settingsModal.storeProjectOptionsHelp": "在作品文件中储存已选择的设置，它们会在 SKYEditor 加载作品文件时自动被应用。循环计时器和不使用编译不会被保存。",
+    "tw.twExtension.name": "TurboWarp积木",
+    "tw.extensionGallery.name": "TurboWarp扩展库",
+    "tw.enableExtension": "启用",
+    "tw.soundEditor.zoomToSelection": "放大选区",
+    "tw.soundEditor.zoomIn": "放大",
+    "tw.soundEditor.zoomOut": "缩小",
+    "tw.soundEditor.zoomReset": "显示全部声音",
+    "tw.soundEditor.gain": "音量",
+    "tw.soundEditor.applyGain": "应用音量",
+    "tw.soundEditor.normalize": "最大音量",
+    "tw.soundEditor.keepSelection": "只保留选区",
+    "tw.soundEditor.silenceSelection": "静音选区",
+    "tw.soundEditor.fadeIn": "慢慢变大",
+    "tw.soundEditor.fadeOut": "慢慢变小",
+    "tw.settingsWindow.menuBarTheme": "编辑器菜单栏使用主题色",
+    "tw.settingsWindow.menuBarThemeThemed": "启用",
+    "tw.settingsWindow.menuBarThemePlain": "关闭",
+    "sky.projectFs.stageBoard": "背景板",
+    "sky.projectFs.backdrops": "背景",
+    "sky.projectFs.costumes": "造型",
+    "sky.projectFs.sounds": "声音",
+    "sky.projectFs.models": "模型",
+    "sky.projectFs.textures": "贴图",
+    "sky.projectFs.openInFileManager": "在文件管理器中打开",
+    "sky.stageSelector.previewArea": "预览区",
+    "sky.stageSelector.backdropBoard": "背景板",
+    "gui.gui.backdropsTab": "背景板"
+  },
+  "zh-tw": {
+    "tw.settingsWindow.layoutTab": "版面配置",
+    "tw.settingsWindow.wallpaperTab": "壁紙",
+    "tw.settingsWindow.fontTab": "字型",
+    "tw.settingsWindow.loadingTab": "載入動畫",
+    "tw.settingsWindow.skyAppearanceTab": "SKYEditor 外觀",
+    "tw.settingsWindow.menuBarPosition": "選單列位置",
+    "tw.settingsWindow.menuBarPositionLeft": "靠左",
+    "tw.settingsWindow.menuBarPositionCenter": "置中",
+    "tw.settingsWindow.tabLayout": "標籤列版面",
+    "tw.settingsWindow.tabLayoutVertical": "垂直",
+    "tw.settingsWindow.tabLayoutHorizontal": "水平",
+    "tw.settingsWindow.spritePaneStyle": "角色區設定",
+    "tw.settingsWindow.spritePaneStyleScratch": "Scratch 原版",
+    "tw.settingsWindow.spritePaneStyleSe": "SKYEditor 版",
+    "tw.settingsWindow.costumePaneStyle": "造型區設定",
+    "tw.settingsWindow.costumePaneStyleScratch": "Scratch 原版",
+    "tw.settingsWindow.costumePaneStyleSe": "SKYEditor 版",
+    "tw.settingsWindow.contextMenuStyle": "右鍵選單樣式",
+    "tw.settingsWindow.contextMenuStyleTw": "經典樣式",
+    "tw.settingsWindow.contextMenuStyleSe": "SKYEditor 樣式",
+    "tw.settingsWindow.wallpaperPlaceholder": "壁紙設定功能開發中，敬請期待",
+    "tw.settingsWindow.fontPlaceholder": "字型設定功能開發中，敬請期待",
+    "tw.settingsWindow.loadingPlaceholder": "載入動畫設定功能開發中，敬請期待",
+    "tw.settingsWindow.skyAppearancePlaceholder": "SKYEditor 外觀設定功能開發中，敬請期待",
+    "gui.gui.searchTab": "搜尋",
+    "gui.gui.filesTab": "檔案管理",
+    "gui.gui.projectCodeTab": "程式碼",
+    "gui.spriteSelector.searchSprites": "搜尋角色...",
+    "sky.spriteSelector.newSprite": "新增角色",
+    "sky.spriteSelector.newStage": "新增舞臺",
+    "sky.spriteSelector.newBackdrop": "新增背景",
+    "sky.spriteSelector.newSpriteMenu": "新增角色選項",
+    "sky.spriteSelector.newBackdropMenu": "新增背景選項",
+    "sky.spriteSelector.hdUpload": "高清上傳",
+    "sky.spriteSelector.importSprite": "匯入角色",
+    "sky.spriteSelector.chooseSprite": "選擇角色",
+    "sky.spriteSelector.new": "新增",
+    "sky.musicPlayerButton": "音樂",
+    "tw.accent.cyberCatPink": "賽博貓貓粉",
+    "tw.accent.mikuGreen": "初音綠",
+    "tw.accent.tianyiBlue": "天依藍",
+    "tw.settingsModal.storeProjectOptionsHelp": "在作品檔案中儲存已選擇的設定，它們會在 SKYEditor 載入作品檔案時自動被套用。循環計時器和不使用編譯不會被儲存。",
+    "tw.twExtension.name": "TurboWarp積木",
+    "tw.extensionGallery.name": "TurboWarp擴展庫",
+    "tw.enableExtension": "啟用",
+    "tw.soundEditor.zoomToSelection": "放大選取範圍",
+    "tw.soundEditor.zoomIn": "放大",
+    "tw.soundEditor.zoomOut": "縮小",
+    "tw.soundEditor.zoomReset": "顯示全部聲音",
+    "tw.soundEditor.gain": "音量",
+    "tw.soundEditor.applyGain": "套用音量",
+    "tw.soundEditor.normalize": "最大音量",
+    "tw.soundEditor.keepSelection": "僅保留選取範圍",
+    "tw.soundEditor.silenceSelection": "靜音選取範圍",
+    "tw.soundEditor.fadeIn": "慢慢變大",
+    "tw.soundEditor.fadeOut": "慢慢變小",
+    "tw.settingsWindow.menuBarTheme": "編輯器選單列使用主題色",
+    "tw.settingsWindow.menuBarThemeThemed": "啟用",
+    "tw.settingsWindow.menuBarThemePlain": "關閉",
+    "sky.projectFs.stageBoard": "背景板",
+    "sky.projectFs.backdrops": "背景",
+    "sky.projectFs.costumes": "造型",
+    "sky.projectFs.sounds": "聲音",
+    "sky.projectFs.models": "模型",
+    "sky.projectFs.textures": "貼圖",
+    "sky.projectFs.openInFileManager": "在檔案管理員中開啟",
+    "sky.stageSelector.previewArea": "預覽區",
+    "sky.stageSelector.backdropBoard": "背景板",
+    "gui.gui.backdropsTab": "背景板"
+  },
+  "ab": {
+    "gui.gui.searchTab": "Аԥшаара",
+    "sky.musicPlayerButton": "Амузыка",
+    "tw.enableExtension": "Аус аҟаҵара"
+  },
+  "af": {
+    "gui.gui.searchTab": "Soek",
+    "sky.musicPlayerButton": "musiek",
+    "tw.enableExtension": "aktiveer"
+  },
+  "am": {
+    "gui.gui.searchTab": "ፈልግ",
+    "sky.musicPlayerButton": "ሙዚቃ",
+    "tw.enableExtension": "ማንቃት"
+  },
+  "an": {},
+  "ar": {
+    "gui.gui.searchTab": "بحث",
+    "sky.musicPlayerButton": "موسيقى",
+    "tw.enableExtension": "تمكين"
+  },
+  "ast": {},
+  "az": {
+    "gui.gui.searchTab": "Axtar",
+    "sky.musicPlayerButton": "musiqi",
+    "tw.enableExtension": "aktivləşdirin"
+  },
+  "be": {
+    "gui.gui.searchTab": "Пошук",
+    "sky.musicPlayerButton": "музыка",
+    "tw.enableExtension": "уключыць"
+  },
+  "bg": {
+    "gui.gui.searchTab": "Търсене",
+    "sky.musicPlayerButton": "музика",
+    "tw.enableExtension": "активирайте"
+  },
+  "bn": {
+    "gui.gui.searchTab": "অনুসন্ধান করুন",
+    "sky.musicPlayerButton": "সঙ্গীত",
+    "tw.enableExtension": "সক্ষম"
+  },
+  "ca": {
+    "gui.gui.searchTab": "Cerca",
+    "sky.musicPlayerButton": "música",
+    "tw.enableExtension": "habilitar"
+  },
+  "ckb": {
+    "gui.gui.searchTab": "گەڕان",
+    "sky.musicPlayerButton": "مۆسیقا",
+    "tw.enableExtension": "چالاک بکە"
+  },
+  "cs": {
+    "gui.gui.searchTab": "Hledat",
+    "sky.musicPlayerButton": "hudba",
+    "tw.enableExtension": "povolit"
+  },
+  "cy": {
+    "gui.gui.searchTab": "Chwiliwch",
+    "sky.musicPlayerButton": "cerddoriaeth",
+    "tw.enableExtension": "galluogi"
+  },
+  "da": {
+    "gui.gui.searchTab": "Søg",
+    "sky.musicPlayerButton": "musik",
+    "tw.enableExtension": "aktivere"
+  },
+  "de": {
+    "gui.gui.searchTab": "Suchen",
+    "sky.musicPlayerButton": "Musik",
+    "tw.enableExtension": "aktivieren",
+    "gui.gui.filesTab": "Dateimanager",
+    "gui.spriteSelector.searchSprites": "Figuren suchen...",
+    "sky.spriteSelector.newSprite": "Neue Figur",
+    "sky.spriteSelector.newStage": "Neue Bühne",
+    "sky.spriteSelector.newBackdrop": "Neuer Hintergrund",
+    "sky.spriteSelector.newSpriteMenu": "Optionen für neue Figur",
+    "sky.spriteSelector.newBackdropMenu": "Optionen für neuen Hintergrund",
+    "sky.spriteSelector.hdUpload": "HD-Upload",
+    "sky.spriteSelector.importSprite": "Figur importieren",
+    "sky.spriteSelector.chooseSprite": "Figur auswählen",
+    "sky.spriteSelector.new": "Neu",
+    "tw.settingsModal.storeProjectOptionsHelp": "Speichert die ausgewählten Einstellungen im Projekt, sodass sie automatisch angewendet werden, wenn SKYEditor das Projekt lädt. Warp-Timer und deaktivierter Compiler werden nicht gespeichert.",
+    "tw.twExtension.name": "TurboWarp-Blöcke",
+    "tw.extensionGallery.name": "TurboWarp-Erweiterungsgalerie",
+    "sky.projectFs.stageBoard": "Hintergrundtafel",
+    "sky.projectFs.backdrops": "Hintergründe",
+    "sky.projectFs.costumes": "Kostüme",
+    "sky.projectFs.sounds": "Sounds",
+    "sky.projectFs.models": "Modelle",
+    "sky.projectFs.textures": "Texturen",
+    "sky.projectFs.openInFileManager": "Im Dateimanager öffnen",
+    "sky.stageSelector.previewArea": "Vorschaubereich",
+    "sky.stageSelector.backdropBoard": "Hintergrundtafel",
+    "gui.gui.backdropsTab": "Hintergrundtafel"
+  },
+  "el": {
+    "gui.gui.searchTab": "Αναζήτηση",
+    "sky.musicPlayerButton": "μουσική",
+    "tw.enableExtension": "ενεργοποιήσετε"
+  },
+  "eo": {
+    "gui.gui.searchTab": "Serĉu",
+    "sky.musicPlayerButton": "muziko",
+    "tw.enableExtension": "ebligi"
+  },
+  "es": {
+    "gui.gui.searchTab": "Buscar",
+    "sky.musicPlayerButton": "musica",
+    "tw.enableExtension": "permitir"
+  },
+  "et": {
+    "gui.gui.searchTab": "Otsi",
+    "sky.musicPlayerButton": "muusika",
+    "tw.enableExtension": "lubada"
+  },
+  "eu": {
+    "gui.gui.searchTab": "Bilatu",
+    "sky.musicPlayerButton": "musika",
+    "tw.enableExtension": "gaitu"
+  },
+  "fa": {
+    "gui.gui.searchTab": "جستجو کنید",
+    "sky.musicPlayerButton": "موسیقی",
+    "tw.enableExtension": "فعال کردن"
+  },
+  "fi": {
+    "gui.gui.searchTab": "Etsi",
+    "sky.musicPlayerButton": "musiikkia",
+    "tw.enableExtension": "ota käyttöön"
+  },
+  "fil": {
+    "gui.gui.searchTab": "Maghanap",
+    "sky.musicPlayerButton": "musika",
+    "tw.enableExtension": "paganahin"
+  },
+  "fr": {
+    "gui.gui.searchTab": "Rechercher",
+    "sky.musicPlayerButton": "musique",
+    "tw.enableExtension": "activer"
+  },
+  "fy": {
+    "gui.gui.searchTab": "Sykje",
+    "sky.musicPlayerButton": "muzyk",
+    "tw.enableExtension": "ynskeakelje"
+  },
+  "ga": {
+    "gui.gui.searchTab": "Cuardach",
+    "sky.musicPlayerButton": "ceol",
+    "tw.enableExtension": "chumasú"
+  },
+  "gd": {
+    "gui.gui.searchTab": "Rannsaich",
+    "sky.musicPlayerButton": "ceòl",
+    "tw.enableExtension": "comas a thoirt"
+  },
+  "gl": {
+    "gui.gui.searchTab": "Busca",
+    "sky.musicPlayerButton": "música",
+    "tw.enableExtension": "habilitar"
+  },
+  "ha": {
+    "gui.gui.searchTab": "Bincika",
+    "sky.musicPlayerButton": "kiɗa",
+    "tw.enableExtension": "ba da damar"
+  },
+  "he": {
+    "gui.gui.searchTab": "חפש",
+    "sky.musicPlayerButton": "מוזיקה",
+    "tw.enableExtension": "לאפשר"
+  },
+  "hi": {
+    "gui.gui.searchTab": "खोजें",
+    "sky.musicPlayerButton": "संगीत",
+    "tw.enableExtension": "सक्षम करें"
+  },
+  "hr": {
+    "gui.gui.searchTab": "Traži",
+    "sky.musicPlayerButton": "glazba",
+    "tw.enableExtension": "omogućiti"
+  },
+  "ht": {
+    "gui.gui.searchTab": "Rechèch",
+    "sky.musicPlayerButton": "mizik",
+    "tw.enableExtension": "pèmèt"
+  },
+  "hu": {
+    "gui.gui.searchTab": "Keresés",
+    "sky.musicPlayerButton": "zene",
+    "tw.enableExtension": "engedélyezze"
+  },
+  "hy": {
+    "gui.gui.searchTab": "Որոնում",
+    "sky.musicPlayerButton": "երաժշտություն",
+    "tw.enableExtension": "միացնել"
+  },
+  "id": {
+    "gui.gui.searchTab": "Cari",
+    "sky.musicPlayerButton": "musik",
+    "tw.enableExtension": "aktifkan"
+  },
+  "is": {
+    "gui.gui.searchTab": "Leita",
+    "sky.musicPlayerButton": "tónlist",
+    "tw.enableExtension": "virkja"
+  },
+  "it": {
+    "gui.gui.searchTab": "Cerca",
+    "sky.musicPlayerButton": "musica",
+    "tw.enableExtension": "abilitare"
+  },
+  "ja": {
+    "gui.gui.searchTab": "検索",
+    "sky.musicPlayerButton": "音楽",
+    "tw.enableExtension": "有効にする",
+    "gui.gui.filesTab": "ファイル管理",
+    "gui.spriteSelector.searchSprites": "スプライトを検索...",
+    "sky.spriteSelector.newSprite": "新しいスプライト",
+    "sky.spriteSelector.newStage": "新しいステージ",
+    "sky.spriteSelector.hdUpload": "HDアップロード",
+    "sky.spriteSelector.importSprite": "スプライトをインポート",
+    "tw.twExtension.name": "ターボワープブロック",
+    "sky.projectFs.costumes": "コスチューム",
+    "sky.projectFs.sounds": "サウンド",
+    "sky.projectFs.models": "モデル",
+    "sky.projectFs.textures": "テクスチャ",
+    "sky.stageSelector.previewArea": "プレビューエリア"
+  },
+  "ka": {
+    "gui.gui.searchTab": "ძიება",
+    "sky.musicPlayerButton": "მუსიკა",
+    "tw.enableExtension": "ჩართვა"
+  },
+  "kk": {
+    "gui.gui.searchTab": "Іздеу",
+    "sky.musicPlayerButton": "музыка",
+    "tw.enableExtension": "қосу"
+  },
+  "km": {
+    "gui.gui.searchTab": "ស្វែងរក",
+    "sky.musicPlayerButton": "តន្ត្រី",
+    "tw.enableExtension": "បើក"
+  },
+  "ko": {
+    "gui.gui.searchTab": "검색",
+    "sky.musicPlayerButton": "음악",
+    "tw.enableExtension": "활성화",
+    "gui.gui.filesTab": "파일 관리",
+    "gui.spriteSelector.searchSprites": "스프라이트 검색...",
+    "sky.spriteSelector.newSprite": "새 스프라이트",
+    "sky.spriteSelector.newStage": "새 무대",
+    "sky.spriteSelector.newBackdrop": "새 배경",
+    "sky.spriteSelector.newSpriteMenu": "새 스프라이트 옵션",
+    "sky.spriteSelector.newBackdropMenu": "새 배경 옵션",
+    "sky.spriteSelector.hdUpload": "HD 업로드",
+    "sky.spriteSelector.importSprite": "스프라이트 가져오기",
+    "sky.spriteSelector.chooseSprite": "스프라이트 선택",
+    "sky.spriteSelector.new": "새로 만들기",
+    "tw.settingsModal.storeProjectOptionsHelp": "선택한 설정을 프로젝트에 저장하여 SKYEditor가 프로젝트를 불러올 때 자동으로 적용되도록 합니다. 워프 타이머와 비활성화된 컴파일러는 저장되지 않습니다.",
+    "tw.twExtension.name": "TurboWarp 블록",
+    "tw.extensionGallery.name": "TurboWarp 확장 갤러리",
+    "sky.projectFs.stageBoard": "배경판",
+    "sky.projectFs.backdrops": "배경",
+    "sky.projectFs.costumes": "의상",
+    "sky.projectFs.sounds": "사운드",
+    "sky.projectFs.models": "모델",
+    "sky.projectFs.textures": "텍스처",
+    "sky.projectFs.openInFileManager": "파일 관리자에서 열기",
+    "sky.stageSelector.previewArea": "미리보기 영역",
+    "sky.stageSelector.backdropBoard": "배경 보드",
+    "gui.gui.backdropsTab": "배경 보드"
+  },
+  "ku": {
+    "tw.enableExtension": "çalak bike"
+  },
+  "lt": {
+    "gui.gui.searchTab": "Ieškoti",
+    "sky.musicPlayerButton": "muzika",
+    "tw.enableExtension": "įjungti"
+  },
+  "lv": {
+    "gui.gui.searchTab": "Meklēt",
+    "sky.musicPlayerButton": "mūzika",
+    "tw.enableExtension": "iespējot"
+  },
+  "mi": {
+    "gui.gui.searchTab": "Rapu",
+    "sky.musicPlayerButton": "waiata",
+    "tw.enableExtension": "taea"
+  },
+  "mn": {
+    "gui.gui.searchTab": "Хайх",
+    "sky.musicPlayerButton": "хөгжим",
+    "tw.enableExtension": "идэвхжүүлэх"
+  },
+  "nb": {
+    "gui.gui.searchTab": "Søk",
+    "sky.musicPlayerButton": "musikk",
+    "tw.enableExtension": "aktivere"
+  },
+  "nl": {
+    "gui.gui.searchTab": "Zoeken",
+    "sky.musicPlayerButton": "muziek",
+    "tw.enableExtension": "inschakelen"
+  },
+  "nn": {
+    "gui.gui.searchTab": "Søk",
+    "sky.musicPlayerButton": "musikk",
+    "tw.enableExtension": "aktivere"
+  },
+  "nso": {
+    "gui.gui.searchTab": "Nyaka",
+    "sky.musicPlayerButton": "mmino",
+    "tw.enableExtension": "kgontšha"
+  },
+  "oc": {
+    "gui.gui.searchTab": "Cercar",
+    "sky.musicPlayerButton": "musica",
+    "tw.enableExtension": "activar"
+  },
+  "or": {
+    "gui.gui.searchTab": "ସନ୍ଧାନ କର |",
+    "sky.musicPlayerButton": "ସଙ୍ଗୀତ",
+    "tw.enableExtension": "ସକ୍ଷମ କରନ୍ତୁ |"
+  },
+  "pl": {
+    "gui.gui.searchTab": "Szukaj",
+    "sky.musicPlayerButton": "muzyka",
+    "tw.enableExtension": "włączyć"
+  },
+  "pt-br": {
+    "gui.gui.searchTab": "Confirmar exclusão",
+    "sky.musicPlayerButton": "Clique novamente para confirmar a limpeza",
+    "tw.enableExtension": "habilitar"
+  },
+  "pt": {
+    "gui.gui.searchTab": "Buscar",
+    "sky.musicPlayerButton": "música",
+    "tw.enableExtension": "habilitar"
+  },
+  "qu": {},
+  "rap": {},
+  "ro": {
+    "gui.gui.searchTab": "Confirmă ștergerea",
+    "sky.musicPlayerButton": "Apasă din nou pentru a confirma golirea",
+    "tw.enableExtension": "activați"
+  },
+  "ru": {
+    "gui.gui.searchTab": "Подтвердить удаление",
+    "sky.musicPlayerButton": "Нажмите еще раз, чтобы подтвердить очистку",
+    "tw.enableExtension": "включить",
+    "gui.gui.filesTab": "Файловый менеджер",
+    "gui.spriteSelector.searchSprites": "Поиск спрайтов...",
+    "sky.spriteSelector.newSprite": "Новый спрайт",
+    "sky.spriteSelector.newStage": "Новая сцена",
+    "sky.spriteSelector.newBackdrop": "Новый фон",
+    "sky.spriteSelector.newSpriteMenu": "Новые параметры спрайта",
+    "sky.spriteSelector.newBackdropMenu": "Новые параметры фона",
+    "sky.spriteSelector.hdUpload": "Загрузка в HD",
+    "sky.spriteSelector.importSprite": "Импортировать спрайт",
+    "sky.spriteSelector.chooseSprite": "Выбрать спрайт",
+    "sky.spriteSelector.new": "Новый",
+    "tw.settingsModal.storeProjectOptionsHelp": "Сохраняет выбранные настройки в проекте, чтобы они автоматически применялись при загрузке проекта в SKYEditor. Таймер перемещения и отключённый компилятор не сохраняются.",
+    "tw.twExtension.name": "Блоки TurboWarp",
+    "tw.extensionGallery.name": "Галерея расширений TurboWarp",
+    "sky.projectFs.stageBoard": "Доска фонов",
+    "sky.projectFs.backdrops": "Фоны",
+    "sky.projectFs.costumes": "Костюмы",
+    "sky.projectFs.sounds": "Звуки",
+    "sky.projectFs.models": "Модели",
+    "sky.projectFs.textures": "Текстуры",
+    "sky.projectFs.openInFileManager": "Открыть в файловом менеджере",
+    "sky.stageSelector.previewArea": "Область предварительного просмотра",
+    "sky.stageSelector.backdropBoard": "Фоновая панель",
+    "gui.gui.backdropsTab": "Фоновая панель"
+  },
+  "sk": {
+    "gui.gui.searchTab": "Potvrdiť odstránenie",
+    "sky.musicPlayerButton": "Kliknite znova na potvrdenie vymazania",
+    "tw.enableExtension": "povoliť"
+  },
+  "sl": {
+    "gui.gui.searchTab": "Potrdi brisanje",
+    "sky.musicPlayerButton": "Kliknite ponovno za potrditev brisanja",
+    "tw.enableExtension": "omogočiti"
+  },
+  "sr": {
+    "gui.gui.searchTab": "Потврди брисање",
+    "sky.musicPlayerButton": "Кликни поново да потврдите брисање",
+    "tw.enableExtension": "омогућити"
+  },
+  "sv": {
+    "gui.gui.searchTab": "Bekräfta radering",
+    "sky.musicPlayerButton": "Klicka igen för att bekräfta rensning",
+    "tw.enableExtension": "aktivera"
+  },
+  "sw": {
+    "gui.gui.searchTab": "Thibitisha uondoaji",
+    "sky.musicPlayerButton": "Bofya tena kuthibitisha kufuta",
+    "tw.enableExtension": "wezesha"
+  },
+  "th": {
+    "gui.gui.searchTab": "ยืนยันการลบ",
+    "sky.musicPlayerButton": "คลิกอีกครั้งเพื่อยืนยันการล้าง",
+    "tw.enableExtension": "เปิดใช้งาน"
+  },
+  "tn": {
+    "gui.gui.searchTab": "Confirm deletion",
+    "sky.musicPlayerButton": "Tobetsa gape go netefatsa go tlhabololwa",
+    "tw.enableExtension": "kgontsha"
+  },
+  "tr": {
+    "gui.gui.searchTab": "Silmeyi onayla",
+    "sky.musicPlayerButton": "Temizlemeyi onaylamak için tekrar tıklayın",
+    "tw.enableExtension": "etkinleştir"
+  },
+  "uk": {
+    "gui.gui.searchTab": "Підтвердити видалення",
+    "sky.musicPlayerButton": "Натисніть ще раз, щоб підтвердити очищення",
+    "tw.enableExtension": "включити"
+  },
+  "uz": {
+    "gui.gui.searchTab": "O‘chirishni tasdiqlash",
+    "sky.musicPlayerButton": "Tozalashni tasdiqlash uchun qayta bosing",
+    "tw.enableExtension": "yoqish"
+  },
+  "vi": {
+    "gui.gui.searchTab": "Xác nhận xóa",
+    "sky.musicPlayerButton": "Nhấn lại để xác nhận xóa",
+    "tw.enableExtension": "kích hoạt"
+  },
+  "xh": {
+    "gui.gui.searchTab": "Qinisekisa ukususwa",
+    "sky.musicPlayerButton": "Cofa kwakhona ukuqinisekisa ukususa",
+    "tw.enableExtension": "yenza"
+  },
+  "zu": {
+    "gui.gui.searchTab": "Qinisekisa ukususwa",
+    "sky.musicPlayerButton": "Chofoza futhi ukuze uqinisekise ukusula",
+    "tw.enableExtension": "vumela"
+  }
 }

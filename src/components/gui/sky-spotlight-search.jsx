@@ -9,167 +9,88 @@ import React, {
 import ReactDOM from 'react-dom';
 import {defineMessages, injectIntl, intlShape} from 'react-intl';
 
-import LazyScratchBlocks from '../../lib/tw-lazy-scratch-blocks';
-
 import searchIcon from '../action-menu/icon--search.svg';
+import codeIcon from './icon--code.svg';
+import costumesIcon from './icon--costumes.svg';
+import filesIcon from './icon--sky-files.svg';
+import soundsIcon from './icon--sounds.svg';
+import settingsIcon from '../menu-bar/icon--settings.svg';
+import {
+    CUSTOM_TYPES,
+    KIND_LABELS,
+    MAX_RESULTS,
+    SCOPES,
+    buildSkySearchIndex,
+    filterItemsByScope,
+    groupResults,
+    revealBlock,
+    searchItems
+} from './sky-search-index.js';
+import getProjectFsLabels from './project-fs/project-fs-labels.js';
 import styles from './sky-spotlight-search.css';
 
 const messages = defineMessages({
     placeholder: {
         id: 'gui.gui.spotlightSearchPlaceholder',
-        defaultMessage: '搜索当前角色的积木',
-        description: 'Placeholder of the drop-down block search panel'
+        defaultMessage: '搜索项目代码、角色、积木或设置',
+        description: 'Placeholder of the unified search panel'
     },
     noMatch: {
         id: 'gui.gui.spotlightSearchNoMatch',
-        defaultMessage: '没有找到匹配的积木',
-        description: 'Shown when the block search has no result'
+        defaultMessage: '没有找到匹配的内容',
+        description: 'Shown when the unified search has no result'
     },
-    noBlocks: {
+    noContent: {
         id: 'gui.gui.spotlightSearchEmpty',
-        defaultMessage: '当前角色还没有积木，先拼一段脚本试试',
-        description: 'Shown when the current target has no block at all'
+        defaultMessage: '当前没有可搜索的内容',
+        description: 'Shown when there is nothing to search'
     },
-    notReady: {
-        id: 'gui.gui.spotlightSearchNotReady',
-        defaultMessage: '积木编辑器还没准备好，稍等片刻再打开',
-        description: 'Shown when scratch-blocks is not available'
+    noCustomScope: {
+        id: 'gui.gui.spotlightSearchNoCustomScope',
+        defaultMessage: '请至少勾选一个搜索范围',
+        description: 'Shown when custom scope has no selected type'
     },
-    sectionTitle: {
-        id: 'gui.gui.spotlightSearchSection',
-        defaultMessage: '当前角色的积木',
-        description: 'Section label above block search results'
+    loading: {
+        id: 'gui.gui.spotlightSearchLoading',
+        defaultMessage: '正在建立搜索索引…',
+        description: 'Shown while the search index is being built'
     },
     clear: {
         id: 'gui.gui.spotlightSearchClear',
         defaultMessage: '清空',
-        description: 'Tooltip of the clear button in the block search panel'
+        description: 'Tooltip of the clear button'
     },
-    hint: {
-        id: 'gui.gui.spotlightSearchHint',
-        defaultMessage: '选择 · Enter 定位 · Esc 关闭',
-        description: 'Keyboard hint at the bottom of the block search panel'
+    customTitle: {
+        id: 'gui.gui.spotlightSearchCustomTitle',
+        defaultMessage: '自定义搜索范围',
+        description: 'Title of the custom scope checkbox panel'
+    },
+    customAll: {
+        id: 'gui.gui.spotlightSearchCustomAll',
+        defaultMessage: '全选',
+        description: 'Select all custom search types'
+    },
+    customNone: {
+        id: 'gui.gui.spotlightSearchCustomNone',
+        defaultMessage: '清空',
+        description: 'Clear all custom search types'
+    },
+    resultCount: {
+        id: 'gui.gui.spotlightSearchResultCount',
+        defaultMessage: '个结果',
+        description: 'Suffix of the result count in the footer'
     }
 });
 
-// 结果条数上限：避免大项目一次渲染上千行卡顿
-const MAX_RESULTS = 200;
-const FALLBACK_COLOUR = '#4c97ff';
-const FLASH_CLASS = 'sky-spotlight-block-flash';
+const ALL_CUSTOM_TYPES = CUSTOM_TYPES.map(option => option.id);
 
-// scratch-blocks 是懒加载的，编辑器渲染积木前不可用
-const getBlockly = () => {
-    try {
-        return LazyScratchBlocks.isLoaded() ? LazyScratchBlocks.get() : null;
-    } catch (e) {
-        return null;
-    }
-};
-
-const getWorkspace = () => {
-    const Blockly = getBlockly();
-    if (!Blockly || typeof Blockly.getMainWorkspace !== 'function') return null;
-    try {
-        return Blockly.getMainWorkspace() || null;
-    } catch (e) {
-        return null;
-    }
-};
-
-const getBlockSvg = block => {
-    if (!block) return null;
-    if (typeof block.getSvgRoot === 'function') {
-        const root = block.getSvgRoot();
-        if (root) return root;
-    }
-    return block.svgGroup_ || null;
-};
-
-// 取积木在画布上真实显示的文字：包含默认文案、下拉值、变量名、输入框内容，
-// 也就是用户“眼睛看到什么就能搜到什么”。
-const readBlockText = block => {
-    const svg = getBlockSvg(block);
-    if (svg && typeof svg.querySelectorAll === 'function') {
-        const nodes = svg.querySelectorAll('.blocklyText');
-        const parts = [];
-        for (let i = 0; i < nodes.length; i++) {
-            const value = (nodes[i].textContent || '').replace(/\s+/g, ' ').trim();
-            if (value) parts.push(value);
-        }
-        if (parts.length) return parts.join(' ');
-    }
-    // 未渲染（隐藏 / 折叠的块）时退回 Blockly 的字符串表示
-    try {
-        if (typeof block.toString === 'function') {
-            return String(block.toString())
-                .replace(/\s+/g, ' ')
-                .trim();
-        }
-    } catch (e) {
-        // 忽略
-    }
-    return '';
-};
-
-const buildSearchIndex = () => {
-    const workspace = getWorkspace();
-    if (!workspace || typeof workspace.getAllBlocks !== 'function') return null;
-    let blocks = [];
-    try {
-        blocks = workspace.getAllBlocks(false) || [];
-    } catch (e) {
-        return null;
-    }
-    const items = [];
-    for (let i = 0; i < blocks.length; i++) {
-        const block = blocks[i];
-        if (!block) continue;
-        // 附属的 shadow 积木（数字、文本输入框）单独列出来没有意义，跳过
-        try {
-            if (typeof block.isShadow === 'function' && block.isShadow()) continue;
-        } catch (e) {
-            // 忽略
-        }
-        const text = readBlockText(block);
-        const type = block.type || '';
-        if (!text && !type) continue;
-        let colour = FALLBACK_COLOUR;
-        try {
-            if (typeof block.getColour === 'function') colour = block.getColour() || colour;
-        } catch (e) {
-            colour = FALLBACK_COLOUR;
-        }
-        items.push({
-            id: block.id,
-            type: type,
-            text: text || type,
-            colour: colour,
-            haystack: `${text} ${type}`.toLowerCase()
-        });
-    }
-    return items;
-};
-
-const searchItems = (items, query) => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return items.slice(0, MAX_RESULTS);
-    const scored = [];
-    for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        if (item.haystack.indexOf(needle) === -1) continue;
-        const text = item.text.toLowerCase();
-        let score = 1;
-        if (text === needle) {
-            score = 4;
-        } else if (text.indexOf(needle) === 0) {
-            score = 3;
-        } else if (text.indexOf(needle) > 0) {
-            score = 2;
-        }
-        scored.push({score: score, length: item.text.length, item: item});
-    }
-    scored.sort((a, b) => (b.score - a.score) || (a.length - b.length));
-    return scored.slice(0, MAX_RESULTS).map(entry => entry.item);
+const KIND_ICONS = {
+    sprite: costumesIcon,
+    image: costumesIcon,
+    audio: soundsIcon,
+    code: codeIcon,
+    file: filesIcon,
+    setting: settingsIcon
 };
 
 const renderHighlighted = (text, query) => {
@@ -191,40 +112,25 @@ const renderHighlighted = (text, query) => {
     return nodes;
 };
 
-// 定位到目标积木：画布居中 + 闪烁高亮
-const revealBlock = blockId => {
-    const workspace = getWorkspace();
-    if (!workspace || typeof workspace.getBlockById !== 'function') return false;
-    let block = null;
-    try {
-        block = workspace.getBlockById(blockId);
-    } catch (e) {
-        block = null;
-    }
-    if (!block) return false;
-    try {
-        if (typeof workspace.centerOnBlock === 'function') workspace.centerOnBlock(blockId, true);
-    } catch (e) {
-        // 忽略居中失败
-    }
-    const svg = getBlockSvg(block);
-    if (svg && svg.classList) {
-        svg.classList.remove(FLASH_CLASS);
-        // 触发一次重排，保证重复定位同一个积木也能重播动画
-        if (typeof svg.getBoundingClientRect === 'function') svg.getBoundingClientRect();
-        svg.classList.add(FLASH_CLASS);
-        window.setTimeout(() => svg.classList.remove(FLASH_CLASS), 2400);
-    }
-    return true;
-};
-
-// SKYEditor：顶部下滑式积木搜索（参考 iOS Spotlight）。
-// 直接读取 scratch-blocks 主工作区的积木数据自行检索，不再依赖 find-bar 插件的
-// 搜索栏 DOM，避免窗口搬运带来的焦点 / 下拉层级问题。
-const SkySpotlightSearch = ({intl, onClose}) => {
+const SkySpotlightSearch = ({
+    intl,
+    vm,
+    projectTitle,
+    isHome,
+    onClose,
+    onOpenSprite,
+    onOpenImage,
+    onOpenAudio,
+    onOpenFile,
+    onOpenProjectCode,
+    onOpenSetting
+}) => {
     const [query, setQuery] = useState('');
-    const [items, setItems] = useState(null);
-    const [activeIndex, setActiveIndex] = useState(0);
+    const [scope, setScope] = useState('all');
+    const [customTypes, setCustomTypes] = useState(ALL_CUSTOM_TYPES);
+    const [searchState, setSearchState] = useState(null);
+    // 初始不选中任何结果；只有鼠标悬停或键盘导航时才出现高亮。
+    const [activeIndex, setActiveIndex] = useState(null);
     const [entered, setEntered] = useState(false);
     const [closing, setClosing] = useState(false);
     const inputRef = useRef(null);
@@ -236,50 +142,58 @@ const SkySpotlightSearch = ({intl, onClose}) => {
         if (closingRef.current) return;
         closingRef.current = true;
         setClosing(true);
-        window.setTimeout(() => onClose(), 230);
+        window.setTimeout(() => onClose(), 220);
     }, [onClose]);
 
-    // 打开：建立索引、播放入场动画、聚焦输入框
+    // 建立索引：项目文件树 + 当前角色积木 + 设置项。同步构建，打开即可搜索。
+    const projectLocale = intl && intl.locale;
+    const projectLabels = useMemo(
+        () => getProjectFsLabels(intl),
+        // 与文件管理器一致：只跟随语言标识，避免 intl 对象重建触发索引循环。
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [projectLocale]
+    );
     useEffect(() => {
-        setItems(buildSearchIndex());
+        let cancelled = false;
+        const build = () => {
+            const next = buildSkySearchIndex({
+                vm,
+                projectTitle,
+                projectLabels,
+                // 首页没有当前项目上下文：不要再把隐藏编辑器里的默认 VM 当成
+                // 用户项目来索引，否则会出现「未命名项目.js」这种伪结果。
+                includeVmProject: !isHome
+            });
+            if (!cancelled) setSearchState(next);
+        };
+        build();
+        // 打开瞬间 Blockly 可能还在懒加载，稍后补一次索引
+        const retry = window.setTimeout(build, 420);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(retry);
+        };
+    }, [vm, projectTitle, projectLabels, isHome]);
+
+    useEffect(() => {
         const raf = window.requestAnimationFrame(() => setEntered(true));
-        const focusTimer = window.setTimeout(() => {
-            if (inputRef.current) inputRef.current.focus();
-        }, 90);
-        return () => {
-            window.cancelAnimationFrame(raf);
-            window.clearTimeout(focusTimer);
-        };
+        return () => window.cancelAnimationFrame(raf);
     }, []);
 
-    // 面板开着的时候用户可能还在改积木，监听工作区变化防抖重建索引
-    useEffect(() => {
-        const workspace = getWorkspace();
-        if (!workspace || typeof workspace.addChangeListener !== 'function') return null;
-        let timer = null;
-        const handleWorkspaceChange = () => {
-            if (timer) return;
-            timer = window.setTimeout(() => {
-                timer = null;
-                setItems(buildSearchIndex());
-            }, 400);
-        };
-        workspace.addChangeListener(handleWorkspaceChange);
-        return () => {
-            if (timer) window.clearTimeout(timer);
-            if (typeof workspace.removeChangeListener === 'function') {
-                workspace.removeChangeListener(handleWorkspaceChange);
-            }
-        };
-    }, []);
-
-    const results = useMemo(() => (items ? searchItems(items, query) : []), [items, query]);
+    const items = searchState ? searchState.items : [];
+    const scopedItems = useMemo(
+        () => filterItemsByScope(items, scope, customTypes),
+        [items, scope, customTypes]
+    );
+    const results = useMemo(() => searchItems(scopedItems, query), [scopedItems, query]);
+    const groups = useMemo(() => groupResults(results), [results]);
 
     useEffect(() => {
-        setActiveIndex(0);
-    }, [query]);
+        setActiveIndex(null);
+    }, [query, scope, customTypes]);
 
     useEffect(() => {
+        if (activeIndex === null) return;
         const container = listRef.current;
         if (!container) return;
         const node = container.querySelector(`[data-index="${activeIndex}"]`);
@@ -290,12 +204,46 @@ const SkySpotlightSearch = ({intl, onClose}) => {
 
     const pick = useCallback(item => {
         if (!item) return;
-        revealBlock(item.id);
+        if (item.kind === 'block') {
+            revealBlock(item.blockId);
+            closeSelf();
+            return;
+        }
+        if (item.kind === 'sprite') {
+            if (item.targetId && onOpenSprite) onOpenSprite(item.targetId);
+            closeSelf();
+            return;
+        }
+        if (item.kind === 'image') {
+            if (onOpenImage) {
+                onOpenImage({
+                    targetId: item.targetId,
+                    assetIndex: item.assetIndex,
+                    fileName: item.fileName
+                });
+            }
+            closeSelf();
+            return;
+        }
+        if (item.kind === 'audio') {
+            if (item.targetId && onOpenAudio) onOpenAudio(item.targetId);
+            closeSelf();
+            return;
+        }
+        if (item.kind === 'setting') {
+            if (onOpenSetting) onOpenSetting(item.tab);
+            closeSelf();
+            return;
+        }
+        if (item.kind === 'code' && item.projectId && onOpenProjectCode) {
+            onOpenProjectCode(item);
+            closeSelf();
+            return;
+        }
+        if (item.nodeId && onOpenFile) onOpenFile(item.nodeId);
         closeSelf();
-    }, [closeSelf]);
+    }, [closeSelf, onOpenAudio, onOpenFile, onOpenImage, onOpenProjectCode, onOpenSetting, onOpenSprite]);
 
-    // 键盘：Esc 关闭、↑↓ 选择、Enter 定位。
-    // 用 capture 阶段拦截，避免 GUI 自身的快捷键（Esc 退出全屏等）同时响应。
     useEffect(() => {
         const handleKeyDown = e => {
             if (e.isComposing || e.keyCode === 229) return;
@@ -308,28 +256,34 @@ const SkySpotlightSearch = ({intl, onClose}) => {
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 e.stopPropagation();
-                setActiveIndex(index => (results.length ? (index + 1) % results.length : 0));
+                setActiveIndex(index => {
+                    if (!results.length) return null;
+                    if (index === null) return 0;
+                    return (index + 1) % results.length;
+                });
                 return;
             }
             if (e.key === 'ArrowUp') {
                 e.preventDefault();
                 e.stopPropagation();
-                setActiveIndex(index => (
-                    results.length ? (index - 1 + results.length) % results.length : 0
-                ));
+                setActiveIndex(index => {
+                    if (!results.length) return null;
+                    if (index === null) return results.length - 1;
+                    return (index - 1 + results.length) % results.length;
+                });
                 return;
             }
             if (e.key === 'Enter') {
                 e.preventDefault();
                 e.stopPropagation();
-                if (results.length) pick(results[Math.min(activeIndex, results.length - 1)]);
+                // 没有默认选中项时，Enter 不替用户擅自打开第一条结果。
+                if (activeIndex !== null && results[activeIndex]) pick(results[activeIndex]);
             }
         };
         window.addEventListener('keydown', handleKeyDown, true);
         return () => window.removeEventListener('keydown', handleKeyDown, true);
     }, [activeIndex, closeSelf, pick, results]);
 
-    // 列表项事件走委托，避免在 JSX 里逐项创建闭包
     const readIndexFromEvent = event => {
         const target = event.target && event.target.closest ?
             event.target.closest('[data-index]') :
@@ -352,6 +306,13 @@ const SkySpotlightSearch = ({intl, onClose}) => {
         setActiveIndex(index);
     }, []);
 
+    // 鼠标离开某一项后立即撤销该项的高亮；键盘选中的项不受鼠标移入移出影响。
+    const handleItemLeave = useCallback(event => {
+        const index = readIndexFromEvent(event);
+        if (index < 0) return;
+        setActiveIndex(current => (current === index ? null : current));
+    }, []);
+
     const handleInputChange = useCallback(event => {
         setQuery(event.target.value);
     }, []);
@@ -365,6 +326,30 @@ const SkySpotlightSearch = ({intl, onClose}) => {
         if (inputRef.current) inputRef.current.focus();
     }, []);
 
+    const handleScopeClick = useCallback(event => {
+        const button = event.currentTarget;
+        const nextScope = button && button.getAttribute('data-scope');
+        if (nextScope) setScope(nextScope);
+    }, []);
+
+    const handleCustomChange = useCallback(event => {
+        const type = event.target.value;
+        const checked = event.target.checked;
+        setCustomTypes(previous => {
+            if (checked) {
+                if (previous.indexOf(type) !== -1) return previous;
+                return previous.concat(type);
+            }
+            return previous.filter(item => item !== type);
+        });
+    }, []);
+
+    const handleCustomToggleAll = useCallback(() => {
+        setCustomTypes(previous => (
+            previous.length === ALL_CUSTOM_TYPES.length ? [] : ALL_CUSTOM_TYPES.slice()
+        ));
+    }, []);
+
     resultsRef.current = results;
 
     const panelClass = [
@@ -374,13 +359,17 @@ const SkySpotlightSearch = ({intl, onClose}) => {
     ].filter(Boolean).join(' ');
 
     let emptyNode = null;
-    if (items === null) {
-        emptyNode = intl.formatMessage(messages.notReady);
+    if (searchState === null) {
+        emptyNode = intl.formatMessage(messages.loading);
+    } else if (scope === 'custom' && customTypes.length === 0) {
+        emptyNode = intl.formatMessage(messages.noCustomScope);
     } else if (!results.length) {
         emptyNode = query.trim() ?
             intl.formatMessage(messages.noMatch) :
-            intl.formatMessage(messages.noBlocks);
+            intl.formatMessage(messages.noContent);
     }
+
+    const allCustomSelected = customTypes.length === ALL_CUSTOM_TYPES.length;
 
     return ReactDOM.createPortal((
         <div
@@ -395,10 +384,9 @@ const SkySpotlightSearch = ({intl, onClose}) => {
                 onMouseDown={handleStopMouseDown}
                 role="dialog"
             >
-                <div className={styles.grabber} />
                 <div className={styles.searchRow}>
                     <img
-                        alt="search"
+                        alt=""
                         className={styles.searchIcon}
                         draggable={false}
                         src={searchIcon}
@@ -423,8 +411,66 @@ const SkySpotlightSearch = ({intl, onClose}) => {
                         >
                             {'\u00d7'}
                         </button>
-                    ) : null}
+                    ) : (
+                        <span className={styles.escHint}>{'Esc'}</span>
+                    )}
                 </div>
+
+                <div className={styles.scopeRow}>
+                    {SCOPES.map(option => (
+                        <button
+                            aria-selected={scope === option.id}
+                            className={`${styles.scopeButton} ${
+                                scope === option.id ? styles.scopeButtonActive : ''
+                            }`}
+                            data-scope={option.id}
+                            key={option.id}
+                            onClick={handleScopeClick}
+                            role="tab"
+                            type="button"
+                        >
+                            {option.label}
+                        </button>
+                    ))}
+                </div>
+
+                {scope === 'custom' ? (
+                    <div className={styles.customPanel}>
+                        <div className={styles.customHeader}>
+                            <span>{intl.formatMessage(messages.customTitle)}</span>
+                            <button
+                                className={styles.customToggle}
+                                onClick={handleCustomToggleAll}
+                                type="button"
+                            >
+                                {allCustomSelected ?
+                                    intl.formatMessage(messages.customNone) :
+                                    intl.formatMessage(messages.customAll)}
+                            </button>
+                        </div>
+                        <div className={styles.customGrid}>
+                            {CUSTOM_TYPES.map(option => (
+                                <label
+                                    className={`${styles.customOption} ${
+                                        customTypes.indexOf(option.id) !== -1 ?
+                                            styles.customOptionChecked : ''
+                                    }`}
+                                    key={option.id}
+                                >
+                                    <input
+                                        checked={customTypes.indexOf(option.id) !== -1}
+                                        className={styles.customCheckbox}
+                                        onChange={handleCustomChange}
+                                        type="checkbox"
+                                        value={option.id}
+                                    />
+                                    <span>{option.label}</span>
+                                </label>
+                            ))}
+                        </div>
+                    </div>
+                ) : null}
+
                 <div
                     className={styles.results}
                     onClick={handleListClick}
@@ -432,43 +478,81 @@ const SkySpotlightSearch = ({intl, onClose}) => {
                     ref={listRef}
                     role="presentation"
                 >
-                    {results.length ? (
-                        <div className={styles.sectionLabel}>
-                            {intl.formatMessage(messages.sectionTitle)}
-                        </div>
-                    ) : null}
-                    {results.length ? results.map((item, index) => (
-                        <button
-                            className={`${styles.resultItem} ${
-                                index === activeIndex ? styles.resultItemActive : ''
-                            }`}
-                            data-index={index}
-                            key={item.id}
-                            type="button"
+                    {groups.length ? groups.map(group => (
+                        <div
+                            className={styles.resultGroup}
+                            key={group.kind}
                         >
-                            <span
-                                className={styles.colorDot}
-                                style={{backgroundColor: item.colour}}
-                            />
-                            <span className={styles.resultText}>
-                                {renderHighlighted(item.text, query)}
-                            </span>
-                            {item.type ? (
-                                <span className={styles.resultType}>{item.type}</span>
-                            ) : null}
-                        </button>
+                            <div className={styles.groupHeader}>
+                                <span>{group.label}</span>
+                                <span className={styles.groupCount}>{group.items.length}</span>
+                            </div>
+                            {group.items.map(({item, index}) => (
+                                <button
+                                    className={`${styles.resultItem} ${
+                                        index === activeIndex ? styles.resultItemActive : ''
+                                    }`}
+                                    data-index={index}
+                                    key={item.id}
+                                    onMouseLeave={handleItemLeave}
+                                    type="button"
+                                >
+                                    <span className={styles.resultIcon}>
+                                        {item.thumbnail ? (
+                                            <img
+                                                alt=""
+                                                className={styles.resultThumbnail}
+                                                draggable={false}
+                                                src={item.thumbnail}
+                                            />
+                                        ) : item.kind === 'block' ? (
+                                            <span
+                                                className={styles.blockSwatch}
+                                                style={{backgroundColor: item.colour}}
+                                            />
+                                        ) : (
+                                            <img
+                                                alt=""
+                                                className={styles.kindIcon}
+                                                draggable={false}
+                                                src={KIND_ICONS[item.kind] || filesIcon}
+                                            />
+                                        )}
+                                    </span>
+                                    <span className={styles.resultMain}>
+                                        <span className={styles.resultTitle}>
+                                            {renderHighlighted(item.title, query)}
+                                        </span>
+                                        <span className={styles.resultSubtitle}>
+                                            {item.subtitle}
+                                        </span>
+                                    </span>
+                                    <span className={styles.resultKind}>
+                                        {KIND_LABELS[item.kind] || '结果'}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
                     )) : (
                         <div className={styles.empty}>{emptyNode}</div>
                     )}
                 </div>
+
                 <div className={styles.footer}>
-                    <span>
+                    <span className={styles.footerKeys}>
                         <span className={styles.footerKey}>{'\u2191'}</span>
-                        {' '}
                         <span className={styles.footerKey}>{'\u2193'}</span>
-                        {` ${intl.formatMessage(messages.hint)}`}
+                        {' 选择'}
+                        <span className={styles.footerKey}>{'Enter'}</span>
+                        {' 打开'}
+                        <span className={styles.footerKey}>{'Esc'}</span>
+                        {' 关闭'}
                     </span>
-                    <span>{`${results.length}`}</span>
+                    <span>
+                        {results.length >= MAX_RESULTS ? `${MAX_RESULTS}+` : results.length}
+                        {' '}
+                        {intl.formatMessage(messages.resultCount)}
+                    </span>
                 </div>
             </div>
         </div>
@@ -477,7 +561,32 @@ const SkySpotlightSearch = ({intl, onClose}) => {
 
 SkySpotlightSearch.propTypes = {
     intl: intlShape.isRequired,
-    onClose: PropTypes.func.isRequired
+    vm: PropTypes.shape({
+        runtime: PropTypes.shape({
+            targets: PropTypes.array
+        })
+    }),
+    projectTitle: PropTypes.string,
+    isHome: PropTypes.bool,
+    onClose: PropTypes.func.isRequired,
+    onOpenSprite: PropTypes.func,
+    onOpenImage: PropTypes.func,
+    onOpenAudio: PropTypes.func,
+    onOpenFile: PropTypes.func,
+    onOpenProjectCode: PropTypes.func,
+    onOpenSetting: PropTypes.func
+};
+
+SkySpotlightSearch.defaultProps = {
+    vm: null,
+    projectTitle: '',
+    isHome: false,
+    onOpenSprite: null,
+    onOpenImage: null,
+    onOpenAudio: null,
+    onOpenFile: null,
+    onOpenProjectCode: null,
+    onOpenSetting: null
 };
 
 export default injectIntl(SkySpotlightSearch);

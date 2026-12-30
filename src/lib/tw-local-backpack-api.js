@@ -6,12 +6,24 @@ import {requestPersistentStorage} from './tw-persistent-storage';
 
 // Special constants -- do not change without care.
 const DATABASE_NAME = 'TW_Backpack';
-const DATABASE_VERSION = 1;
 const STORE_NAME = 'backpack';
 
 const idbItemToBackpackItem = item => {
     // convert id to string
     item.id = `${item.id}`;
+
+    // 文件大小：以 IDB 中保存的原始二进制字节数为准，供底部背包栏与文件
+    // 管理器背包列表显示。bodyData 可能是 ArrayBuffer / TypedArray。
+    if (item.bodyData) {
+        item.size = typeof item.bodyData.byteLength === 'number' ?
+            item.bodyData.byteLength : 0;
+    } else if (item.body && typeof item.body === 'string') {
+        // 兼容外部写入的旧数据：没有二进制体时按 base64 长度估算。
+        const padding = item.body.endsWith('==') ? 2 : (item.body.endsWith('=') ? 1 : 0);
+        item.size = Math.max(0, Math.floor((item.body.length * 3) / 4) - padding);
+    } else {
+        item.size = 0;
+    }
 
     if (item.type === 'sound') {
         // For sounds, use the local thumbnail instead of what was stored in the backpack.
@@ -54,6 +66,10 @@ const idbItemToBackpackItem = item => {
     return item;
 };
 
+// 不写死版本号：已有库可能被旧版本/外部脚本升过级，固定版本会直接 VersionError。
+// 首次创建时浏览器按 version 1 触发 onupgradeneeded，后续始终打开当前版本。
+const openRequest = () => indexedDB.open(DATABASE_NAME);
+
 let _db;
 const openDB = () => new Promise((resolve, reject) => {
     if (_db) {
@@ -66,19 +82,47 @@ const openDB = () => new Promise((resolve, reject) => {
         return;
     }
 
-    const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
+    const request = openRequest();
 
     request.onupgradeneeded = event => {
         const db = event.target.result;
-        db.createObjectStore(STORE_NAME, {
-            keyPath: 'id',
-            autoIncrement: true
-        });
+        // 空库或旧库可能已经占用了当前版本号（例如外部脚本直接 open 过），
+        // 补建前先判断，避免 ConstraintError 让背包整体不可用。
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, {
+                keyPath: 'id',
+                autoIncrement: true
+            });
+        }
     };
 
     request.onsuccess = event => {
-        _db = event.target.result;
-        resolve(_db);
+        const db = event.target.result;
+        if (db.objectStoreNames.contains(STORE_NAME)) {
+            _db = db;
+            resolve(_db);
+            return;
+        }
+        // 已存在的空库不会触发 onupgradeneeded，升一级版本把 store 补回来。
+        const nextVersion = db.version + 1;
+        db.close();
+        const retry = indexedDB.open(DATABASE_NAME, nextVersion);
+        retry.onupgradeneeded = upgradeEvent => {
+            const upgraded = upgradeEvent.target.result;
+            if (!upgraded.objectStoreNames.contains(STORE_NAME)) {
+                upgraded.createObjectStore(STORE_NAME, {
+                    keyPath: 'id',
+                    autoIncrement: true
+                });
+            }
+        };
+        retry.onsuccess = retryEvent => {
+            _db = retryEvent.target.result;
+            resolve(_db);
+        };
+        retry.onerror = retryEvent => {
+            reject(new Error(`DB repair error: ${retryEvent.target.error}`));
+        };
     };
 
     request.onerror = event => {

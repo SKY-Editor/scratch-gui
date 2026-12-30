@@ -56,13 +56,15 @@ const ThemeCard = ({
     onClick,
     icon,
     label,
-    extra
+    extra,
+    testId
 }) => (
     <div
         className={classNames(styles.themeCard, {
             [styles.themeCardSelected]: selected,
             [styles.disabled]: disabled
         })}
+        data-testid={testId || undefined}
         // eslint-disable-next-line react/jsx-no-bind
         onClick={onClick}
     >
@@ -82,7 +84,8 @@ ThemeCard.propTypes = {
     icon: PropTypes.node,
     label: PropTypes.node,
     onClick: PropTypes.func,
-    selected: PropTypes.bool
+    selected: PropTypes.bool,
+    testId: PropTypes.string
 };
 
 export {ThemeColorIcon, SquareColorIcon, Check, ThemeCard};

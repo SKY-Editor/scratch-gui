@@ -15,14 +15,6 @@ import {
 import AudioEffects from '../lib/audio/audio-effects.js';
 import SoundEditorComponent from '../components/sound-editor/sound-editor.jsx';
 import AudioBufferPlayer from '../lib/audio/audio-buffer-player.js';
-import MultiTrackPlayer from '../lib/audio/multi-track-player.js';
-import {
-    applyEnvelopeToSamples,
-    computeSpectrumFrames,
-    mixTracksToMono,
-    renderMidiToSamples,
-    exportMidiSMF
-} from '../lib/audio/sky-audio-dsp.js';
 import log from '../lib/log.js';
 
 const UNDO_STACK_SIZE = 99;
@@ -72,27 +64,7 @@ class SoundEditor extends React.Component {
             'handleApplyGain',
             'handleNormalize',
             'handleKeepSelection',
-            'handleSilenceSelection',
-            'handleSetActiveView',
-            'handleEnvelopeChange',
-            'handleApplyEnvelope',
-            'ensureTracks',
-            'ensureSpectrumFrames',
-            'handleTrackAdd',
-            'handleRemoveTrack',
-            'handleMoveTrack',
-            'handleToggleMute',
-            'handleToggleSolo',
-            'handleVolumeChange',
-            'handlePanChange',
-            'updateMultiTrackPlayback',
-            'handleMixerPlay',
-            'handleMixerStop',
-            'stopMultiTrack',
-            'handleCommitMix',
-            'handleNotesChange',
-            'handleRenderNotes',
-            'handleExportMidi'
+            'handleSilenceSelection'
         ]);
         this.state = {
             copyBuffer: null,
@@ -104,13 +76,7 @@ class SoundEditor extends React.Component {
             trimEnd: null,
             zoomStart: 0,
             zoomEnd: 1,
-            previewGainDb: 0,
-            activeView: 'wave', // 'wave' | 'spectrum' | 'pianoroll' | 'mixer'
-            envelope: [{t: 0, value: 1}, {t: 1, value: 1}],
-            tracks: null, // mixer tracks, lazily initialized on first use
-            spectrumFrames: null, // computed lazily for the spectrum view
-            notes: [], // piano-roll notes
-            mixerPlaying: false
+            previewGainDb: 0
         };
 
         this.redoStack = [];
@@ -118,8 +84,6 @@ class SoundEditor extends React.Component {
         this.currentEncodedWav = null; // Cached WAV data for the current buffer state
 
         this.ref = null;
-        this.multiTrackPlayer = null;
-        this.nextTrackId = 2; // Track 1 is created by ensureTracks
     }
     componentDidMount () {
         this.audioBufferPlayer = new AudioBufferPlayer(this.props.samples, this.props.sampleRate);
@@ -136,23 +100,12 @@ class SoundEditor extends React.Component {
                 trimEnd: null,
                 zoomStart: 0,
                 zoomEnd: 1,
-                previewGainDb: 0,
-                activeView: 'wave',
-                envelope: [{t: 0, value: 1}, {t: 1, value: 1}],
-                tracks: null,
-                spectrumFrames: null,
-                notes: [],
-                mixerPlaying: false
+                previewGainDb: 0
             });
-            this.stopMultiTrack();
         }
     }
     componentWillUnmount () {
         this.audioBufferPlayer.stop();
-        if (this.multiTrackPlayer) {
-            this.multiTrackPlayer.stop();
-            this.multiTrackPlayer = null;
-        }
 
         document.removeEventListener('keydown', this.handleKeyPress);
     }
@@ -242,14 +195,6 @@ class SoundEditor extends React.Component {
                 }
                 this.currentEncodedWav = wavBuffer;
                 this.resetState(newSamples, newSampleRate);
-                // Keep track 0 in sync with the committed main buffer, so the
-                // mixer always starts from the latest sound.
-                if (this.state.tracks) {
-                    this.setState({
-                        tracks: this.state.tracks.map((t, i) => (i === 0 ?
-                            {...t, samples: new Float32Array(newSamples)} : t))
-                    });
-                }
                 this.props.vm.updateSoundBuffer(
                     this.props.soundIndex,
                     this.audioBufferPlayer.buffer,
@@ -687,198 +632,6 @@ class SoundEditor extends React.Component {
         }
         this.submitNewSamples(samples, buffer.sampleRate, false);
     }
-    // -----------------------------------------------------------------------
-    // Gandi-style advanced features (advanced style only):
-    // volume envelope / spectrum view / multi-track mixer / piano roll + MIDI
-    // -----------------------------------------------------------------------
-    handleSetActiveView (view) {
-        if (view === 'spectrum') {
-            this.ensureSpectrumFrames();
-        } else if (view === 'mixer' || view === 'pianoroll') {
-            this.ensureTracks();
-        }
-        if (view !== 'mixer' && this.state.mixerPlaying) {
-            this.stopMultiTrack();
-        }
-        this.setState({activeView: view});
-    }
-    // --- Volume envelope ---------------------------------------------------
-    handleEnvelopeChange (envelope) {
-        this.setState({envelope});
-    }
-    handleApplyEnvelope () {
-        const buffer = this.copyCurrentBuffer();
-        // applyEnvelopeToSamples returns a deep copy; the live buffer is never
-        // mutated, and the result goes through the normal undo stack.
-        const samples = applyEnvelopeToSamples(buffer.samples, this.state.envelope);
-        this.submitNewSamples(samples, buffer.sampleRate, false);
-    }
-    // --- Spectrum view -----------------------------------------------------
-    ensureSpectrumFrames () {
-        if (this.state.spectrumFrames) {
-            return this.state.spectrumFrames;
-        }
-        const buffer = this.copyCurrentBuffer();
-        const frames = computeSpectrumFrames(buffer.samples, buffer.sampleRate);
-        this.setState({spectrumFrames: frames});
-        return frames;
-    }
-    // --- Multi-track mixer -------------------------------------------------
-    ensureTracks () {
-        if (this.state.tracks) {
-            return this.state.tracks;
-        }
-        const buffer = this.copyCurrentBuffer();
-        const tracks = [{
-            id: 1,
-            name: 'Track 1',
-            samples: new Float32Array(buffer.samples), // deep copy of the live view
-            sampleRate: buffer.sampleRate,
-            volume: 0.8,
-            pan: 0,
-            muted: false,
-            solo: false
-        }];
-        this.setState({tracks});
-        return tracks;
-    }
-    handleTrackAdd () {
-        const tracks = this.ensureTracks();
-        let maxLen = 1;
-        for (const t of tracks) {
-            if (t.samples && t.samples.length > maxLen) {
-                maxLen = t.samples.length;
-            }
-        }
-        const newTrack = {
-            id: this.nextTrackId++,
-            name: `Track ${tracks.length + 1}`,
-            samples: new Float32Array(maxLen), // silent track
-            sampleRate: tracks[0] ? tracks[0].sampleRate : this.props.sampleRate,
-            volume: 0.8,
-            pan: 0,
-            muted: false,
-            solo: false
-        };
-        this.setState({tracks: [...tracks, newTrack]});
-    }
-    handleRemoveTrack (id) {
-        const tracks = this.state.tracks || [];
-        if (tracks.length <= 1) {
-            return; // Always keep at least one track.
-        }
-        this.setState({tracks: tracks.filter(t => t.id !== id)});
-    }
-    handleMoveTrack (id, dir) {
-        const tracks = (this.state.tracks || []).slice();
-        const index = tracks.findIndex(t => t.id === id);
-        const target = dir === 'up' ? index - 1 : index + 1;
-        if (index < 0 || target < 0 || target >= tracks.length) {
-            return;
-        }
-        const [track] = tracks.splice(index, 1);
-        tracks.splice(target, 0, track);
-        this.setState({tracks});
-        this.updateMultiTrackPlayback(tracks);
-    }
-    handleToggleMute (id) {
-        const tracks = this.ensureTracks().map(t => (t.id === id ? {...t, muted: !t.muted} : t));
-        this.setState({tracks});
-        this.updateMultiTrackPlayback(tracks);
-    }
-    handleToggleSolo (id) {
-        const tracks = this.ensureTracks().map(t => (t.id === id ? {...t, solo: !t.solo} : t));
-        this.setState({tracks});
-        this.updateMultiTrackPlayback(tracks);
-    }
-    handleVolumeChange (id, volume) {
-        const tracks = this.ensureTracks().map(t => (t.id === id ? {...t, volume} : t));
-        this.setState({tracks});
-        this.updateMultiTrackPlayback(tracks);
-    }
-    handlePanChange (id, pan) {
-        const tracks = this.ensureTracks().map(t => (t.id === id ? {...t, pan} : t));
-        this.setState({tracks});
-        this.updateMultiTrackPlayback(tracks);
-    }
-    updateMultiTrackPlayback (tracks) {
-        if (this.multiTrackPlayer && this.state.mixerPlaying) {
-            this.multiTrackPlayer.updateTracks(tracks);
-        }
-    }
-    handleMixerPlay () {
-        const tracks = this.ensureTracks();
-        this.handleStopPlaying(); // Stop single-buffer playback first.
-        if (!this.multiTrackPlayer) {
-            this.multiTrackPlayer = new MultiTrackPlayer(tracks, tracks[0].sampleRate);
-        }
-        this.multiTrackPlayer.play(tracks, () => {}, () => {
-            this.setState({mixerPlaying: false});
-        });
-        this.setState({mixerPlaying: true});
-    }
-    handleMixerStop () {
-        this.stopMultiTrack();
-    }
-    stopMultiTrack () {
-        if (this.multiTrackPlayer) {
-            this.multiTrackPlayer.stop();
-        }
-        this.multiTrackPlayer = null;
-        if (this.state.mixerPlaying) {
-            this.setState({mixerPlaying: false});
-        }
-    }
-    handleCommitMix () {
-        const tracks = this.state.tracks;
-        if (!tracks || tracks.length === 0) {
-            return;
-        }
-        const mixed = mixTracksToMono(tracks);
-        if (!mixed) {
-            return;
-        }
-        const sampleRate = tracks[0].sampleRate;
-        this.stopMultiTrack();
-        // Clear the multi-track state BEFORE submitting, so the track-0 sync in
-        // submitNewSamples does not copy the mix back into a track.
-        this.setState({tracks: null, activeView: 'wave'});
-        this.submitNewSamples(mixed, sampleRate, false);
-    }
-    // --- Piano roll / MIDI -------------------------------------------------
-    handleNotesChange (notes) {
-        this.setState({notes});
-    }
-    handleRenderNotes () {
-        const notes = this.state.notes;
-        if (!notes || notes.length === 0) {
-            return;
-        }
-        const tracks = this.ensureTracks();
-        const sampleRate = tracks[0].sampleRate;
-        // Offline synthesis: oscillator + ADSR into a mono Float32Array that
-        // replaces track 0's samples. No scratch-vm involvement until the user
-        // commits the mix.
-        const samples = renderMidiToSamples(notes, sampleRate);
-        const updated = tracks.map((t, i) => (i === 0 ? {...t, samples} : t));
-        this.setState({tracks: updated});
-    }
-    handleExportMidi () {
-        const notes = this.state.notes;
-        if (!notes || notes.length === 0) {
-            return;
-        }
-        const midiBytes = exportMidiSMF(notes);
-        const blob = new Blob([midiBytes.buffer], {type: 'audio/midi'});
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${this.props.name || 'sound'}.mid`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    }
     render () {
         const {effectTypes} = AudioEffects;
         return (
@@ -904,12 +657,6 @@ class SoundEditor extends React.Component {
                 zoomEnd={this.state.zoomEnd}
                 zoomStart={this.state.zoomStart}
                 previewGainDb={this.state.previewGainDb}
-                activeView={this.state.activeView}
-                envelope={this.state.envelope}
-                spectrumFrames={this.state.spectrumFrames}
-                tracks={this.state.tracks}
-                notes={this.state.notes}
-                mixerPlaying={this.state.mixerPlaying}
                 onChangeName={this.handleChangeName}
                 onContainerClick={this.handleContainerClick}
                 onCopy={this.handleCopy}
@@ -947,22 +694,6 @@ class SoundEditor extends React.Component {
                 onZoomReset={this.handleZoomReset}
                 onZoomToSelection={this.handleZoomToSelection}
                 onZoomSlider={this.handleZoomSlider}
-                onSetActiveView={this.handleSetActiveView}
-                onEnvelopeChange={this.handleEnvelopeChange}
-                onApplyEnvelope={this.handleApplyEnvelope}
-                onTrackAdd={this.handleTrackAdd}
-                onTrackRemove={this.handleRemoveTrack}
-                onTrackMove={this.handleMoveTrack}
-                onToggleMute={this.handleToggleMute}
-                onToggleSolo={this.handleToggleSolo}
-                onVolumeChange={this.handleVolumeChange}
-                onPanChange={this.handlePanChange}
-                onPlayMix={this.handleMixerPlay}
-                onStopMix={this.handleMixerStop}
-                onCommitMix={this.handleCommitMix}
-                onNotesChange={this.handleNotesChange}
-                onRenderNotes={this.handleRenderNotes}
-                onExportMidi={this.handleExportMidi}
             />
         );
     }

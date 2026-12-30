@@ -5,7 +5,7 @@ import {connect} from 'react-redux';
 import {Win11WindowInteractionContext} from '../../Theme/sky-editor/components/win11-window/win11-window.jsx';
 // 主题感知窗口：SKYEditor 主题 → Win11 窗口外壳；TurboWarp 主题 → 官方 Modal 弹窗
 import ThemedWindow from '../tw-themed-window/themed-window.jsx';
-import {PACKAGER_URL, PACKAGER_ORIGIN} from '../../lib/tw-packager-integration-hoc.jsx';
+import {PACKAGER_URL, PACKAGER_ORIGIN, getHostThemeAccent} from '../../lib/tw-packager-integration-hoc.jsx';
 
 // SKY Editor: 打包/解包器窗口
 // 在 SKYEditor 主题下，File 菜单的「Package project」不再新开标签页，
@@ -27,13 +27,39 @@ const PackagerContent = ({themeName, locale}) => {
     const {bringToFront} = useContext(Win11WindowInteractionContext);
     const iframeRef = useRef(null);
     const [iframeLoaded, setIframeLoaded] = useState(false);
+    const [accent, setAccent] = useState(() => getHostThemeAccent());
 
-    // iframe 地址只在首次挂载时确定，先把当前主题/语言作为初始参数带入，避免首屏闪烁；
-    // 之后编辑器切换主题/语言时改用 postMessage 同步，不重设 src（否则 iframe 会重新加载、丢失打包器内部状态）。
-    const src = useMemo(() => (
-        `${PACKAGER_URL}/?import_from=${encodeURIComponent(window.location.origin)}` +
-        `&theme=${encodeURIComponent(themeName)}&locale=${encodeURIComponent(locale)}`
-    ), []); // eslint-disable-line react-hooks/exhaustive-deps
+    // 监听宿主 --sky-accent 变化（切换主题色时同步到 iframe）
+    useEffect(() => {
+        const syncAccent = () => {
+            setAccent(getHostThemeAccent());
+        };
+        syncAccent();
+        let observer = null;
+        if (typeof MutationObserver === 'function') {
+            observer = new MutationObserver(syncAccent);
+            observer.observe(document.documentElement, {
+                attributes: true,
+                attributeFilter: ['style', 'class', 'data-ui-dark', 'data-ui-theme', 'data-sky-theme']
+            });
+        }
+        return () => {
+            if (observer) {
+                observer.disconnect();
+            }
+        };
+    }, []);
+
+    // iframe 地址只在首次挂载时确定，先把当前主题/语言/主题色作为初始参数带入，避免首屏闪烁；
+    // 之后编辑器切换主题/语言/主题色时改用 postMessage 同步，不重设 src（否则 iframe 会重新加载、丢失打包器内部状态）。
+    const src = useMemo(() => {
+        let url = `${PACKAGER_URL}/?import_from=${encodeURIComponent(window.location.origin)}` +
+            `&theme=${encodeURIComponent(themeName)}&locale=${encodeURIComponent(locale)}`;
+        if (accent) {
+            url += `&accent=${encodeURIComponent(accent)}`;
+        }
+        return url;
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         if (!iframeLoaded) {
@@ -47,10 +73,11 @@ const PackagerContent = ({themeName, locale}) => {
             p4: {
                 type: 'editor-sync',
                 theme: themeName,
-                locale: locale
+                locale: locale,
+                accent: accent
             }
         }, PACKAGER_ORIGIN);
-    }, [themeName, locale, iframeLoaded]);
+    }, [themeName, locale, accent, iframeLoaded]);
 
     // iframe 内点击不冒泡到父窗口，需消费 InteractionContext 把窗口置前
     const handleIframeMouseDown = () => {

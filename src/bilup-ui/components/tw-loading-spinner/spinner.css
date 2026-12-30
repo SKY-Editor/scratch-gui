@@ -12,7 +12,11 @@
     height: 64px;
     border-radius: 50%;
     border: 6px solid;
-    border-color: $looks-secondary transparent $looks-secondary transparent;
+    border-color:
+        var(--sky-accent, var(--looks-secondary, #4083fb))
+        transparent
+        var(--sky-accent, var(--looks-secondary, #4083fb))
+        transparent;
     animation: spinner 1.2s linear infinite;
 }
 @keyframes spinner {

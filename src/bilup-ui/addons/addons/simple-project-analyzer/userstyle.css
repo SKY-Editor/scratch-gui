@@ -55,7 +55,6 @@
 [class*="tabs"][class*="vscodeList"] .sa-analyze-button.sa-spa-active,
 [class*="tabs"][class*="vscodeList"] .sa-analyze-button.is-selected {
   background-color: var(--ui-white) !important;
-  box-shadow: inset 3px 0px 0px 0px var(--looks-secondary) !important;
 }
 
 [class*="tabs"][class*="vscodeList"] .sa-analyze-button.sa-spa-active img,

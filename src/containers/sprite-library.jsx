@@ -50,6 +50,7 @@ class SpriteLibrary extends React.PureComponent {
                 tags={spriteTags}
                 title={this.props.intl.formatMessage(messages.libraryTitle)}
                 removedTrademarks
+                skyWindow
                 onItemSelected={this.handleItemSelect}
                 onRequestClose={this.props.onRequestClose}
             />

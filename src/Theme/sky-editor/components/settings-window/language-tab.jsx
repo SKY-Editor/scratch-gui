@@ -13,15 +13,13 @@ import {Check} from './settings-widgets';
 import {SkyDropdownMenu} from '../../../../components/sky-popover/sky-popover.jsx';
 import locales from '@turbowarp/scratch-l10n';
 import check from '../../../../components/menu-bar/check.svg';
-import desktopIcon from '../../../../components/menu-bar/tw-desktop-icon.svg';
 import languageIcon from '../../../../components/language-selector/language-icon.svg';
 
 
 const LanguageTab = ({
     canChangeLanguage,
     currentLocale,
-    onChangeLanguage,
-    onClickDesktopSettings
+    onChangeLanguage
 }) => {
     const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
     const languageMenuRef = useRef(null);
@@ -43,7 +41,10 @@ const LanguageTab = ({
 
     return (
         <div className={styles.windowSettings}>
-            <div className={styles.windowSectionHeader}>
+            <div
+                className={styles.windowSectionHeader}
+                data-settings-anchor="language"
+            >
                 <img
                     className={styles.windowTabIcon}
                     src={languageIcon}
@@ -95,25 +96,6 @@ const LanguageTab = ({
                                                 </SkyDropdownMenu>
                 </div>
             )}
-            {onClickDesktopSettings && (
-                <div
-                    className={styles.windowOption}
-                    onClick={onClickDesktopSettings}
-                >
-                    <img
-                        src={desktopIcon}
-                        draggable={false}
-                        width={24}
-                        height={24}
-                        alt=""
-                    />
-                    <FormattedMessage
-                        defaultMessage="Desktop Settings"
-                        description="Button in menu bar under settings to open desktop app settings"
-                        id="tw.menuBar.desktopSettings"
-                    />
-                </div>
-            )}
         </div>
     );
 };
@@ -121,8 +103,7 @@ const LanguageTab = ({
 LanguageTab.propTypes = {
     canChangeLanguage: PropTypes.bool,
     currentLocale: PropTypes.string,
-    onChangeLanguage: PropTypes.func,
-    onClickDesktopSettings: PropTypes.func
+    onChangeLanguage: PropTypes.func
 };
 
 export {LanguageTab};

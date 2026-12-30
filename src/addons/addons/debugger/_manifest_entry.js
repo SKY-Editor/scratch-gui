@@ -83,6 +83,20 @@ const manifest = {
       "id": "fancy_graphs",
       "type": "boolean",
       "default": false
+    },
+    {
+      "dynamic": true,
+      "name": "Auto-stop previous timer when starting a new timer",
+      "id": "auto_stop_timing",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "dynamic": true,
+      "name": "Show ratio time instead of percent time",
+      "id": "show_ratio_time",
+      "type": "boolean",
+      "default": false
     }
   ],
   "tags": []

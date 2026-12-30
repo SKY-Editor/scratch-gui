@@ -14,6 +14,7 @@ import _asset10 from "!url-loader!./icons/subthread.svg";
 import _asset11 from "!url-loader!./icons/threads.svg";
 import _asset12 from "!url-loader!./icons/warning.svg";
 import _asset13 from "!url-loader!./icons/more.svg";
+import _asset14 from "!url-loader!./icons/timing.svg";
 export const resources = {
   "userscript.js": _js,
   "style.css": _css,
@@ -30,4 +31,5 @@ export const resources = {
   "icons/threads.svg": _asset11,
   "icons/warning.svg": _asset12,
   "icons/more.svg": _asset13,
+  "icons/timing.svg": _asset14,
 };

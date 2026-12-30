@@ -25,13 +25,6 @@ class SimpleDialogComponent extends React.Component {
         };
     }
     
-    componentDidMount () {
-        if (this.inputRef) {
-            this.inputRef.focus();
-            this.inputRef.select();
-        }
-    }
-    
     handleInputChange = e => {
         this.setState({inputValue: e.target.value});
     };
@@ -74,9 +67,6 @@ class SimpleDialogComponent extends React.Component {
 
                     {isPrompt && (
                         <input
-                            ref={ref => {
-                                this.inputRef = ref;
-                            }}
                             className={styles.input}
                             type="text"
                             value={this.state.inputValue}

@@ -1,0 +1,206 @@
+/* 桌面设置页：沿用设置窗口的中性色令牌，强调色只用于选中与焦点。 */
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.intro {
+    margin: 4px 0 16px;
+    color: var(--sk-fg-mute, rgba(255, 255, 255, 0.55));
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.section {
+    margin-bottom: 18px;
+}
+
+.sectionTitle {
+    margin-bottom: 6px;
+    color: var(--sk-fg-strong, #fff);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    opacity: 0.72;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    min-height: 58px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--sk-line, rgba(255, 255, 255, 0.08));
+}
+
+.row:last-child {
+    border-bottom: 0;
+}
+
+.rowCopy {
+    min-width: 0;
+    flex: 1;
+}
+
+.rowLabel {
+    color: var(--sk-fg, rgba(255, 255, 255, 0.86));
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.rowHint {
+    margin-top: 3px;
+    color: var(--sk-fg-mute, rgba(255, 255, 255, 0.48));
+    font-size: 11px;
+    line-height: 1.55;
+}
+
+.selectWrap {
+    position: relative;
+    flex: none;
+    width: 208px;
+}
+
+.selectButton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    height: 34px;
+    padding: 0 10px 0 12px;
+    box-sizing: border-box;
+    border: 1px solid var(--sk-line, rgba(255, 255, 255, 0.1));
+    border-radius: 10px;
+    background: var(--sk-surface, rgba(255, 255, 255, 0.05));
+    color: var(--sk-fg, rgba(255, 255, 255, 0.86));
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.selectButton:hover {
+    background: var(--sk-surface-hover, rgba(255, 255, 255, 0.08));
+}
+
+.selectButton:focus-visible {
+    outline: 2px solid var(--sk-accent-ring, rgba(58, 155, 255, 0.35));
+    outline-offset: 4px;
+}
+
+.selectButtonDisabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.selectValue {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.selectCaret {
+    flex: none;
+    color: var(--sk-fg-mute, rgba(255, 255, 255, 0.5));
+    font-size: 11px;
+    transition: transform 120ms ease;
+}
+
+.selectCaretOpen {
+    transform: rotate(180deg);
+}
+
+.toggleRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    min-height: 54px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--sk-line, rgba(255, 255, 255, 0.08));
+    cursor: pointer;
+}
+
+.toggleRow:last-child {
+    border-bottom: 0;
+}
+
+.toggleDisabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.toggleInput {
+    flex: none;
+    width: 34px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--sk-accent, #3a9bff);
+    cursor: pointer;
+}
+
+.warning {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: color-mix(in srgb, #e81123 10%, transparent);
+    color: color-mix(in srgb, #ff6b7a 80%, var(--sk-fg, #fff));
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.buttonRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.secondaryButton {
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--sk-line, rgba(255, 255, 255, 0.1));
+    border-radius: 9px;
+    background: var(--sk-surface, rgba(255, 255, 255, 0.05));
+    color: var(--sk-fg, rgba(255, 255, 255, 0.86));
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.secondaryButton:hover {
+    background: var(--sk-surface-hover, rgba(255, 255, 255, 0.08));
+}
+
+.secondaryButton:active {
+    background: var(--sk-surface, rgba(255, 255, 255, 0.05));
+}
+
+.secondaryButton:focus-visible {
+    outline: 2px solid var(--sk-accent-ring, rgba(58, 155, 255, 0.35));
+    outline-offset: 2px;
+}
+
+.unavailable {
+    padding: 28px 0;
+    color: var(--sk-fg-mute, rgba(255, 255, 255, 0.55));
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+    .row {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .selectWrap {
+        width: 100%;
+    }
+}

@@ -31,56 +31,41 @@
     box-shadow: none;
 }
 
-/* 子菜单展开动画：与顶栏菜单的展开动画保持同一节奏 */
-.menu-in-popover [class*='submenu'] {
-    animation: skyMenuSubIn 140ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
-}
-
-@keyframes skyMenuSubIn {
-    from {
-        opacity: 0;
-        transform: translateX(-6px);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-/* 子菜单折叠动画：menu.css 用 display 切换，折叠瞬间消失没有过渡。
-   这里在浮层作用域内改为 visibility / opacity / max-height / transform 过渡，
-   展开与折叠都能平滑过渡；不影响浮层外的任何菜单。 */
+/* 子菜单展开动效：与右键菜单一致（120ms ease-out，淡入 + 向下 6px 滑入）。
+   menu.css 用 display 切换，折叠瞬间消失没有过渡；这里在浮层作用域内改为
+   visibility / opacity / max-height / transform 过渡，展开与折叠都能平滑过渡。
+   注意：菜单项类名由 menu.css 的 CSS Modules 生成，不能写成 `.menu-item`
+   （会被本文件的模块作用域改名成另一个 hash），必须用属性子串选择器。 */
 .menu-in-popover [class*='submenu'] {
     display: block;
     visibility: hidden;
     opacity: 0;
     max-height: 0;
-    transform: translateX(-6px);
+    transform: translateY(-6px);
     pointer-events: none;
     transition:
-        opacity 120ms ease,
-        transform 140ms cubic-bezier(0.22, 0.61, 0.36, 1),
+        opacity 120ms ease-out,
+        transform 120ms ease-out,
         max-height 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
         visibility 0s linear 160ms;
 }
 
-.menu-in-popover .menu-item:hover > [class*='submenu'],
-.menu-in-popover .menu-item[class*='expanded'] > [class*='submenu'] {
+.menu-in-popover [class*='menu-item']:hover > [class*='submenu'],
+.menu-in-popover [class*='expanded'] > [class*='submenu'] {
     visibility: visible;
     opacity: 1;
     max-height: 520px;
-    transform: translateX(0);
+    transform: translateY(0);
     pointer-events: auto;
     transition:
-        opacity 120ms ease,
-        transform 140ms cubic-bezier(0.22, 0.61, 0.36, 1),
+        opacity 120ms ease-out,
+        transform 120ms ease-out,
         max-height 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
         visibility 0s;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .menu-in-popover [class*='submenu'] {
-        animation: none;
         transition: none;
     }
 }
@@ -145,8 +130,22 @@
     box-shadow: var(--sky-ctx2-shadow, 0 8px 8px 0 $shadow);
 }
 
-/* 3. 每个菜单项各自成完整圆角矩形：默认态透明、无描边无轮廓 */
-:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) :is(.menu-popover, [class*='submenu']) [class*='menu-item'] {
+/* 3. 每个菜单项各自成完整圆角矩形：默认态透明、无描边无轮廓
+   ── 作用域写法说明（v6，勿改回 :is(.menu-popover, ...)）──────────────
+   本项目 css-loader 为 1.0.1，其内置 postcss-modules-local-by-default 1.2.0
+   （2017 年版）遍历选择器时只处理顶层 class token，不递归进 :is() / :where()
+   内部，因此写在 :is(.menu-popover, ...) 里的 CSS Modules 类名不会加 hash，
+   编译后仍是字面 .menu-popover；而 DOM 类名是 menu-bar-menu_menu-popover__hash，
+   两者永不匹配 → 第 3~8 节对主菜单项整段失效（表现为项为直角、悬停取
+   $ui-black-transparent、分组线仍是 border-top）。第 1 节没坏是因为
+   .menu-popover 写在 :is() 之外，能被正常 scope。
+   修法：浮层根改用属性选择器 [data-sky-popover]（SkyPopover 根节点同时带
+   data-sky-popover / data-sky-popover-variant 与调用方 menu-popover 类，
+   见 components/sky-popover/sky-popover.jsx:247-254），再复合
+   :is([class*='menu-popover'], [class*='submenu']) 限定「只管菜单浮层」。
+   属性选择器不受 modules 作用域影响，:is() 内只放属性/伪类即可安全工作；
+   顺带把特异性从 0,3,1 抬到 0,4,1，压过下方 plain 段 0,4,1 的旧规则。 */
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-item'] {
     background-color: transparent;
     background-image: none;
     background-clip: padding-box;
@@ -159,36 +158,39 @@
 }
 
 /* 4. 相邻菜单项之间留细缝（分割线项另有独立留白，规则在下面覆盖） */
-:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) :is(.menu-popover, [class*='submenu']) [class*='menu-item'] + [class*='menu-item'] {
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-item'] + [class*='menu-item'] {
     margin-top: var(--sky-ctx2-gap, 2px);
 }
 
 /* 5. 只在悬停 / 展开子菜单 / 当前激活时显底色，且不带任何外轮廓 */
-:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) :is(.menu-popover, [class*='submenu']) [class*='menu-item']:is(:hover, [class*='expanded'], [class*='active']) {
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-item']:is(:hover, [class*='expanded'], [class*='active']) {
     background-color: var(--sky-ctx2-hover-bg, $ui-black-transparent);
-    color: var(--sky-ctx2-fg, $menu-bar-foreground);
+    color: var(--sky-ctx2-fg, #1F2430);
     border-color: transparent;
     box-shadow: none;
     outline: none;
 }
 
 /* 6. 禁用项不高亮 */
-:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) :is(.menu-popover, [class*='submenu']) [class*='menu-item']:hover[class*='disabled'],
-:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) :is(.menu-popover, [class*='submenu']) [class*='menu-item'][class*='disabled'] {
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-item']:hover[class*='disabled'],
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-item'][class*='disabled'] {
     background-color: transparent;
 }
 
 /* 7. 分组分割线：去掉横贯整行的 border-top，改为左右内缩 8px、上下各留 5px 的细线 */
-:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) :is(.menu-popover, [class*='submenu']) [class*='menu-section'] {
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-section'] {
     border-top: 0;
     position: relative;
 }
 
-:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) :is(.menu-popover, [class*='submenu']) [class*='menu-section']:not(:first-child) {
-    margin-top: calc(var(--sky-ctx2-divgap, 5px) * 2 + 2px);
+/* 分组留白与右键菜单严格同值：线在 11px 留白区正中（上 5 + 线 1 + 下 5），
+   与右键菜单 --sky-ctx2-divgap 上下各 5px 的排布完全一致；
+   若写成 +2px 会变成「上 6 下 5」，线整体偏下一像素。 */
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-section']:not(:first-child) {
+    margin-top: calc(var(--sky-ctx2-divgap, 5px) * 2 + 1px);
 }
 
-:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) :is(.menu-popover, [class*='submenu']) [class*='menu-section']:not(:first-child)::before {
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-section']:not(:first-child)::before {
     content: '';
     position: absolute;
     top: calc(-1 * (var(--sky-ctx2-divgap, 5px) + 1px));
@@ -197,4 +199,39 @@
     height: 1px;
     background-color: var(--sky-ctx2-line, $ui-black-transparent);
     pointer-events: none;
+}
+
+/* ===== 8.「菜单栏无主题色」模式下也保持右键菜单皮肤（v5.1） =====
+   上面第 1~7 节的选择器都带 .menu-popover 作用域，而本文件上半部分的
+   plain 跟随规则写在 .menu-in-popover 上，特异性更高（html + 属性 + :not +
+   类 + 属性 = 0,4,1，悬停态 0,5,1），会把下拉项的悬停底色刷回
+   $ui-black-transparent、把文字刷成 #1F2430。结果就是浅色界面下
+   「顶栏下拉」与「右键菜单」明明同一主题却不是同一套颜色。
+   本节用同等特异度、位置更靠后的规则把取值重新指回 --sky-ctx2-* 令牌，
+   让 plain / 主题色 × 浅色 / 深色 四种组合都只有一套取值来源。
+   plain 模式仍保留「白底浮层」语义（取同一容器令牌，不另造白色）。 */
+
+:global(html[data-sky-menubar-theme='plain']:not([data-ui-dark='true'])) .menu-popover {
+    background-color: var(--sky-ctx2-outer-bg, $ui-white);
+    color: var(--sky-ctx2-fg, #1F2430);
+    border-color: var(--sky-ctx2-border, $ui-black-transparent);
+}
+
+:global(html[data-sky-menubar-theme='plain']:not([data-ui-dark='true'])) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-item'],
+:global(html[data-sky-menubar-theme='plain']:not([data-ui-dark='true'])) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-section'] {
+    color: var(--sky-ctx2-fg, #1F2430);
+}
+
+:global(html[data-sky-menubar-theme='plain']:not([data-ui-dark='true'])) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-item']:is(:hover, [class*='expanded'], [class*='active']) {
+    background-color: var(--sky-ctx2-hover-bg, $ui-black-transparent);
+    color: var(--sky-ctx2-fg, #1F2430);
+    border-color: transparent;
+    box-shadow: none;
+    outline: none;
+}
+
+/* 8.1 禁用项在 plain 下同样不高亮（特异性高于上一条悬停规则） */
+:global(html[data-sky-menubar-theme='plain']:not([data-ui-dark='true'])) [data-sky-popover]:is([class*='menu-popover'], [class*='submenu']) [class*='menu-item'][class*='disabled']:is(:hover, [class*='expanded'], [class*='active']) {
+    background-color: transparent;
+    cursor: default;
 }

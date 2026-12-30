@@ -1,0 +1,254 @@
+/* 注释 Markdown 编辑器（兼容 AstraEditor 的 tw-comment-markdown-editor）
+ * 按钮放在注释顶栏右上方（删除图标左侧），使用中性色，不占用预览正文区域。 */
+
+.tw-md-toggle-foreign {
+  overflow: hidden;
+}
+
+.tw-md-toggle-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.tw-md-toggle-button {
+  appearance: none;
+  -webkit-appearance: none;
+  pointer-events: auto;
+  margin: 0;
+  padding: 0 9px;
+  height: 22px;
+  min-width: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  background: rgba(255, 255, 255, 0.82);
+  color: #232323;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tw-md-toggle-button:hover {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.34);
+}
+
+.tw-md-toggle-button:active {
+  background: #ececec;
+}
+
+.tw-md-toggle-button:focus-visible {
+  outline: 2px solid #4083fb;
+  outline-offset: 1px;
+}
+
+.tw-md-toggle-button[data-mode="preview"] {
+  background: #2b2b2b;
+  border-color: #2b2b2b;
+  color: #f6f6f6;
+}
+
+.tw-md-toggle-button[data-mode="preview"]:hover {
+  background: #1c1c1c;
+  border-color: #1c1c1c;
+}
+
+.tw-md-toggle-button[data-mode="preview"]:active {
+  background: #3a3a3a;
+}
+
+/* 预览容器：尺寸由脚本与 textarea 对齐，可独立滚动 */
+.tw-md-preview-container {
+  margin: 12px;
+  padding: 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: transparent;
+  color: var(--editorTheme3-commentText, #1f1f1f);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: left;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  user-select: text;
+}
+
+.tw-md-preview-container > :first-child {
+  margin-top: 0;
+}
+
+.tw-md-preview-container > :last-child {
+  margin-bottom: 0;
+}
+
+.tw-md-preview-container p {
+  margin: 0 0 8px;
+}
+
+.tw-md-preview-container h1,
+.tw-md-preview-container h2,
+.tw-md-preview-container h3,
+.tw-md-preview-container h4,
+.tw-md-preview-container h5,
+.tw-md-preview-container h6 {
+  margin: 10px 0 6px;
+  color: inherit;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.tw-md-preview-container h1 {
+  padding-bottom: 4px;
+  font-size: 18px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.tw-md-preview-container h2 {
+  font-size: 16px;
+}
+
+.tw-md-preview-container h3 {
+  font-size: 14.5px;
+}
+
+.tw-md-preview-container h4,
+.tw-md-preview-container h5,
+.tw-md-preview-container h6 {
+  font-size: 13.5px;
+}
+
+.tw-md-preview-container strong {
+  font-weight: 700;
+}
+
+.tw-md-preview-container em {
+  font-style: italic;
+}
+
+.tw-md-preview-container del {
+  text-decoration: line-through;
+}
+
+.tw-md-preview-container a {
+  color: #2f6ad9;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tw-md-preview-container a:hover {
+  color: #1f55bd;
+}
+
+.tw-md-preview-container code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+  font-family: Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace;
+  font-size: 12px;
+}
+
+.tw-md-preview-container pre {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  overflow-x: auto;
+}
+
+.tw-md-preview-container pre code {
+  display: block;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.tw-md-preview-container blockquote {
+  margin: 8px 0;
+  padding: 2px 10px;
+  border-left: 3px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 0 4px 4px 0;
+  color: color-mix(in srgb, currentColor 78%, transparent);
+}
+
+.tw-md-preview-container blockquote > :first-child {
+  margin-top: 0;
+}
+
+.tw-md-preview-container blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.tw-md-preview-container ul,
+.tw-md-preview-container ol {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.tw-md-preview-container li {
+  margin: 2px 0;
+}
+
+.tw-md-preview-container li > p {
+  margin: 0;
+}
+
+.tw-md-preview-container li::marker {
+  color: inherit;
+}
+
+.tw-md-preview-container hr {
+  margin: 10px 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  background: transparent;
+}
+
+.tw-md-preview-container img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 6px 0;
+  border-radius: 4px;
+}
+
+.tw-md-preview-container table {
+  margin: 8px 0;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.tw-md-preview-container th,
+.tw-md-preview-container td {
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  text-align: left;
+}
+
+.tw-md-preview-container th {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-weight: 600;
+}
+
+.tw-md-preview-container input[type="checkbox"] {
+  margin: 0 4px 0 0;
+  vertical-align: middle;
+}

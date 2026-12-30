@@ -229,9 +229,9 @@ class DebuggerWindow extends React.Component {
                 <div
                     className="blp-note"
                     style={{marginBottom: 8}}
-                >{'内存面板展示当前工程占用（估算）。数据来自项目 JSON 与运行时代理，仅供预览。'}</div>
+                >{'内存面板展示当前项目占用（估算）。数据来自项目 JSON 与运行时代理，仅供预览。'}</div>
                 <div className="blp-kv">
-                    <span className="blp-kv-key">{'工程 JSON'}</span><span className="blp-kv-value">{'—（待接入）'}</span>
+                    <span className="blp-kv-key">{'项目 JSON'}</span><span className="blp-kv-value">{'—（待接入）'}</span>
                     <span className="blp-kv-key">{'堆内存'}</span><span className="blp-kv-value">{'—（待接入）'}</span>
                 </div>
             </div>

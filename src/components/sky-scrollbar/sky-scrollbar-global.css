@@ -25,16 +25,18 @@
     /* thumb 最短长度：与自绘组件 MIN_THUMB_HEIGHT / MIN_THUMB_WIDTH 保持一致（32px） */
     --sky-scrollbar-thumb-min: 32px;
     --sky-scrollbar-radius: 999px;
-    /* 颜色：中性灰，深浅底都可见 */
-    /* 轨道底色：浅底只给一层极淡的黑（几乎不可见，仅界定滚动区域） */
-    --sky-scrollbar-track-color: rgba(0, 0, 0, 0.028);
+    /* 颜色：全项目唯一一组中性灰（R=G=B），深浅底共用，只允许调整不透明度。
+       滑块禁止纯黑、禁止纯白，也不允许再引入第二种色系。 */
+    /* 轨道底色：永远完全透明 —— 滚动条不得出现任何与背景不同的实色垫底 */
+    --sky-scrollbar-track-color: transparent;
     --sky-scrollbar-thumb-color: rgba(127, 127, 127, 0.38);
     --sky-scrollbar-thumb-color-hover: rgba(127, 127, 127, 0.58);
     --sky-scrollbar-thumb-color-active: rgba(127, 127, 127, 0.74);
-    /* 浅色容器专用色（白底用黑半透明，比中性灰更干净） */
-    --sky-scrollbar-thumb-color-light: rgba(0, 0, 0, 0.18);
-    --sky-scrollbar-thumb-color-light-hover: rgba(0, 0, 0, 0.32);
-    --sky-scrollbar-thumb-color-light-active: rgba(0, 0, 0, 0.42);
+    /* 兼容别名：历史「浅色容器专用黑滑块」取消，light 标记不再切换色系，
+       一律回落同一组中性灰变量（避免深底复用 light 标记时合成纯黑） */
+    --sky-scrollbar-thumb-color-light: var(--sky-scrollbar-thumb-color);
+    --sky-scrollbar-thumb-color-light-hover: var(--sky-scrollbar-thumb-color-hover);
+    --sky-scrollbar-thumb-color-light-active: var(--sky-scrollbar-thumb-color-active);
     /* 组件态：滚动条与容器右边缘的默认间距 */
     --sky-scrollbar-inset-x: 6px;
     --sky-scrollbar-inset-y: 6px;
@@ -42,24 +44,27 @@
     --sky-scrollbar-transition: width 180ms ease, background-color 180ms ease;
 }/* --------------------------------------------------------------------------
  * 深色底专用配色（data-ui-dark 由 applyUiThemeChrome 写在 <html> 上）
- * 原有中性灰 rgba(127,127,127,.38) 叠在深色卡片上合成后趋近纯黑，
- * 滑块几乎与背景融为一体、辨识度差。这里整体上移一档：
- *   滑块 → 中性灰白（白 34% 叠深底 ≈ #626262，与 #111111 底拉开明度差，
- *          悬停/拖动分别加深到 46% / 58%，保留"越操作越明显"的分层）
- *   轨道 → 5% 白，仅用于界定滚动区域，不抢视觉
- * 浅色底继续沿用 :root 的默认值，浅色容器仍走 [data-sky-scrollbar='light']。
+ * 浅底用 rgba(127,127,127,.38) 叠白底呈浅灰；同一档位直接叠深底会合成近黑、
+ * 与背景融为一体。因此深底只调整「同一组中性灰」的不透明度，不换色系：
+ *   滑块 → 160 灰 55%（叠 #111 底 ≈ #606060，与背景拉开明度差，但绝不发黑），
+ *          悬停/拖动分别升到 68% / 80%，保留"越操作越明显"的分层
+ *   轨道 → 完全透明，深底同样不垫任何底色
+ * 全项目只有这一组中性灰（R=G=B），不存在第二套黑色滑块变量。
  * -------------------------------------------------------------------------- */html[data-ui-theme='sky-editor'][data-ui-dark='true']{
-    --sky-scrollbar-track-color: rgba(255, 255, 255, 0.05);
-    --sky-scrollbar-thumb-color: rgba(255, 255, 255, 0.34);
-    --sky-scrollbar-thumb-color-hover: rgba(255, 255, 255, 0.46);
-    --sky-scrollbar-thumb-color-active: rgba(255, 255, 255, 0.58);
+    /* 深色下轨道底色彻底透明：5% 白在深底上会渲染成一条贯穿窗口右侧的
+       实色灰带（原生滚动条 10px 占位），与内容区割裂；滑块本身就足以
+       界定滚动区域，因此不再垫底色。 */
+    --sky-scrollbar-track-color: transparent;
+    --sky-scrollbar-thumb-color: rgba(160, 160, 160, 0.55);
+    --sky-scrollbar-thumb-color-hover: rgba(160, 160, 160, 0.68);
+    --sky-scrollbar-thumb-color-active: rgba(160, 160, 160, 0.80);
 }/* ==========================================================================
  * L0 原生层：统一静态外观（规范 §2.3.1 的 L0 承诺）
  * ------------------------------------------------------------
  * 所有原生滚动条统一为「4px 半透明细线 + 悬停只加深」，与自绘条共享同一组
  * CSS 变量，静态视觉 100% 一致：透明 border 裁切出 thumb 上下 6px、左右 3px
- * 留白（background-clip: padding-box），轨道只垫一层极淡底色用于界定滚动区域
- * （浅底 rgba(0,0,0,.028) / 深底 rgba(255,255,255,.05)，见上方变量）。
+ * 留白（background-clip: padding-box），轨道恒为完全透明（不垫任何底色，
+ * 深浅两套均不得出现实色灰带，见上方 --sky-scrollbar-track-color 的注释）。
  * 原生层做不到的（按下变粗、180ms 过渡、距边 6px、零占位）是规范 §2.3.1
  * 明示的 L0 能力边界 —— 需要这几项的容器请升级 SkyScrollContainer / SkyScrollbar。
  * 被自绘条接管的容器由组件自动打 data-sky-sb-managed 标记，原生 thumb 退回
@@ -67,9 +72,10 @@
  * ========================================================================== */html[data-ui-theme='sky-editor'] ::-webkit-scrollbar{
     width: var(--sky-scrollbar-track-width);
     height: var(--sky-scrollbar-track-width);
-    /* 轨道底色取变量：浅底极淡黑、深底 5% 白，只用于界定滚动区域，
-       滑块（4px 半透明＋左右 3px 透明留白）始终浮在这层底色之上 */
-    background: var(--sky-scrollbar-track-color);
+    /* 轨道背景固定 transparent：滚动条不得渲染任何实色垫底，
+       否则原生 10px 占位区会出现一条与内容区割裂的灰带。
+       滑块自带左右 3px / 上下 6px 透明留白，视觉边界由滑块自身界定。 */
+    background: transparent;
 }html[data-ui-theme='sky-editor'] ::-webkit-scrollbar-track,
 html[data-ui-theme='sky-editor'] ::-webkit-scrollbar-track-piece,
 html[data-ui-theme='sky-editor'] ::-webkit-scrollbar-corner{
@@ -90,13 +96,10 @@ html[data-ui-theme='sky-editor'] ::-webkit-scrollbar-corner{
     border-width: var(--sky-scrollbar-gap) var(--sky-scrollbar-gap-y) !important;
     min-height: 0;
     min-width: var(--sky-scrollbar-thumb-min);
-}/* 浅色容器：容器加 data-sky-scrollbar="light"（规范 §3.1 公开属性），thumb 转黑色半透明 */html[data-ui-theme='sky-editor'] [data-sky-scrollbar='light']::-webkit-scrollbar-thumb{
-    background-color: var(--sky-scrollbar-thumb-color-light) !important;
-}html[data-ui-theme='sky-editor'] [data-sky-scrollbar='light']::-webkit-scrollbar-thumb:hover{
-    background-color: var(--sky-scrollbar-thumb-color-light-hover) !important;
-}html[data-ui-theme='sky-editor'] [data-sky-scrollbar='light']::-webkit-scrollbar-thumb:active{
-    background-color: var(--sky-scrollbar-thumb-color-light-active) !important;
-}/* ---- 自绘接管的容器（data-sky-sb-managed，SkyScrollbar.attach 打标 / detach 摘除）----
+}/* 浅色容器标记 data-sky-scrollbar="light"（规范 §3.1 公开属性）已不再切换色系：
+ * 历史实现给白底容器用「黑色半透明」滑块（rgba(0,0,0,.18/.32/.42)），
+ * 该标记在深色模式下被窗口标题栏 white 模式复用时会合成纯黑滑块，
+ * 现统一由上方 ::-webkit-scrollbar-thumb 的中性灰变量接管，此处不再定义任何规则。 *//* ---- 自绘接管的容器（data-sky-sb-managed，SkyScrollbar.attach 打标 / detach 摘除）----
  * 原生 thumb 退回透明但保留 10px 占位 → 布局零位移；视觉完全交给组件自绘条，
  * 不会出现「原生 thumb + 自绘 thumb」双条同框；卸载后摘标即恢复 L0 外观。 */html[data-ui-theme='sky-editor'] [data-sky-sb-managed]::-webkit-scrollbar-thumb{
     background-color: transparent !important;
@@ -125,44 +128,43 @@ html[data-ui-theme='sky-editor'] ::-webkit-scrollbar-corner{
    而自绘条是纯 JS 建 DOM，拿不到哈希名。
    ========================================================================== *//* ---- 轨道容器（fixed 悬浮层） ---- */html[data-ui-theme='sky-editor'] [data-sky-sb='track']{
     position: fixed;
-    width: 10px;
+    /* 几何与动画时长一律读变量：由 sky-scrollbar-doc.js 按调用参数下发 */
+    width: var(--sky-scrollbar-track-width, 10px);
     /* 与窗口同级：文档级滚动条属于页面层，必须落在窗口之下（窗口起始 510），
        否则窗口打开后，页面滚动条会浮在所有窗口之上。 */
-    z-index: 400;
+    z-index: var(--sky-doc-scrollbar-z, 400);
     pointer-events: none;
     opacity: 0;
-    transition: opacity 160ms ease;
+    transition: opacity var(--sky-scrollbar-fade, 180ms) ease;
 }html[data-ui-theme='sky-editor'] [data-sky-sb='track'][data-visible='1']{
     opacity: 1;
 }/* ---- thumb ---- */html[data-ui-theme='sky-editor'] [data-sky-sb='thumb']{
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    width: 4px;
-    border-radius: 999px;
+    width: var(--sky-scrollbar-thumb-width, 4px);
+    border-radius: var(--sky-scrollbar-radius, 999px);
     background: var(--sky-scrollbar-thumb-color);
-    transition: width 180ms ease, background-color 180ms ease;
+    transition:
+        width var(--sky-scrollbar-fade, 180ms) ease,
+        background-color var(--sky-scrollbar-fade, 180ms) ease;
     pointer-events: auto;
     will-change: width;
-}/* 视觉 4px，横向命中区左右各外扩 3px（共 10px），与原生条手感一致 */html[data-ui-theme='sky-editor'] [data-sky-sb='thumb']::before{
+}/* 视觉 thumb 宽度之外，横向命中区外扩到整条轨道宽度（与原生条手感一致） */html[data-ui-theme='sky-editor'] [data-sky-sb='thumb']::before{
     content: '';
     position: absolute;
     top: 0;
     bottom: 0;
-    left: -3px;
-    right: -3px;
+    left: calc((var(--sky-scrollbar-thumb-width, 4px) - var(--sky-scrollbar-track-width, 10px)) / 2);
+    right: calc((var(--sky-scrollbar-thumb-width, 4px) - var(--sky-scrollbar-track-width, 10px)) / 2);
 }/* 悬停只加深不变粗 */html[data-ui-theme='sky-editor'] [data-sky-sb='track']:hover [data-sky-sb='thumb']:not([data-active='1']){
     background: var(--sky-scrollbar-thumb-color-hover);
 }/* 按下：变粗到 8px + 更深（宽度过渡 180ms 由上面 transition 驱动） */html[data-ui-theme='sky-editor'] [data-sky-sb='thumb'][data-active='1']{
-    width: 8px;
+    width: var(--sky-scrollbar-thumb-width-active, 8px);
     background: var(--sky-scrollbar-thumb-color-active);
-}/* 浅色底（tone=light 时才用；深色底不加 tone，走上面的中性灰白变量） */html[data-ui-theme='sky-editor'] [data-sky-sb='thumb'][data-tone='light']{
-    background: var(--sky-scrollbar-thumb-color-light);
-}html[data-ui-theme='sky-editor'] [data-sky-sb='track']:hover [data-sky-sb='thumb'][data-tone='light']:not([data-active='1']){
-    background: var(--sky-scrollbar-thumb-color-light-hover);
-}html[data-ui-theme='sky-editor'] [data-sky-sb='thumb'][data-tone='light'][data-active='1']{
-    background: var(--sky-scrollbar-thumb-color-light-active);
-}/* ============================================================
+}/* 自绘层的 tone="light" 变体已整体移除：历史实现此处回落到黑色半透明滑块，
+ * 现自绘 thumb 无论是否有 tone 标记都只走上方同一组中性灰变量，
+ * 不存在「浅色容器黑、深色容器灰」两套色系。 *//* ============================================================
  * 文档级（整页）滚动条 —— 由 sky-scrollbar-doc.js 接管
  * ------------------------------------------------------------
  * 背景：容器级自绘挂载器明确跳过 HTML/BODY，而 Edge/Chromium 的
@@ -181,3 +183,14 @@ html[data-ui-theme='sky-editor'][data-sky-doc-sb='1']::-webkit-scrollbar-track{
 }html[data-ui-theme='sky-editor'][data-sky-doc-pad='1']{
     padding-right: var(--sky-doc-sbw, 0px);
 }
+
+
+/* ==========================================================================
+ * 深色兜底段已移除
+ * --------------------------------------------------------------------------
+ * 原段落的作用是在深色下压制「light 标记带来的黑半透明滑块」。现在 light
+ * 标记本身已不产生黑滑块（变量层统一为中性灰，tone / data-sky-scrollbar='light'
+ * 的上游规则也已删除），兜底失去对象，故整段删除，避免出现两处重复定义。
+ * 需要校验的只有一条不变量：任何主题 / 任何容器下 thumb 色都来自
+ *   --sky-scrollbar-thumb-color(-hover/-active)，轨道背景恒为 transparent。
+ * ========================================================================== */

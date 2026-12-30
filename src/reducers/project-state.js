@@ -11,6 +11,7 @@ const DONE_REMIXING = 'scratch-gui/project-state/DONE_REMIXING';
 const DONE_UPDATING = 'scratch-gui/project-state/DONE_UPDATING';
 const DONE_UPDATING_BEFORE_COPY = 'scratch-gui/project-state/DONE_UPDATING_BEFORE_COPY';
 const DONE_UPDATING_BEFORE_NEW = 'scratch-gui/project-state/DONE_UPDATING_BEFORE_NEW';
+const MARK_SHOWING_WITHOUT_ID = 'scratch-gui/project-state/MARK_SHOWING_WITHOUT_ID';
 const RETURN_TO_SHOWING = 'scratch-gui/project-state/RETURN_TO_SHOWING';
 const SET_PROJECT_ID = 'scratch-gui/project-state/SET_PROJECT_ID';
 const START_AUTO_UPDATING = 'scratch-gui/project-state/START_AUTO_UPDATING';
@@ -203,6 +204,17 @@ const reducer = function (state, action) {
         if (state.loadingState === LoadingState.UPDATING_BEFORE_NEW) {
             return Object.assign({}, state, {
                 loadingState: LoadingState.FETCHING_NEW_DEFAULT,
+                projectId: defaultProjectId
+            });
+        }
+        return state;
+    case MARK_SHOWING_WITHOUT_ID:
+        // SKYEditor：编辑器允许在没有任何项目的情况下停留在首页。
+        // 此时不要把初始状态硬塞成「正在创建新作品」，否则启动会先弹
+        // 一个假的「新建作品」加载层，并触发默认项目下载。
+        if (state.loadingState === LoadingState.NOT_LOADED) {
+            return Object.assign({}, state, {
+                loadingState: LoadingState.SHOWING_WITHOUT_ID,
                 projectId: defaultProjectId
             });
         }
@@ -470,6 +482,16 @@ const setProjectId = id => ({
     projectId: id
 });
 
+/**
+ * SKYEditor：首页启动时没有项目，但编辑器本身是可用状态。
+ * 标记为「显示无 ID 项目」，避免后续新建 / 打开文件流程把启动态误判成
+ * 仍在创建默认作品，也为菜单和上传器提供一致的项目状态。
+ * @returns {object} Redux action
+ */
+const markShowingWithoutId = () => ({
+    type: MARK_SHOWING_WITHOUT_ID
+});
+
 const requestNewProject = needSave => {
     if (needSave) return {type: START_UPDATING_BEFORE_CREATING_NEW};
     return {type: START_FETCHING_NEW};
@@ -530,6 +552,7 @@ export {
     getIsShowingWithoutId,
     getIsUpdating,
     manualUpdateProject,
+    markShowingWithoutId,
     onFetchedProjectData,
     onLoadedProject,
     projectError,

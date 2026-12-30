@@ -25,13 +25,21 @@ import SB3Downloader from '../../containers/sb3-downloader.jsx';
 import DeletionRestorer from '../../containers/deletion-restorer.jsx';
 import TurboMode from '../../containers/turbo-mode.jsx';
 import MenuBarHOC from '../../containers/menu-bar-hoc.jsx';
+import DesktopWindowControls from './desktop-window-controls.jsx';
+import {isFramelessDesktop} from '../../platform/host.js';
 import SettingsMenu from './settings-menu.jsx';
 import SettingsWindow from '../../Theme/sky-editor/components/settings-window/settings-window.jsx';
 import AddonsWindow from '../../Theme/sky-editor/components/addons-window/addons-window.jsx';
 import PackagerWindow from '../packager/packager-window.jsx';
 import ExportWindow from './export-window.jsx';
 import BilupMenuBar from '../../Theme/bilup';
+// SKY：版本管理（Git）与工作区书签，只在 sky-editor 主题下挂载，避免影响 Bilup UI
+import GitWindow from '../../Theme/sky-editor/components/git-window/git-window.jsx';
+import RemoteCoopWindow from '../../Theme/sky-editor/components/remote-coop-window/remote-coop-window.jsx';
+import BookmarkMenu from '../../Theme/sky-editor/components/bookmarks-menu/bookmarks-menu.jsx';
 import {detectMenuBarTheme} from '../../lib/sky-settings-store.js';
+import {openSkyWindow} from '../../lib/sky-window-registry.js';
+import {openSkyMods} from '../../lib/sky-mods.js';
 
 import FramerateChanger from '../../containers/tw-framerate-changer.jsx';
 import ChangeUsername from '../../containers/tw-change-username.jsx';
@@ -85,6 +93,20 @@ import {
     closeErrorsMenu
 } from '../../reducers/menus';
 import {setFileHandle} from '../../reducers/tw.js';
+import {PROJECT_PAGE_HOME, PROJECT_PAGE_PROJECT} from '../../reducers/project-page';
+import {
+    requestNew3dProjectInNewTab,
+    requestNewProjectInCurrentTab,
+    requestNewProjectInNewTab,
+    requestOpenHomeTab,
+    requestOpenPlayerPage
+} from '../../lib/project-tabs-events.js';
+import {openFeedback} from '../../lib/sky-feedback.js';
+import {
+    peekTabSession,
+    requestOpenTab,
+    selectActiveProjectTab
+} from '../../lib/sky-tab-session.js';
 
 import collectMetadata from '../../lib/collect-metadata';
 
@@ -100,6 +122,7 @@ import editIcon from './icon--edit.svg';
 import addonsIcon from './addons.svg';
 import errorIcon from './tw-error.svg';
 import advancedIcon from './tw-advanced.svg';
+import toolsIcon from './sky-tools.svg';
 
 import ninetiesLogo from './nineties_logo.svg';
 import catLogo from './cat_logo.svg';
@@ -214,13 +237,38 @@ class MenuBar extends React.Component {
         this.state = {
             settingsWindowOpen: false,
             settingsWindowTab: 'settings',
+            // 深链目标设置项锚点（设置窗口打开后滚动并高亮对应 data-settings-anchor）
+            settingsWindowAnchor: '',
+            // 每次从外部深链到设置页都递增；窗口已经打开且停在别的页面时，
+            // 仅改 defaultTab 可能前后相同，无法触发 componentDidUpdate。
+            settingsWindowRequest: 0,
             addonsWindowOpen: false,
             packagerWindowOpen: false,
-            exportWindowOpen: false
+            exportWindowOpen: false,
+            toolsMenuOpen: false,
+            gitWindowOpen: false,
+            remoteCoopWindowOpen: false,
+            newProjectMenuOpen: false
+        };
+        this.menuBarRef = React.createRef();
+        this.menuMotionAnimations = [];
+        // 上一次动画结束后的顶栏各控件位置，作为下次切页 FLIP 的「before」。
+        // 避免在 React 提交阶段同步读取 getBoundingClientRect 强制整窗布局。
+        this.menuLayoutCache = null;
+        this.handleMenuResize = () => {
+            this.menuLayoutCache = null;
         };
         bindAll(this, [
             'handleClickSeeInside',
             'handleClickNew',
+            'handleClickNewInCurrentTab',
+            'handleClickNewInNewTab',
+            'handleClickNew3dInNewTab',
+            'handleOpenNewProjectMenu',
+            'handleScheduleCloseNewProjectMenu',
+            'handleOpenFileMenu',
+            'handleCloseFileMenu',
+            'handleClickOpenHome',
             'handleClickNewWindow',
             'handleClickRemix',
             'handleClickSave',
@@ -235,6 +283,8 @@ class MenuBar extends React.Component {
             'handleRestoreOption',
             'handleOpenSettingsWindow',
             'handleCloseSettingsWindow',
+            'handleSkyOpenSettings',
+            'handleSkyLocateControl',
             'handleClickAdvanced',
             'handleOpenAddonsWindow',
             'handleCloseAddonsWindow',
@@ -243,15 +293,187 @@ class MenuBar extends React.Component {
             'handleClosePackagerWindow',
             'handleOpenExportWindow',
             'handleCloseExportWindow',
+            'handleOpenToolsMenu',
+            'handleCloseToolsMenu',
+            'handleOpenGitWindow',
+            'handleCloseGitWindow',
+            'handleOpenRemoteCoopWindow',
+            'handleCloseRemoteCoopWindow',
+            'handleOpenMusicPlayer',
             'getSaveToComputerHandler',
             'restoreOptionMessage'
         ]);
     }
     componentDidMount () {
         document.addEventListener('keydown', this.handleKeyPress);
+        document.addEventListener('sky-open-settings', this.handleSkyOpenSettings);
+        document.addEventListener('sky-locate-control', this.handleSkyLocateControl);
+        window.addEventListener('resize', this.handleMenuResize);
     }
     componentWillUnmount () {
+        window.removeEventListener('resize', this.handleMenuResize);
         document.removeEventListener('keydown', this.handleKeyPress);
+        document.removeEventListener('sky-open-settings', this.handleSkyOpenSettings);
+        document.removeEventListener('sky-locate-control', this.handleSkyLocateControl);
+        if (this._skyLocateTimer) clearTimeout(this._skyLocateTimer);
+        if (this._skyLocateEl && this._skyLocateEl.style) {
+            this._skyLocateEl.style.boxShadow = '';
+            this._skyLocateEl.style.borderRadius = '';
+            this._skyLocateEl.style.transition = '';
+        }
+        clearTimeout(this.newProjectMenuTimer);
+        this.cancelMenuMotion();
+    }
+    /**
+     * 在 DOM 提交前记下顶栏当前各控件的布局位置。
+     * FLIP 只对这些位置差做 transform/opacity 动画，不再逐帧过渡 max-width / margin。
+     */
+    getSnapshotBeforeUpdate (prevProps) {
+        if (typeof window === 'undefined') return null;
+        const wasTitleHidden = prevProps.uiTheme === 'sky-editor' &&
+            prevProps.activePage !== PROJECT_PAGE_PROJECT;
+        const isTitleHidden = this.props.uiTheme === 'sky-editor' &&
+            this.props.activePage !== PROJECT_PAGE_PROJECT;
+        const wasCommunityHidden = prevProps.enableCommunity && (
+            prevProps.activePage !== PROJECT_PAGE_PROJECT);
+        const isCommunityHidden = this.props.enableCommunity && (
+            this.props.activePage !== PROJECT_PAGE_PROJECT);
+        const pageChanged = prevProps.activePage !== this.props.activePage;
+        if (!pageChanged && wasTitleHidden === isTitleHidden &&
+            wasCommunityHidden === isCommunityHidden) {
+            return null;
+        }
+        const elements = this.getMenuMotionElements();
+        if (!elements.length) return null;
+        let items = this.menuLayoutCache;
+        if (!items || items.length !== elements.length ||
+            !items.every((item, index) => item.key === elements[index].key)) {
+            items = elements.map(({key, element}) => {
+                const rect = element.getBoundingClientRect();
+                return {key, left: rect.left, top: rect.top};
+            });
+        }
+        return {
+            items: items.map(({key, left, top}) => ({key, left, top})),
+            titleRevealing: wasTitleHidden && !isTitleHidden,
+            communityRevealing: wasCommunityHidden && !isCommunityHidden
+        };
+    }
+    componentDidUpdate (prevProps, prevState, snapshot) {
+        this.playMenuMotion(snapshot);
+        // 文件菜单关闭时收起「新建」二级菜单，避免下次打开时残留展开态
+        if (prevProps.fileMenuOpen && !this.props.fileMenuOpen && this.state.newProjectMenuOpen) {
+            clearTimeout(this.newProjectMenuTimer);
+            this.setState({newProjectMenuOpen: false});
+        }
+    }
+    getMenuMotionElements () {
+        const root = this.menuBarRef.current;
+        if (!root) return [];
+        const mainMenu = root.querySelector(`.${styles.mainMenu}`);
+        if (!mainMenu) return [];
+        return Array.from(mainMenu.children).map((element, index) => {
+            let key;
+            if (element.hasAttribute('data-project-title-slot')) {
+                key = 'title';
+            } else if (element.hasAttribute('data-community-button')) {
+                key = 'community';
+            } else if (element.dataset.skyMenuKey) {
+                key = element.dataset.skyMenuKey;
+            } else {
+                key = `item-${index}`;
+            }
+            return {key, element};
+        });
+    }
+    getMenuMotionEntries () {
+        return this.getMenuMotionElements().map(({key, element}) => {
+            const rect = element.getBoundingClientRect();
+            return {key, element, rect: {left: rect.left, top: rect.top}};
+        });
+    }
+    cancelMenuMotion () {
+        if (!this.menuMotionAnimations) return;
+        this.menuMotionAnimations.forEach(animation => {
+            try {
+                animation.cancel();
+            } catch (e) {
+                // 已结束的动画取消失败可以忽略
+            }
+        });
+        this.menuMotionAnimations = [];
+    }
+    playMenuMotion (snapshot) {
+        if (!snapshot || typeof window === 'undefined') return;
+        if (typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        this.cancelMenuMotion();
+        const oldRects = new Map(snapshot.items.map(item => [item.key, item]));
+        const entries = this.getMenuMotionEntries();
+        this.menuLayoutCache = entries.map(({key, rect}) => ({
+            key,
+            left: rect.left,
+            top: rect.top
+        }));
+        entries.forEach(({key, element, rect}) => {
+            const oldRect = oldRects.get(key);
+            if (!oldRect) return;
+            if (key === 'title' || key === 'community') {
+                const revealing = key === 'title' ? snapshot.titleRevealing : snapshot.communityRevealing;
+                if (!revealing) return;
+                const offset = key === 'title' ? -6 : 6;
+                const animation = element.animate([
+                    {opacity: 0, transform: `translate3d(${offset}px, 0, 0)`},
+                    {opacity: 1, transform: 'translate3d(0, 0, 0)'}
+                ], {
+                    duration: 220,
+                    delay: 60,
+                    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                    fill: 'backwards'
+                });
+                this.menuMotionAnimations.push(animation);
+                return;
+            }
+            const dx = oldRect.left - rect.left;
+            const dy = oldRect.top - rect.top;
+            if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+            const animation = element.animate([
+                {transform: `translate3d(${dx}px, ${dy}px, 0)`},
+                {transform: 'translate3d(0, 0, 0)'}
+            ], {
+                duration: 280,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+            });
+            this.menuMotionAnimations.push(animation);
+        });
+    }
+    /** 打开文件菜单前先收起「新建」二级菜单，避免上次状态残留 */
+    handleOpenFileMenu () {
+        clearTimeout(this.newProjectMenuTimer);
+        if (this.state.newProjectMenuOpen) this.setState({newProjectMenuOpen: false});
+        this.props.onClickFile();
+    }
+    /** 关闭文件菜单时同步收起二级菜单，别让它在退场动画里继续挂着 */
+    handleCloseFileMenu () {
+        clearTimeout(this.newProjectMenuTimer);
+        if (this.state.newProjectMenuOpen) this.setState({newProjectMenuOpen: false});
+        this.props.onRequestCloseFile();
+    }
+    /** 悬停 / 点击「新建」：向右展开二级菜单（不走子菜单组件，避免被弹层裁剪） */
+    handleOpenNewProjectMenu () {
+        clearTimeout(this.newProjectMenuTimer);
+        if (!this.state.newProjectMenuOpen) this.setState({newProjectMenuOpen: true});
+    }
+    /** 鼠标离开「新建」及其二级菜单后延时收起，留出斜向移动的容错时间 */
+    handleScheduleCloseNewProjectMenu () {
+        clearTimeout(this.newProjectMenuTimer);
+        this.newProjectMenuTimer = setTimeout(() => {
+            this.setState({newProjectMenuOpen: false});
+        }, 180);
+    }
+    handleClickOpenHome () {
+        this.props.onRequestCloseFile();
+        requestOpenHomeTab();
     }
     handleClickNew () {
         // if the project is dirty, and user owns the project, we will autosave.
@@ -271,6 +493,20 @@ class MenuBar extends React.Component {
     handleClickNewWindow () {
         this.props.onClickNewWindow();
         this.props.onRequestCloseFile();
+    }
+    // SKY 皮肤：新建作品落到标签栏，由 ProjectTabsContainer 负责换入默认作品
+    handleClickNewInCurrentTab () {
+        this.props.onRequestCloseFile();
+        requestNewProjectInCurrentTab();
+    }
+    handleClickNewInNewTab () {
+        this.props.onRequestCloseFile();
+        requestNewProjectInNewTab();
+    }
+    // SKY: 3D 项目（测试阶段）单独一个入口，不影响原来的新建行为
+    handleClickNew3dInNewTab () {
+        this.props.onRequestCloseFile();
+        requestNew3dProjectInNewTab();
     }
     handleClickRemix () {
         this.props.onClickRemix();
@@ -298,23 +534,72 @@ class MenuBar extends React.Component {
         this.props.onClickDesktopSettings();
         this.props.onRequestCloseSettings();
     }
-    handleOpenSettingsWindow (tab) {
-        this.setState({
+    handleOpenSettingsWindow (tab, anchor) {
+        const nextTab = tab || 'settings';
+        // 深链目标页每次都写回 state 并递增 request：窗口已打开但用户手动
+        // 切到过别的页时，仅比较 defaultTab 无法把页面切回来。
+        this.setState(previous => ({
             settingsWindowOpen: true,
-            settingsWindowTab: tab
-        });
+            settingsWindowTab: nextTab,
+            settingsWindowAnchor: anchor || '',
+            settingsWindowRequest: previous.settingsWindowRequest + 1
+        }));
+        openSkyWindow('settingsWindow');
     }
     handleCloseSettingsWindow () {
         this.setState({settingsWindowOpen: false});
     }
+    // 搜索弹窗 / Agent 功能卡片的设置深链通过 document 事件传到这里：
+    // 打开设置窗口并切到对应 tab；窗口已打开时也会同步页面并置顶。
+    handleSkyOpenSettings (event) {
+        const detail = (event && event.detail) || {};
+        this.handleOpenSettingsWindow(detail.tab || 'settings', detail.anchor || '');
+    }
+    // 「在 菜单栏 中打开」：定位并短暂高亮编辑器顶栏里真实的功能入口按钮
+    handleSkyLocateControl (event) {
+        const detail = (event && event.detail) || {};
+        const controlId = detail.controlId;
+        if (!controlId) return;
+        let el = null;
+        try {
+            const safe = String(controlId).replace(/"/g, '\\"');
+            el = document.querySelector(`[data-sky-agent-control="${safe}"]`);
+        } catch (e) {
+            el = null;
+        }
+        if (!el) return;
+        if (typeof el.scrollIntoView === 'function') {
+            el.scrollIntoView({behavior: 'smooth', block: 'nearest', inline: 'center'});
+        }
+        if (this._skyLocateTimer) clearTimeout(this._skyLocateTimer);
+        if (this._skyLocateEl && this._skyLocateEl !== el && this._skyLocateEl.style) {
+            this._skyLocateEl.style.boxShadow = '';
+            this._skyLocateEl.style.borderRadius = '';
+            this._skyLocateEl.style.transition = '';
+        }
+        this._skyLocateEl = el;
+        if (el.style) {
+            el.style.transition = 'box-shadow 0.2s ease';
+            el.style.boxShadow = '0 0 0 2px #4083fb, 0 0 0 5px rgba(64, 131, 251, 0.2)';
+            el.style.borderRadius = '8px';
+        }
+        this._skyLocateTimer = setTimeout(() => {
+            if (el.style) {
+                el.style.boxShadow = '';
+                el.style.borderRadius = '';
+                el.style.transition = '';
+            }
+            if (this._skyLocateEl === el) this._skyLocateEl = null;
+        }, 2200);
+    }
     handleOpenAddonsWindow () {
-        this.setState({addonsWindowOpen: true});
+        openSkyWindow('addonsWindow', () => this.setState({addonsWindowOpen: true}));
     }
     handleCloseAddonsWindow () {
         this.setState({addonsWindowOpen: false});
     }
     handleOpenPackagerWindow () {
-        this.setState({packagerWindowOpen: true});
+        openSkyWindow('packager', () => this.setState({packagerWindowOpen: true}));
     }
     handleClosePackagerWindow () {
         this.setState({packagerWindowOpen: false});
@@ -322,16 +607,43 @@ class MenuBar extends React.Component {
     handleOpenExportWindow () {
         // 统一导出窗口：所有「导出 / 另存为 / 保存到电脑」入口都收敛到这里，
         // 由用户在窗口里选择 .sb3 / .star / .rj 后再落盘。
-        this.setState({exportWindowOpen: true});
+        openSkyWindow('exportWindow', () => this.setState({exportWindowOpen: true}));
         this.props.onRequestCloseFile();
     }
     handleCloseExportWindow () {
         this.setState({exportWindowOpen: false});
     }
+    handleOpenToolsMenu () {
+        this.setState({toolsMenuOpen: true});
+    }
+    handleCloseToolsMenu () {
+        this.setState({toolsMenuOpen: false});
+    }
+    handleOpenGitWindow () {
+        this.setState({toolsMenuOpen: false});
+        openSkyWindow('gitWindow', () => this.setState({gitWindowOpen: true}));
+    }
+    handleCloseGitWindow () {
+        this.setState({gitWindowOpen: false});
+    }
+    handleOpenRemoteCoopWindow () {
+        // 协作面板本身由 remote-cooperation addon 提供，窗口只负责换容器；
+        // 关窗口不会断开房间，连接状态由 addon 自己维护。
+        this.setState({toolsMenuOpen: false});
+        openSkyWindow('remoteCoopWindow', () => this.setState({remoteCoopWindowOpen: true}));
+    }
+    handleCloseRemoteCoopWindow () {
+        this.setState({remoteCoopWindowOpen: false});
+    }
+    handleOpenMusicPlayer () {
+        // 音乐窗口的 open 状态在 Redux 里；已打开时统一恢复并置顶。
+        openSkyWindow('music-player', () => this.props.openMusicPlayer());
+    }
     handleClickAddons () {
         if (this.props.uiTheme === 'sky-editor') {
             this.props.onRequestCloseEdit();
-            this.handleOpenAddonsWindow();
+            // SKYEditor：顶栏「插件」统一打开 SKY Mods 的插件库页签
+            openSkyMods({tab: 'addons'});
         } else {
             this.props.onClickAddonSettings();
         }
@@ -345,16 +657,18 @@ class MenuBar extends React.Component {
         }
     }
     handleClickRestorePoints () {
-        this.props.onClickRestorePoints();
+        // 还原点窗口可能已被最小化或压在其它窗口后面；从“文件 > 还原点”
+        // 再次进入时统一恢复并置顶，而不是重复打开。
+        openSkyWindow('restore-points', () => this.props.onClickRestorePoints());
         this.props.onRequestCloseFile();
     }
-    handleClickSeeCommunity (waitForUpdate) {
+    handleClickSeeCommunity () {
+        // SKY：不再走「同文档跳转 + 选项目」的老流程，只把「查看作品页面」交给标签栏容器——
+        // 它会先存下整套标签页会话再跳转，作品页里「转到源代码」回来时标签还在。
         if (this.props.shouldSaveBeforeTransition()) {
-            this.props.autoUpdateProject(); // save before transitioning to project page
-            waitForUpdate(true); // queue the transition to project page
-        } else {
-            waitForUpdate(false); // immediately transition to project page
+            this.props.autoUpdateProject(); // 顺手保存当前作品
         }
+        requestOpenPlayerPage();
     }
     handleClickShare (waitForUpdate) {
         if (!this.props.isShared) {
@@ -405,14 +719,28 @@ class MenuBar extends React.Component {
             this.props.onRequestCloseEdit();
         };
     }
+    handleSaveShortcut () {
+        // 首页没有可保存的作品：快捷键直接吞掉，不打开保存弹窗，也不写任何文件。
+        if (this.props.activePage === PROJECT_PAGE_HOME) return;
+        // Ctrl+S 与右上角保存入口保持一致：还没绑定本地文件时先打开保存弹窗，
+        // 已绑定文件时直接覆盖保存，避免每按一次快捷键都多走一步。
+        if (this.props.canSaveProject === false) return;
+        if (this.props.fileHandle) {
+            this.props.handleSaveProject();
+            return;
+        }
+        this.handleOpenExportWindow();
+    }
     handleKeyPress (event) {
         const modifier = bowser.mac ? event.metaKey : event.ctrlKey;
-        if (modifier) {
+        if (modifier && event.key) {
             if (event.key.toLowerCase() === 's') {
-                this.props.handleSaveProject();
-                event.preventDefault();    
+                if (!event.repeat) {
+                    this.handleSaveShortcut();
+                }
+                event.preventDefault();
             } else if (event.key.toLowerCase() === 'o') {
-                event.preventDefault();    
+                event.preventDefault();
                 this.props.onStartSelectingFileUpload();
             }
         }
@@ -457,6 +785,22 @@ class MenuBar extends React.Component {
         }
     }
     handleClickSeeInside () {
+        // SKYEditor：作品页是独立文档（index.html），「转到源代码」不能只在
+        // 当前首页文档里切 Redux 的 isPlayerOnly（那会变成从空白编辑器首页起步，
+        // 标签页会话和作品都丢失）；应回到 editor.html，由标签栏容器按会话恢复。
+        if (this.props.uiTheme === 'sky-editor' && this.props.isPlayerOnly) {
+            const editorUrl = `${process.env.ROOT || ''}editor.html`;
+            peekTabSession().then(record => {
+                const activeProject = selectActiveProjectTab(record);
+                if (activeProject && activeProject.id) {
+                    requestOpenTab(activeProject.id);
+                }
+                window.location.assign(editorUrl);
+            }).catch(() => {
+                window.location.assign(editorUrl);
+            });
+            return;
+        }
         this.props.onClickSeeInside();
     }
     buildAboutMenu (onClickAbout) {
@@ -509,6 +853,15 @@ class MenuBar extends React.Component {
         };
     }
     render () {
+        // 首页没有可保存的作品：文件菜单和右上角保存入口都不显示。
+        const isHomePage = this.props.activePage === PROJECT_PAGE_HOME;
+        // 首页始终不显示；项目页直接恢复可见，由 WAAPI FLIP 负责展开动画。
+        const hideProjectTitle = this.props.uiTheme === 'sky-editor' &&
+            this.props.activePage !== PROJECT_PAGE_PROJECT;
+        // 「查看作品页面」只在作品页显示，首页时收起并隐藏。
+        const hideCommunityButton = this.props.enableCommunity && (
+            this.props.activePage !== PROJECT_PAGE_PROJECT
+        );
         const saveNowMessage = (
             <FormattedMessage
                 defaultMessage="Save now"
@@ -554,6 +907,7 @@ class MenuBar extends React.Component {
         const aboutButton = this.buildAboutMenu(this.props.onClickAbout);
         const menuBar = (
             <Box
+                componentRef={this.menuBarRef}
                 // 顶栏图标（单色 SVG）按背景明暗自适应：深底转白、浅底转黑
                 data-sky-icon-adaptive-root=""
                 className={classNames(
@@ -561,12 +915,19 @@ class MenuBar extends React.Component {
                     styles.menuBar,
                     {
                         [styles.skyEditorCentered]: this.props.uiTheme === 'sky-editor' &&
-                            this.props.menuBarPosition === 'center'
+                            this.props.menuBarPosition === 'center',
+                        [styles.desktopTitlebar]: isFramelessDesktop()
                     }
                 )}
             >
-                <div className={styles.mainMenu}>
-                    <div className={styles.fileGroup}>
+                <div
+                    className={styles.mainMenu}
+                    data-sky-menu-key="main-menu"
+                >
+                    <div
+                        className={styles.fileGroup}
+                        data-sky-menu-key="file-group"
+                    >
                         {this.props.errors.length > 0 && <div>
                             <MenuLabel
                                 open={this.props.errorsMenuOpen}
@@ -591,20 +952,20 @@ class MenuBar extends React.Component {
                                     place={this.props.isRtl ? 'left' : 'right'}
                                 >
                                     <MenuSection>
-                                        <MenuItemLink href="https://scratch.mit.edu/users/GarboMuffin/#comments">
+                                        <MenuItem onClick={openFeedback}>
                                             <FormattedMessage
                                                 defaultMessage="Some scripts encountered errors."
                                                 description="Link in error menu"
                                                 id="tw.menuBar.reportError1"
                                             />
-                                        </MenuItemLink>
-                                        <MenuItemLink href="https://scratch.mit.edu/users/GarboMuffin/#comments">
+                                        </MenuItem>
+                                        <MenuItem onClick={openFeedback}>
                                             <FormattedMessage
                                                 defaultMessage="This is a bug. Please report it."
                                                 description="Link in error menu"
                                                 id="tw.menuBar.reportError2"
                                             />
-                                        </MenuItemLink>
+                                        </MenuItem>
                                     </MenuSection>
                                     <MenuSection>
                                         {this.props.errors.map(({id, sprite, error}) => (
@@ -641,8 +1002,8 @@ class MenuBar extends React.Component {
                         {(this.props.canManageFiles) && (
                             <MenuLabel
                                 open={this.props.fileMenuOpen}
-                                onOpen={this.props.onClickFile}
-                                onClose={this.props.onRequestCloseFile}
+                                onOpen={this.handleOpenFileMenu}
+                                onClose={this.handleCloseFileMenu}
                             >
                                 <img
                                     src={fileIcon}
@@ -668,12 +1029,97 @@ class MenuBar extends React.Component {
                                     open={this.props.fileMenuOpen}
                                     place={this.props.isRtl ? 'left' : 'right'}
                                 >
-                                    <MenuItem
-                                        isRtl={this.props.isRtl}
-                                        onClick={this.handleClickNew}
-                                    >
-                                        {newProjectMessage}
-                                    </MenuItem>
+                                    {this.props.uiTheme === 'sky-editor' ? (
+                                        <React.Fragment>
+                                            <div
+                                                className={styles.newProjectFlyoutHost}
+                                                onMouseEnter={this.handleOpenNewProjectMenu}
+                                                onMouseOver={this.handleOpenNewProjectMenu}
+                                                onMouseLeave={this.handleScheduleCloseNewProjectMenu}
+                                            >
+                                                <MenuItem onClick={this.handleOpenNewProjectMenu}>
+                                                    {'新建'}
+                                                    <span className={styles.newProjectCaret}>{'▸'}</span>
+                                                </MenuItem>
+                                                {this.state.newProjectMenuOpen ? (
+                                                    <div
+                                                        className={styles.newProjectFlyout}
+                                                        role="menu"
+                                                        onMouseEnter={this.handleOpenNewProjectMenu}
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            role="menuitem"
+                                                            className={styles.newProjectFlyoutItem}
+                                                            onClick={this.handleClickNewInNewTab}
+                                                        >
+                                                            <span
+                                                                className={styles.newProjectFlyoutTitle}
+                                                            >
+                                                                {'新建作品'}
+                                                            </span>
+                                                            <span
+                                                                className={styles.newProjectFlyoutHint}
+                                                            >
+                                                                {'保留当前作品，新建一个 Scratch 项目'}
+                                                            </span>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            role="menuitem"
+                                                            className={styles.newProjectFlyoutItem}
+                                                            onClick={this.handleClickNewInCurrentTab}
+                                                        >
+                                                            <span
+                                                                className={styles.newProjectFlyoutTitle}
+                                                            >
+                                                                {'覆盖当前作品'}
+                                                            </span>
+                                                            <span
+                                                                className={styles.newProjectFlyoutHint}
+                                                            >
+                                                                {'用同格式的项目替换当前标签页里的作品'}
+                                                            </span>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            role="menuitem"
+                                                            className={styles.newProjectFlyoutItem}
+                                                            onClick={this.handleClickNew3dInNewTab}
+                                                        >
+                                                            <span
+                                                                className={styles.newProjectFlyoutTitle}
+                                                            >
+                                                                {'新建 3D 项目'}
+                                                                <span
+                                                                    className={
+                                                                        styles.newProjectFlyoutBadge
+                                                                    }
+                                                                >
+                                                                    {'测试'}
+                                                                </span>
+                                                            </span>
+                                                            <span
+                                                                className={styles.newProjectFlyoutHint}
+                                                            >
+                                                                {'带 3D 视口与「3D 空间」积木'}
+                                                            </span>
+                                                        </button>
+                                                    </div>
+                                                ) : null}
+                                            </div>
+                                            <MenuItem onClick={this.handleClickOpenHome}>
+                                                {'打开首页'}
+                                            </MenuItem>
+                                        </React.Fragment>
+                                    ) : (
+                                        <MenuItem
+                                            isRtl={this.props.isRtl}
+                                            onClick={this.handleClickNew}
+                                        >
+                                            {newProjectMessage}
+                                        </MenuItem>
+                                    )}
                                     {this.props.onClickNewWindow && (
                                         <MenuItem
                                             isRtl={this.props.isRtl}
@@ -689,12 +1135,12 @@ class MenuBar extends React.Component {
                                     )}
                                     {(this.props.canSave || this.props.canCreateCopy || this.props.canRemix) && (
                                         <MenuSection>
-                                            {this.props.canSave && (
+                                            {this.props.canSave && !isHomePage && (
                                                 <MenuItem onClick={this.handleClickSave}>
                                                     {saveNowMessage}
                                                 </MenuItem>
                                             )}
-                                            {this.props.canCreateCopy && (
+                                            {this.props.canCreateCopy && !isHomePage && (
                                                 <MenuItem onClick={this.handleOpenExportWindow}>
                                                     {createCopyMessage}
                                                 </MenuItem>
@@ -712,60 +1158,62 @@ class MenuBar extends React.Component {
                                         >
                                             {this.props.intl.formatMessage(sharedMessages.loadFromComputerTitle)}
                                         </MenuItem>
-                                        <SB3Downloader
-                                            showSaveFilePicker={this.props.showSaveFilePicker}
-                                        >
-                                            {(_className, _downloadProject, extended) => (
-                                                <React.Fragment>
-                                                    {extended.available && (
-                                                        <React.Fragment>
-                                                            {extended.name !== null && (
-                                                                // eslint-disable-next-line max-len
-                                                                <MenuItem onClick={this.getSaveToComputerHandler(extended.saveToLastFile)}>
+                                        {!isHomePage && (
+                                            <SB3Downloader
+                                                showSaveFilePicker={this.props.showSaveFilePicker}
+                                            >
+                                                {(_className, _downloadProject, extended) => (
+                                                    <React.Fragment>
+                                                        {extended.available && (
+                                                            <React.Fragment>
+                                                                {extended.name !== null && (
+                                                                    // eslint-disable-next-line max-len
+                                                                    <MenuItem onClick={this.getSaveToComputerHandler(extended.saveToLastFile)}>
+                                                                        <FormattedMessage
+                                                                            defaultMessage="Save to {file}"
+                                                                            // eslint-disable-next-line max-len
+                                                                            description="Menu bar item to save project to an existing file on the user's computer"
+                                                                            id="tw.saveTo"
+                                                                            values={{
+                                                                                file: extended.name
+                                                                            }}
+                                                                        />
+                                                                    </MenuItem>
+                                                                )}
+                                                                <MenuItem onClick={this.handleOpenExportWindow}>
                                                                     <FormattedMessage
-                                                                        defaultMessage="Save to {file}"
+                                                                        defaultMessage="Save as..."
                                                                         // eslint-disable-next-line max-len
-                                                                        description="Menu bar item to save project to an existing file on the user's computer"
-                                                                        id="tw.saveTo"
-                                                                        values={{
-                                                                            file: extended.name
-                                                                        }}
+                                                                        description="Menu bar item to select a new file to save the project as"
+                                                                        id="tw.saveAs"
                                                                     />
                                                                 </MenuItem>
-                                                            )}
-                                                            <MenuItem onClick={this.handleOpenExportWindow}>
-                                                                <FormattedMessage
-                                                                    defaultMessage="Save as..."
-                                                                    // eslint-disable-next-line max-len
-                                                                    description="Menu bar item to select a new file to save the project as"
-                                                                    id="tw.saveAs"
-                                                                />
+                                                            </React.Fragment>
+                                                        )}
+                                                        {notScratchDesktop() && (
+                                                            <MenuItem
+                                                                onClick={this.handleOpenExportWindow}
+                                                            >
+                                                                {extended.available ? (
+                                                                    <FormattedMessage
+                                                                        defaultMessage="Save to separate file..."
+                                                                        // eslint-disable-next-line max-len
+                                                                        description="Download the project once, without being able to easily save to the same spot"
+                                                                        id="tw.oldDownload"
+                                                                    />
+                                                                ) : (
+                                                                    <FormattedMessage
+                                                                        defaultMessage="Save to your computer"
+                                                                        description="Menu bar item for downloading a project to your computer" // eslint-disable-line max-len
+                                                                        id="gui.menuBar.downloadToComputer"
+                                                                    />
+                                                                )}
                                                             </MenuItem>
-                                                        </React.Fragment>
-                                                    )}
-                                                    {notScratchDesktop() && (
-                                                        <MenuItem
-                                                            onClick={this.handleOpenExportWindow}
-                                                        >
-                                                            {extended.available ? (
-                                                                <FormattedMessage
-                                                                    defaultMessage="Save to separate file..."
-                                                                    // eslint-disable-next-line max-len
-                                                                    description="Download the project once, without being able to easily save to the same spot"
-                                                                    id="tw.oldDownload"
-                                                                />
-                                                            ) : (
-                                                                <FormattedMessage
-                                                                    defaultMessage="Save to your computer"
-                                                                    description="Menu bar item for downloading a project to your computer" // eslint-disable-line max-len
-                                                                    id="gui.menuBar.downloadToComputer"
-                                                                />
-                                                            )}
-                                                        </MenuItem>
-                                                    )}
-                                                </React.Fragment>
-                                            )}
-                                        </SB3Downloader>
+                                                        )}
+                                                    </React.Fragment>
+                                                )}
+                                            </SB3Downloader>
+                                        )}
                                     </MenuSection>
                                     {this.props.onClickPackager && (
                                         <MenuSection>
@@ -1002,12 +1450,74 @@ class MenuBar extends React.Component {
                                 </span>
                             </div>
                         )}
+                        {/* SKY：工具菜单（版本管理等）。仅在 sky-editor 主题出现，
+                            不进入 bilup 主题，Bilup UI 保持原样。 */}
+                        {(this.props.uiTheme === 'sky-editor') && (
+                            <MenuLabel
+                                open={this.state.toolsMenuOpen}
+                                onOpen={this.handleOpenToolsMenu}
+                                onClose={this.handleCloseToolsMenu}
+                            >
+                                <img
+                                    src={toolsIcon}
+                                    draggable={false}
+                                    width={20}
+                                    height={20}
+                                />
+                                <span className={styles.collapsibleLabel}>
+                                    {'工具'}
+                                </span>
+                                <img
+                                    src={dropdownCaret}
+                                    draggable={false}
+                                    width={8}
+                                    height={5}
+                                />
+                                <MenuBarMenu
+                                    className={classNames(styles.menuBarMenu)}
+                                    open={this.state.toolsMenuOpen}
+                                    place={this.props.isRtl ? 'left' : 'right'}
+                                >
+                                    <MenuSection>
+                                        <MenuItem onClick={this.handleOpenGitWindow}>
+                                            {'Git 版本管理'}
+                                        </MenuItem>
+                                        <MenuItem onClick={this.handleOpenRemoteCoopWindow}>
+                                            {'远程协作'}
+                                        </MenuItem>
+                                    </MenuSection>
+                                    <MenuSection>
+                                        <MenuItem onClick={this.handleClickAddons}>
+                                            {'扩展管理'}
+                                        </MenuItem>
+                                    </MenuSection>
+                                </MenuBarMenu>
+                            </MenuLabel>
+                        )}
+                        {/* SKY：工作区书签（记视角，不改积木），维持在工具菜单旁；首页无工作区，隐藏 */}
+                        {(this.props.uiTheme === 'sky-editor' && !isHomePage) && (
+                            <BookmarkMenu
+                                menuBarPosition={this.props.menuBarPosition}
+                                vm={this.props.vm}
+                            />
+                        )}
                     </div>
 
                     <Divider className={styles.divider} />
 
                     {this.props.canEditTitle ? (
-                        <div className={classNames(styles.menuBarItem, styles.growable)}>
+                        <div
+                            aria-hidden={hideProjectTitle ? 'true' : undefined}
+                            className={classNames(
+                                styles.menuBarItem,
+                                styles.growable,
+                                styles.titleSlot,
+                                {
+                                    [styles.titleSlotHome]: hideProjectTitle
+                                }
+                            )}
+                            data-project-title-slot={hideProjectTitle ? 'hidden' : 'visible'}
+                        >
                             <MenuBarItemTooltip
                                 enable
                                 id="title-field"
@@ -1059,24 +1569,34 @@ class MenuBar extends React.Component {
                             {remixButton}
                         </div>
                     )}
-                    <div className={classNames(styles.menuBarItem, styles.communityButtonWrapper)}>
+                    <div
+                        aria-hidden={hideCommunityButton ? 'true' : null}
+                        className={classNames(
+                            styles.menuBarItem,
+                            styles.communityButtonWrapper,
+                            styles.communityButtonSlot,
+                            {
+                                [styles.communityButtonSlotHome]: hideCommunityButton
+                            }
+                        )}
+                        data-community-button={hideCommunityButton ? 'hidden' : 'visible'}
+                        data-sky-menu-key="community"
+                    >
                         {this.props.enableCommunity ? (
-                            (this.props.isShowingProject || this.props.isUpdating) && (
-                                <ProjectWatcher onDoneUpdating={this.props.onSeeCommunity}>
-                                    {
-                                        waitForUpdate => (
-                                            <CommunityButton
-                                                className={styles.menuBarButton}
-                                                /* eslint-disable react/jsx-no-bind */
-                                                onClick={() => {
-                                                    this.handleClickSeeCommunity(waitForUpdate);
-                                                }}
-                                                /* eslint-enable react/jsx-no-bind */
-                                            />
-                                        )
-                                    }
-                                </ProjectWatcher>
-                            )
+                            <ProjectWatcher onDoneUpdating={this.props.onSeeCommunity}>
+                                {
+                                    waitForUpdate => (
+                                        <CommunityButton
+                                            className={styles.menuBarButton}
+                                            /* eslint-disable react/jsx-no-bind */
+                                            onClick={() => {
+                                                this.handleClickSeeCommunity(waitForUpdate);
+                                            }}
+                                            /* eslint-enable react/jsx-no-bind */
+                                        />
+                                    )
+                                }
+                            </ProjectWatcher>
                         ) : (this.props.showComingSoon ? (
                             <MenuBarItemTooltip id="community-button">
                                 <CommunityButton className={styles.menuBarButton} />
@@ -1088,34 +1608,37 @@ class MenuBar extends React.Component {
                             />
                         ) : []))}
                     </div>
-                    {/* tw: add a feedback button */}
-                    <div className={styles.menuBarItem}>
-                        <a
-                            className={styles.feedbackLink}
-                            href="https://scratch.mit.edu/users/GarboMuffin/#comments"
-                            rel="noopener noreferrer"
-                            target="_blank"
+                    {/* SKY: 反馈按钮 → 统一打开反馈窗口 / 独立反馈页 */}
+                    <div
+                        className={classNames(styles.menuBarItem, {
+                            [styles.feedbackHome]: isHomePage
+                        })}
+                        data-sky-menu-key="feedback"
+                    >
+                        <Button
+                            className={styles.feedbackButton}
+                            onClick={openFeedback}
                         >
-                            {/* todo: icon */}
-                            <Button className={styles.feedbackButton}>
-                                <FormattedMessage
-                                    defaultMessage="{APP_NAME} Feedback"
-                                    description="Button to give feedback in the menu bar"
-                                    id="tw.feedbackButton"
-                                    values={{
-                                        APP_NAME
-                                    }}
-                                />
-                            </Button>
-                        </a>
+                            <FormattedMessage
+                                defaultMessage="{APP_NAME} Feedback"
+                                description="Button to give feedback in the menu bar"
+                                id="tw.feedbackButton"
+                                values={{
+                                    APP_NAME
+                                }}
+                            />
+                        </Button>
                     </div>
-                    {/* SKY: 音乐播放器入口按钮（点击 dispatch openMusicPlayer 打开 React 播放器窗口）
+                    {/* SKY: 音乐播放器入口按钮
                         用原生 button 而非 Button 组件：Button 会多包一层 .content div，
                         CSS Modules 下无法跨模块命中，导致图标与文字竖排。 */}
-                    <div className={styles.menuBarItem}>
+                    <div
+                        className={styles.menuBarItem}
+                        data-sky-menu-key="music"
+                    >
                         <button
                             className={styles.musicPlayerButton}
-                            onClick={this.props.openMusicPlayer}
+                            onClick={this.handleOpenMusicPlayer}
                             id="sky.musicPlayerButton"
                         >
                             <MusicIcon size={16} />
@@ -1132,10 +1655,12 @@ class MenuBar extends React.Component {
 
                 <div className={styles.accountArea}>
                     <div className={styles.accountInfoGroup}>
-                        <TWSaveStatus
-                            showSaveFilePicker={this.props.showSaveFilePicker}
-                            onRequestExport={this.handleOpenExportWindow}
-                        />
+                        {!isHomePage && (
+                            <TWSaveStatus
+                                showSaveFilePicker={this.props.showSaveFilePicker}
+                                onRequestExport={this.handleOpenExportWindow}
+                            />
+                        )}
                     </div>
                     {aboutButton}
                 </div>
@@ -1145,11 +1670,14 @@ class MenuBar extends React.Component {
         return (
             <React.Fragment>
                 {menuBar}
+                {isFramelessDesktop() ? <DesktopWindowControls /> : null}
                 <TWNews />
                 {this.state.settingsWindowOpen && (
                     <SettingsWindow
                         onClose={this.handleCloseSettingsWindow}
                         defaultTab={this.state.settingsWindowTab}
+                        focusAnchor={this.state.settingsWindowAnchor}
+                        navigationToken={this.state.settingsWindowRequest}
                         canChangeLanguage={this.props.canChangeLanguage}
                         canChangeTheme={this.props.canChangeTheme}
                         onClickDesktopSettings={
@@ -1178,12 +1706,23 @@ class MenuBar extends React.Component {
                         onClose={this.handleCloseExportWindow}
                     />
                 )}
+                {(this.props.uiTheme === 'sky-editor' && this.state.gitWindowOpen) && (
+                    <GitWindow
+                        onClose={this.handleCloseGitWindow}
+                    />
+                )}
+                {(this.props.uiTheme === 'sky-editor' && this.state.remoteCoopWindowOpen) && (
+                    <RemoteCoopWindow
+                        onClose={this.handleCloseRemoteCoopWindow}
+                    />
+                )}
             </React.Fragment>
         );
     }
 }
 
 MenuBar.propTypes = {
+    activePage: PropTypes.string,
     enableSeeInside: PropTypes.bool,
     onClickSeeInside: PropTypes.func,
     aboutMenuOpen: PropTypes.bool,
@@ -1200,6 +1739,7 @@ MenuBar.propTypes = {
     canManageFiles: PropTypes.bool,
     canRemix: PropTypes.bool,
     canSave: PropTypes.bool,
+    canSaveProject: PropTypes.bool,
     canShare: PropTypes.bool,
     className: PropTypes.string,
     errors: PropTypes.arrayOf(PropTypes.shape({
@@ -1215,6 +1755,9 @@ MenuBar.propTypes = {
     editMenuOpen: PropTypes.bool,
     enableCommunity: PropTypes.bool,
     fileMenuOpen: PropTypes.bool,
+    fileHandle: PropTypes.shape({
+        name: PropTypes.string
+    }),
     handleSaveProject: PropTypes.func,
     intl: intlShape,
     isPlayerOnly: PropTypes.bool,
@@ -1297,6 +1840,7 @@ const mapStateToProps = (state, ownProps) => {
     const loadingState = state.scratchGui.projectState.loadingState;
     const user = state.session && state.session.session && state.session.session.user;
     return {
+        activePage: state.scratchGui.projectPage.activePage,
         authorUsername: state.scratchGui.tw.author.username,
         authorThumbnailUrl: state.scratchGui.tw.author.thumbnail,
         projectId: state.scratchGui.projectState.projectId,

@@ -1,0 +1,531 @@
+/* =========================================================
+   统一账号弹窗（中立黑白灰）
+   —— 所有账号登录窗口共用同一个外壳：全屏遮罩 + 居中卡片
+   —— 只负责壳与表单控件，不绑定具体账号业务
+   —— 通过 portal 挂到 body，可被设置窗口 / 音乐播放器 / 任意功能调用
+   ========================================================= */
+
+.overlay {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 9000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+    background: rgba(0, 0, 0, 0.32);
+    animation: skyAccountOverlayIn 0.16s ease both;
+    isolation: isolate;
+    touch-action: none;
+    overscroll-behavior: contain;
+    user-select: none;
+}
+
+.overlayOut {
+    animation: skyAccountOverlayOut 0.14s ease both;
+}
+
+.dialog {
+    width: 392px;
+    max-width: 100%;
+    max-height: calc(100vh - 32px);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: 16px 18px 18px;
+    border: 1px solid var(--sk-line, rgba(0, 0, 0, 0.1));
+    border-radius: 14px;
+    background: var(--ui-modal-background, #ffffff);
+    color: var(--ui-modal-foreground, #1f1f22);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22);
+    animation: skyAccountDialogIn 0.18s ease both;
+}
+
+.dialogOut {
+    animation: skyAccountDialogOut 0.14s ease both;
+}
+
+.dialogWide {
+    width: 420px;
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ui-modal-foreground, #1f1f22);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.close {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: rgba(31, 31, 34, 0.5);
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.close:hover {
+    background: rgba(31, 31, 34, 0.08);
+    color: var(--ui-modal-foreground, #1f1f22);
+}
+
+.subtitle {
+    margin: 0 0 14px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: rgba(31, 31, 34, 0.5);
+}
+
+.body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* ---------------- 表单 ---------------- */
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: rgba(31, 31, 34, 0.62);
+}
+
+.input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--sk-line, rgba(0, 0, 0, 0.14));
+    border-radius: 8px;
+    background: var(--sk-surface, rgba(0, 0, 0, 0.02));
+    color: var(--ui-modal-foreground, #1f1f22);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.input:focus {
+    border-color: rgba(31, 31, 34, 0.45);
+    box-shadow: 0 0 0 3px rgba(31, 31, 34, 0.08);
+}
+
+.captchaRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.captchaRow .input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.captchaImage {
+    flex: 0 0 118px;
+    box-sizing: border-box;
+    width: 118px;
+    height: 36px;
+    border: 1px solid var(--sk-line, rgba(0, 0, 0, 0.14));
+    border-radius: 8px;
+    object-fit: contain;
+    cursor: pointer;
+    background: #ffffff;
+}
+
+.captchaImage:hover {
+    border-color: rgba(31, 31, 34, 0.45);
+}
+
+.captchaPlaceholder,
+.captchaError {
+    flex: 0 0 118px;
+    box-sizing: border-box;
+    width: 118px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed var(--sk-line, rgba(0, 0, 0, 0.16));
+    border-radius: 8px;
+    font-size: 11px;
+    color: rgba(31, 31, 34, 0.45);
+    cursor: default;
+}
+
+.captchaError {
+    cursor: pointer;
+    color: #c0353a;
+    border-color: rgba(192, 53, 58, 0.35);
+}
+
+.hint {
+    font-size: 11px;
+    line-height: 1.6;
+    color: rgba(31, 31, 34, 0.42);
+}
+
+.error {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(192, 53, 58, 0.08);
+    color: #b3323a;
+    font-size: 12px;
+    line-height: 1.55;
+    word-break: break-word;
+}
+
+.notice {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.05);
+    color: rgba(31, 31, 34, 0.7);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.actions > button {
+    flex: 1;
+    min-width: 0;
+}
+
+.primaryButton,
+.ghostButton {
+    box-sizing: border-box;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.primaryButton {
+    border: 1px solid transparent;
+    background: var(--ui-modal-foreground, #1f1f22);
+    color: var(--ui-modal-background, #ffffff);
+}
+
+.primaryButton:hover:not(:disabled) {
+    background: #000000;
+}
+
+.primaryButton:disabled,
+.ghostButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.ghostButton {
+    border: 1px solid var(--sk-line, rgba(0, 0, 0, 0.16));
+    background: transparent;
+    color: rgba(31, 31, 34, 0.78);
+}
+
+.ghostButton:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--ui-modal-foreground, #1f1f22);
+}
+
+.switchLine {
+    margin-top: 2px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: rgba(31, 31, 34, 0.55);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: center;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.switchLine:hover {
+    color: var(--ui-modal-foreground, #1f1f22);
+}
+
+/* ---------------- 账号信息卡（设置页 / 弹窗共用） ---------------- */
+
+.accountRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    box-sizing: border-box;
+    border: 1px solid var(--sk-line, rgba(0, 0, 0, 0.08));
+    border-radius: 10px;
+}
+
+.accountRowPlain {
+    border: none;
+    padding: 0;
+}
+
+.avatar,
+.avatarPlaceholder {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    box-sizing: border-box;
+    object-fit: cover;
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.avatarPlaceholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 600;
+    color: rgba(31, 31, 34, 0.5);
+}
+
+.accountText {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.accountName {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ui-modal-foreground, #1f1f22);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.accountMeta {
+    font-size: 11px;
+    color: var(--sk-fg-mute, rgba(31, 31, 34, 0.45));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------------- 绑定账号区（设置页） ---------------- */
+
+.bindingSection {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.bindingTitle {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sk-fg-strong, #1f1f22);
+}
+
+.bindingHint {
+    font-size: 11px;
+    line-height: 1.6;
+    /* 用令牌而不是写死深灰：深色主题下写死的 rgba(31,31,34,…) 会变成深底深字 */
+    color: var(--sk-fg-mute, rgba(31, 31, 34, 0.45));
+}
+
+.bindingRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--sk-line, rgba(0, 0, 0, 0.08));
+    border-radius: 10px;
+    background: transparent;
+}
+
+.bindingIcon {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--sk-surface, rgba(0, 0, 0, 0.05));
+    color: var(--sk-fg-soft, rgba(31, 31, 34, 0.6));
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* 品牌图标：撑满 32px 方框，圆角由容器裁切（图标源图四角可能是白底或透明） */
+.bindingIconImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bindingText {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.bindingName {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--sk-fg-strong, #1f1f22);
+}
+
+.bindingDesc {
+    font-size: 11px;
+    color: var(--sk-fg-mute, rgba(31, 31, 34, 0.45));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bindingActions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.bindingButton {
+    box-sizing: border-box;
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid var(--sk-line-strong, var(--sk-line, rgba(0, 0, 0, 0.16)));
+    border-radius: 7px;
+    background: transparent;
+    color: var(--sk-fg-soft, rgba(31, 31, 34, 0.78));
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.bindingButton:hover:not(:disabled) {
+    background: var(--sk-surface-hover, rgba(0, 0, 0, 0.05));
+    color: var(--sk-fg-strong, #1f1f22);
+}
+
+.bindingButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.bindingButtonDanger:hover:not(:disabled) {
+    background: rgba(192, 53, 58, 0.08);
+    border-color: transparent;
+    color: #b3323a;
+}
+
+/* 深色主题：令牌给的弱化色（白 46%）在深底上仍偏灰，这里再抬一档保证可读 */
+:global(html[data-ui-dark='true']) .bindingRow {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+:global(html[data-ui-dark='true']) .bindingHint,
+:global(html[data-ui-dark='true']) .bindingDesc,
+:global(html[data-ui-dark='true']) .accountMeta {
+    color: rgba(255, 255, 255, 0.66);
+}
+
+:global(html[data-ui-dark='true']) .bindingIcon {
+    background: rgba(255, 255, 255, 0.09);
+    color: rgba(255, 255, 255, 0.88);
+}
+
+:global(html[data-ui-dark='true']) .bindingButton {
+    border-color: rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.9);
+}
+
+:global(html[data-ui-dark='true']) .bindingButton:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.32);
+    color: #ffffff;
+}
+
+:global(html[data-ui-dark='true']) .bindingButtonDanger {
+    color: rgba(255, 130, 134, 0.92);
+}
+
+:global(html[data-ui-dark='true']) .bindingButtonDanger:hover:not(:disabled) {
+    background: rgba(255, 106, 110, 0.14);
+    border-color: transparent;
+    color: #ff9a9d;
+}
+
+@keyframes skyAccountOverlayIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes skyAccountOverlayOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+@keyframes skyAccountDialogIn {
+    from { opacity: 0; transform: scale(0.96) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes skyAccountDialogOut {
+    from { opacity: 1; transform: scale(1) translateY(0); }
+    to { opacity: 0; transform: scale(0.98) translateY(4px); }
+}

@@ -12,6 +12,7 @@ const LoadScratchBlocksHOC = function (WrappedComponent) {
                 loaded: LazyScratchBlocks.isLoaded(),
                 error: null
             };
+            this.handleReload = this.handleReload.bind(this);
             if (!this.state.loaded) {
                 LazyScratchBlocks.load()
                     .then(() => {
@@ -34,6 +35,8 @@ const LoadScratchBlocksHOC = function (WrappedComponent) {
             if (this.state.error !== null) {
                 return (
                     <CrashMessage
+                        action="Load Scratch Blocks"
+                        error={this.state.error}
                         errorMessage={`lazy scratch-blocks: ${this.state.error}`}
                         onReload={this.handleReload}
                     />

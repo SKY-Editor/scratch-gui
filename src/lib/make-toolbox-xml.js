@@ -13,7 +13,7 @@ const translate = (id, english) => {
 };
 
 /* eslint-disable no-unused-vars */
-const motion = function (isInitialSetup, isStage, targetId, colors) {
+const motion = function (isInitialSetup, isStage, targetId, colors, is3d = false) {
     const stageSelected = translate(
         'MOTION_STAGE_SELECTED',
         'Stage selected: no motion blocks'
@@ -23,11 +23,84 @@ const motion = function (isInitialSetup, isStage, targetId, colors) {
     <category name="%{BKY_CATEGORY_MOTION}" id="motion" colour="${colors.primary}" secondaryColour="${colors.tertiary}">
         ${isStage ? `
         <label text="${stageSelected}"></label>
-        ` : `
+        ` : (is3d ? `
+        <label text="3D 角色：用 X / Y / Z 定位"></label>
+        <label text="朝向与旋转在「3D 空间」"></label>
+        <block type="sky3d_setPosition">
+            <value name="X">
+                <shadow id="set3dx" type="math_number">
+                    <field name="NUM">0</field>
+                </shadow>
+            </value>
+            <value name="Y">
+                <shadow id="set3dy" type="math_number">
+                    <field name="NUM">0</field>
+                </shadow>
+            </value>
+            <value name="Z">
+                <shadow id="set3dz" type="math_number">
+                    <field name="NUM">0</field>
+                </shadow>
+            </value>
+        </block>
+        ${blockSeparator}
+        <block type="motion_setx">
+            <value name="X">
+                <shadow id="setx" type="math_number">
+                    <field name="NUM">0</field>
+                </shadow>
+            </value>
+        </block>
+        <block type="motion_changexby">
+            <value name="DX">
+                <shadow type="math_number">
+                    <field name="NUM">10</field>
+                </shadow>
+            </value>
+        </block>
+        <block type="motion_sety">
+            <value name="Y">
+                <shadow id="sety" type="math_number">
+                    <field name="NUM">0</field>
+                </shadow>
+            </value>
+        </block>
+        <block type="motion_changeyby">
+            <value name="DY">
+                <shadow type="math_number">
+                    <field name="NUM">10</field>
+                </shadow>
+            </value>
+        </block>
+        <block type="sky3d_setZ">
+            <value name="Z">
+                <shadow id="setz" type="math_number">
+                    <field name="NUM">0</field>
+                </shadow>
+            </value>
+        </block>
+        <block type="sky3d_changeZ">
+            <value name="DZ">
+                <shadow type="math_number">
+                    <field name="NUM">10</field>
+                </shadow>
+            </value>
+        </block>
+        ${blockSeparator}
+        <block id="${targetId}_xposition" type="motion_xposition"/>
+        <block id="${targetId}_yposition" type="motion_yposition"/>
+        <block id="${targetId}_zposition" type="sky3d_getZ"/>` : `
         <block type="motion_movesteps">
             <value name="STEPS">
                 <shadow type="math_number">
                     <field name="NUM">10</field>
+                </shadow>
+            </value>
+        </block>
+        <block type="motion_movegrids">
+            <value name="GRIDS">
+                <shadow type="math_number">
+                    <field name="NUM">1</field>
                 </shadow>
             </value>
         </block>
@@ -142,7 +215,7 @@ const motion = function (isInitialSetup, isStage, targetId, colors) {
         ${blockSeparator}
         <block id="${targetId}_xposition" type="motion_xposition"/>
         <block id="${targetId}_yposition" type="motion_yposition"/>
-        <block id="${targetId}_direction" type="motion_direction"/>`}
+        <block id="${targetId}_direction" type="motion_direction"/>`)}
         ${categorySeparator}
     </category>
     `;
@@ -512,6 +585,16 @@ const sensing = function (isInitialSetup, isStage, targetId, colors) {
         <block id="timer" type="sensing_timer"/>
         <block type="sensing_resettimer"/>
         ${blockSeparator}
+        <block id="deltatime" type="sensing_deltatime"/>
+        <block type="sensing_persecond">
+            <value name="VALUE">
+                <shadow type="math_number">
+                    <field name="NUM">100</field>
+                </shadow>
+            </value>
+        </block>
+        <block id="framerate" type="sensing_framerate"/>
+        ${blockSeparator}
         <block id="of" type="sensing_of">
             <value name="OBJECT">
                 <shadow id="sensing_of_object_menu" type="sensing_of_object_menu"/>
@@ -529,9 +612,6 @@ const sensing = function (isInitialSetup, isStage, targetId, colors) {
 };
 
 const operators = function (isInitialSetup, isStage, targetId, colors) {
-    const apple = translate('OPERATORS_JOIN_APPLE', 'apple');
-    const banana = translate('OPERATORS_JOIN_BANANA', 'banana');
-    const letter = translate('OPERATORS_LETTEROF_APPLE', 'a');
     // Note: the category's secondaryColour matches up with the blocks' tertiary color, both used for border color.
     return `
     <category
@@ -587,6 +667,33 @@ const operators = function (isInitialSetup, isStage, targetId, colors) {
                 </shadow>
             </value>
         </block>
+        <block type="operator_arithmetic">
+            <field name="OP1">+</field>
+            <value name="NUM1">
+                <shadow type="math_number">
+                    <field name="NUM">1</field>
+                </shadow>
+            </value>
+            <value name="NUM2">
+                <shadow type="math_number">
+                    <field name="NUM">2</field>
+                </shadow>
+            </value>
+        </block>
+        <block type="operator_compare">
+            <field name="OP1">&gt;</field>
+            <value name="OPERAND1">
+                <shadow type="text">
+                    <field name="TEXT"></field>
+                </shadow>
+            </value>
+            <value name="OPERAND2">
+                <shadow type="text">
+                    <field name="TEXT">50</field>
+                </shadow>
+            </value>
+        </block>
+        <block type="operator_logic"/>
         ${blockSeparator}
         <block type="operator_random">
             <value name="FROM">
@@ -642,52 +749,6 @@ const operators = function (isInitialSetup, isStage, targetId, colors) {
         <block type="operator_or"/>
         <block type="operator_not"/>
         ${blockSeparator}
-        ${isInitialSetup ? '' : `
-            <block type="operator_join">
-                <value name="STRING1">
-                    <shadow type="text">
-                        <field name="TEXT">${apple} </field>
-                    </shadow>
-                </value>
-                <value name="STRING2">
-                    <shadow type="text">
-                        <field name="TEXT">${banana}</field>
-                    </shadow>
-                </value>
-            </block>
-            <block type="operator_letter_of">
-                <value name="LETTER">
-                    <shadow type="math_whole_number">
-                        <field name="NUM">1</field>
-                    </shadow>
-                </value>
-                <value name="STRING">
-                    <shadow type="text">
-                        <field name="TEXT">${apple}</field>
-                    </shadow>
-                </value>
-            </block>
-            <block type="operator_length">
-                <value name="STRING">
-                    <shadow type="text">
-                        <field name="TEXT">${apple}</field>
-                    </shadow>
-                </value>
-            </block>
-            <block type="operator_contains" id="operator_contains">
-              <value name="STRING1">
-                <shadow type="text">
-                  <field name="TEXT">${apple}</field>
-                </shadow>
-              </value>
-              <value name="STRING2">
-                <shadow type="text">
-                  <field name="TEXT">${letter}</field>
-                </shadow>
-              </value>
-            </block>
-        `}
-        ${blockSeparator}
         <block type="operator_mod">
             <value name="NUM1">
                 <shadow type="math_number">
@@ -736,12 +797,23 @@ const operators = function (isInitialSetup, isStage, targetId, colors) {
 };
 
 const strings = function (isInitialSetup, isStage, targetId, colors) {
+    // Bilup 字符串分类在中文界面统一展示为「文本处理」；其他语言仍优先读取语言包。
+    const stringsCategoryName = (() => {
+        if (!LazyScratchBlocks.isLoaded()) return '文本处理';
+        const scratchMsgs = LazyScratchBlocks.get().ScratchMsgs;
+        if (!scratchMsgs) return '文本处理';
+        const locale = String(scratchMsgs.currentLocale_ || '');
+        if (locale.toLowerCase().startsWith('zh')) return '文本处理';
+        const fallback = 'Strings';
+        return (typeof scratchMsgs.translate === 'function' &&
+            scratchMsgs.translate('CATEGORY_STRINGS', fallback)) || fallback;
+    })();
     const apple = translate('OPERATORS_JOIN_APPLE', 'apple');
     const banana = translate('OPERATORS_JOIN_BANANA', 'banana');
     const letter = translate('OPERATORS_LETTEROF_APPLE', 'a');
-    const hello_world = translate('OPERATORS_REPLACE_HELLO_WORLD', 'Hello world!');
+    const helloWorld = translate('OPERATORS_REPLACE_HELLO_WORLD', 'Hello world!');
     const world = translate('OPERATORS_REPLACE_WORLD', 'world');
-    const fellow_scratchers = translate('OPERATORS_REPLACE_FELLOW_SCRATCHERS', 'fellow Scratchers');
+    const fellowScratchers = translate('OPERATORS_REPLACE_FELLOW_SCRATCHERS', 'fellow Scratchers');
     const text = (name, value) => `
         <value name="${name}">
             <shadow type="text"><field name="TEXT">${value}</field></shadow>
@@ -752,7 +824,7 @@ const strings = function (isInitialSetup, isStage, targetId, colors) {
         </value>`;
     return `
     <category
-        name="%{BKY_CATEGORY_STRINGS}"
+        name="${stringsCategoryName}"
         id="mwStrings"
         colour="${colors.primary}"
         secondaryColour="${colors.tertiary}">
@@ -774,7 +846,7 @@ const strings = function (isInitialSetup, isStage, targetId, colors) {
         <block type="operator_letters_of">
             ${number('LETTER1', 2)}
             ${number('LETTER2', 4)}
-            ${text('STRING', hello_world)}
+            ${text('STRING', helloWorld)}
         </block>
         <block type="operator_index_of">
             ${text('SUBSTRING', letter)}
@@ -782,8 +854,8 @@ const strings = function (isInitialSetup, isStage, targetId, colors) {
         </block>
         <block type="operator_replace">
             ${text('SUBSTRING', world)}
-            ${text('STRING', hello_world)}
-            ${text('REPLACE', fellow_scratchers)}
+            ${text('STRING', helloWorld)}
+            ${text('REPLACE', fellowScratchers)}
         </block>
         <block type="operator_repeat">
             ${text('STRING', `${apple} `)}
@@ -918,10 +990,13 @@ const xmlClose = '</xml>';
  * @param {?string} backdropName - The name of the default selected backdrop dropdown.
  * @param {?string} soundName -  The name of the default selected sound dropdown.
  * @param {?object} colors - The colors for the theme.
+ * @param {?string} assetName - The name of the default selected asset dropdown.
+ * @param {?boolean} is3d - Whether the current target is a 3D character.
  * @returns {string} - a ScratchBlocks-style XML document for the contents of the toolbox.
  */
 const makeToolboxXML = function (isInitialSetup, isStage = true, targetId, categoriesXML = [],
-    costumeName = '', backdropName = '', soundName = '', colors = defaultBlockColors, assetName = '') {
+    costumeName = '', backdropName = '', soundName = '', colors = defaultBlockColors, assetName = '',
+    is3d = false) {
     isStage = isInitialSetup || isStage;
     const gap = [categorySeparator];
 
@@ -939,7 +1014,7 @@ const makeToolboxXML = function (isInitialSetup, isStage = true, targetId, categ
         }
         // return `undefined`
     };
-    const motionXML = moveCategory('motion') || motion(isInitialSetup, isStage, targetId, colors.motion);
+    const motionXML = moveCategory('motion') || motion(isInitialSetup, isStage, targetId, colors.motion, is3d);
     const looksXML = moveCategory('looks') ||
         looks(isInitialSetup, isStage, targetId, costumeName, backdropName, colors.looks);
     const soundXML = moveCategory('sound') || sound(isInitialSetup, isStage, targetId, soundName, colors.sounds);
@@ -948,7 +1023,8 @@ const makeToolboxXML = function (isInitialSetup, isStage = true, targetId, categ
     const controlXML = moveCategory('control') || control(isInitialSetup, isStage, targetId, colors.control);
     const sensingXML = moveCategory('sensing') || sensing(isInitialSetup, isStage, targetId, colors.sensing);
     const operatorsXML = moveCategory('operators') || operators(isInitialSetup, isStage, targetId, colors.operators);
-    const stringsXML = moveCategory('strings') || strings(isInitialSetup, isStage, targetId, colors.strings || colors.operators);
+    const stringsXML = moveCategory('strings') ||
+        strings(isInitialSetup, isStage, targetId, colors.strings || colors.operators);
     const variablesXML = moveCategory('data') || variables(isInitialSetup, isStage, targetId, colors.data);
     const myBlocksXML = moveCategory('procedures') || myBlocks(isInitialSetup, isStage, targetId, colors.more);
 

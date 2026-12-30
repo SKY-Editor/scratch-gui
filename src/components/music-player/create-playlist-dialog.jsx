@@ -1,4 +1,4 @@
-import React, {memo, useCallback, useEffect, useRef, useState} from 'react';
+import React, {memo, useCallback, useState} from 'react';
 import {injectIntl} from 'react-intl';
 import styles from './music-player.css';
 import {mpMessage} from './i18n';
@@ -18,15 +18,6 @@ const CreatePlaylistDialog = memo(function CreatePlaylistDialog ({
     const [name, setName] = useState('');
     const [touched, setTouched] = useState(false);
     const [closing, setClosing] = useState(false);
-    const inputRef = useRef(null);
-
-    // 挂载后自动聚焦并全选，用户可直接输入
-    useEffect(() => {
-        const el = inputRef.current;
-        if (!el) return;
-        el.focus();
-        if (typeof el.select === 'function') el.select();
-    }, []);
 
     const trimmed = name.trim();
     const names = existingNames || [];
@@ -78,7 +69,6 @@ const CreatePlaylistDialog = memo(function CreatePlaylistDialog ({
             >
                 <div className={styles.createTitle}>{t('newPlaylist')}</div>
                 <input
-                    ref={inputRef}
                     className={styles.createInput}
                     value={name}
                     placeholder={t('newPlaylistPlaceholder')}

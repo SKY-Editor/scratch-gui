@@ -5,7 +5,8 @@ $space: 0.5rem;
 
 $sprites-per-row: 5;
 
-$menu-bar-height: 3rem;
+/* SKYEditor: 顶栏与项目标签栏统一为 38px，对齐 Windows 默认窗口标签栏高度 */
+$menu-bar-height: 38px;
 $sprite-info-height: 6rem;
 $stage-menu-height: 2.75rem;
 

@@ -21,6 +21,9 @@ const StageWrapperComponent = function (props) {
         stageSize,
         vm
     } = props;
+    const stageTarget = vm && vm.runtime && typeof vm.runtime.getTargetForStage === 'function' ?
+        vm.runtime.getTargetForStage() :
+        null;
 
     return (
         <Box
@@ -33,6 +36,7 @@ const StageWrapperComponent = function (props) {
                     [styles.offsetControls]: !(isEmbedded || isFullScreen)
                 }
             )}
+            data-sky-drop-target={stageTarget ? stageTarget.id : undefined}
             dir={isRtl ? 'rtl' : 'ltr'}
         >
             <Box className={styles.stageMenuWrapper}>

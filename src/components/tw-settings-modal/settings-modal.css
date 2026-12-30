@@ -353,7 +353,6 @@
     margin: 6px 0 2px;
     padding: 8px 12px;
     border-radius: 10px;
-    border-left: 3px solid #e6a23c;
     background: rgba(230, 162, 60, 0.14);
     color: $text-primary-default;
     font-size: 12.5px;

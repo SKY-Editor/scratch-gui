@@ -10,6 +10,8 @@ import {
 import createLogsTab from "./logs.js";
 import createThreadsTab from "./threads.js";
 import createPerformanceTab from "./performance.js";
+import createTimingTab from "./timing.js";
+import TimingManager from "./timing/TimingManager.js";
 import Utils from "../find-bar/blockly/Utils.js";
 import addSmallStageClass from "../../libraries/common/cs/small-stage.js";
 
@@ -32,7 +34,10 @@ export default async function ({ addon, console, msg }) {
   // 对齐 redux 最新 locale——因此切换语言后无需刷新即可热同步，重开窗口也读当前语言。
   installLanguageSync(addon);
 
+  const vm = addon.tab.traps.vm;
+
   let logsTab;
+  let timingTab;
   const messagesLoggedBeforeLogsTabLoaded = [];
   const logMessage = (...args) => {
     if (logsTab) {
@@ -81,7 +86,35 @@ export default async function ({ addon, console, msg }) {
     },
   });
 
-  const vm = addon.tab.traps.vm;
+  const timingManager = new TimingManager({
+    get: (key) => addon.settings.get(key),
+  });
+  const getDefaultTimerLabel = () => translateKey("debugger/default-timer-label");
+  const normalizeTimerLabel = (label) => {
+    if (label === "" || typeof label === "undefined" || label === null) {
+      return getDefaultTimerLabel();
+    }
+    return label;
+  };
+  addon.tab.addBlock("\u200B\u200Bstart timer\u200B\u200B %s", {
+    args: ["label"],
+    argumentDefaults: [getDefaultTimerLabel()],
+    displayName: translateKey("debugger/block-start-timer"),
+    callback: ({ label }, thread) => {
+      const targetId = thread && thread.target ? thread.target.id : null;
+      const blockId = thread && typeof thread.peekStack === "function" ? thread.peekStack() : null;
+      timingManager.startTimer(normalizeTimerLabel(label), targetId, blockId);
+    },
+  });
+  addon.tab.addBlock("\u200B\u200Bstop timer\u200B\u200B %s", {
+    args: ["label"],
+    argumentDefaults: [getDefaultTimerLabel()],
+    displayName: translateKey("debugger/block-stop-timer"),
+    callback: ({ label }) => {
+      timingManager.stopTimer(normalizeTimerLabel(label));
+    },
+  });
+
   await new Promise((resolve, reject) => {
     if (vm.editingTarget) return resolve();
     vm.runtime.once("PROJECT_LOADED", resolve);
@@ -231,8 +264,9 @@ export default async function ({ addon, console, msg }) {
   });
   compilerWarning.className = "sa-debugger-log sa-debugger-compiler-warning";
   compilerWarning.textContent = translateKey("debugger/compiler-warning");
+  let isTimingTabActive = false;
   const updateCompilerWarningVisibility = () => {
-    compilerWarning.hidden = !vm.runtime.compilerOptions.enabled;
+    compilerWarning.hidden = !vm.runtime.compilerOptions.enabled || isTimingTabActive;
   };
   vm.on("COMPILER_OPTIONS_CHANGED", updateCompilerWarningVisibility);
   updateCompilerWarningVisibility();
@@ -834,7 +868,8 @@ export default async function ({ addon, console, msg }) {
   logsTab = await createLogsTab(api);
   const threadsTab = await createThreadsTab(api);
   const performanceTab = await createPerformanceTab(api);
-  const allTabs = [logsTab, threadsTab, performanceTab];
+  timingTab = await createTimingTab(api, timingManager);
+  const allTabs = [logsTab, threadsTab, performanceTab, timingTab];
 
   for (const message of messagesLoggedBeforeLogsTabLoaded) {
     logsTab.addLog(...message);
@@ -851,6 +886,8 @@ export default async function ({ addon, console, msg }) {
     }
     tab.tab.element.classList.add(selectedClass);
     activeTab = tab;
+    isTimingTabActive = tab === timingTab;
+    updateCompilerWarningVisibility();
 
     removeAllChildren(tabContentContainer);
     tabContentContainer.appendChild(tab.content);
@@ -884,12 +921,42 @@ export default async function ({ addon, console, msg }) {
   // DOM 隐藏 + activeTab.hide() + 卸载宿主（未挂载时无操作），与状态机一致。
   setInterfaceVisible(false);
 
+  // SKYEditor：预览区 FPS 指示器（React 控制条）点击 → 打开调试器并切到「性能」页。
+  // 用 window 自定义事件解耦：核心 UI 不引用插件内部；插件禁用时自动解绑，点击无副作用。
+  const OPEN_PERFORMANCE_EVENT = "sky-debugger-open-performance";
+  const openPerformanceFromStageIndicator = () => {
+    setActiveTab(performanceTab);
+    setInterfaceVisible(true);
+  };
+  const bindOpenPerformanceRequest = () => {
+    window.removeEventListener(OPEN_PERFORMANCE_EVENT, openPerformanceFromStageIndicator);
+    window.addEventListener(OPEN_PERFORMANCE_EVENT, openPerformanceFromStageIndicator);
+  };
+  const unbindOpenPerformanceRequest = () => {
+    window.removeEventListener(OPEN_PERFORMANCE_EVENT, openPerformanceFromStageIndicator);
+  };
+  // 热重载保护：上一次注入留下的处理器仍指向旧 DOM，先摘掉再挂新的。
+  if (window.__skyDebuggerOpenPerformanceHandler) {
+    window.removeEventListener(OPEN_PERFORMANCE_EVENT, window.__skyDebuggerOpenPerformanceHandler);
+  }
+  window.__skyDebuggerOpenPerformanceHandler = openPerformanceFromStageIndicator;
+  addon.self.addEventListener("disabled", unbindOpenPerformanceRequest);
+  addon.self.addEventListener("reenabled", bindOpenPerformanceRequest);
+  if (!addon.self.disabled) {
+    bindOpenPerformanceRequest();
+  }
+
   addSmallStageClass();
 
   const ogGreenFlag = vm.runtime.greenFlag;
   vm.runtime.greenFlag = function (...args) {
     if (addon.settings.get("log_clear_greenflag")) {
       logsTab.clearLogs();
+    }
+    if (timingTab) {
+      timingTab.clearTimers();
+    } else {
+      timingManager.clearTimers();
     }
     if (addon.settings.get("log_greenflag")) {
       logsTab.addLog(translateKey("debugger/log-msg-flag-clicked"), null, "internal");

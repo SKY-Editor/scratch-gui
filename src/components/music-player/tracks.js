@@ -1,16 +1,17 @@
 // 内置曲库：真实 MP3（来源 E:\秦始皇计划\SKY Editor\Music）。
-// 音频经 url-loader 打包（与既有 `!url-loader!./audio/xx.wav` 用法一致），
-// file 字段直接为 webpack 资源 URL。
+// 用项目统一的 url-loader 规则打包：大于 2KB 的音频输出为 static/assets 下的独立文件，
+// 不再把 30MB+ 音频 base64 内联进 editor.js。内联会让每次启动都解析整包字符串，
+// 是首页白屏和点击卡顿的主要体积来源之一。
 // 均无歌词（歌词页按既有逻辑显示「纯音乐」）。
 
-import strikes from '!url-loader!./audio/3-strikes.mp3';
-import dawm from '!url-loader!./audio/dawm.mp3';
-import flirtingJune from '!url-loader!./audio/flirting-with-june.mp3';
-import gotYou from '!url-loader!./audio/got-you.mp3';
-import inTheSummer from '!url-loader!./audio/in-the-summer.mp3';
-import newSoul from '!url-loader!./audio/new-soul.mp3';
-import miaoCuijiaoMarch from '!url-loader!./audio/miao-cuijiao-march.mp3';
-import xingheZhuimeng from '!url-loader!./audio/xinghe-zhuimeng.mp3';
+import strikes from './audio/3-strikes.mp3';
+import dawm from './audio/dawm.mp3';
+import flirtingJune from './audio/flirting-with-june.mp3';
+import gotYou from './audio/got-you.mp3';
+import inTheSummer from './audio/in-the-summer.mp3';
+import newSoul from './audio/new-soul.mp3';
+import miaoCuijiaoMarch from './audio/miao-cuijiao-march.mp3';
+import xingheZhuimeng from './audio/xinghe-zhuimeng.mp3';
 
 export const TRACKS = [
     {

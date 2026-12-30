@@ -23,7 +23,19 @@ const NeteaseDrawer = memo(function NeteaseDrawer ({
     const [fetching, setFetching] = useState(false);
     const [msg, setMsg] = useState('');
     const [msgOk, setMsgOk] = useState(false);
+    const [closing, setClosing] = useState(false);
     const urlInputRef = useRef(null);
+    const closeTimerRef = useRef(0);
+
+    const close = useCallback(() => {
+        if (closing) return;
+        setClosing(true);
+        closeTimerRef.current = window.setTimeout(onClose, 180);
+    }, [closing, onClose]);
+
+    React.useEffect(() => () => {
+        if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    }, []);
 
     const customSources = sources.filter(s => !s.builtin);
     const isCurrentCustom = currentSourceId !== SOURCE_BUILTIN &&
@@ -126,16 +138,24 @@ const NeteaseDrawer = memo(function NeteaseDrawer ({
     }, [neteaseUrl, targetSource, onAddTrack, onAdded]);
 
     return (
-        <div className={styles.neteaseLayer} onMouseDown={onClose} role="presentation">
+        <div
+            className={closing
+                ? `${styles.neteaseLayer} ${styles.neteaseLayerOut}`
+                : styles.neteaseLayer}
+            onMouseDown={close}
+            role="presentation"
+        >
             <div
-                className={styles.neteaseDrawer}
+                className={closing
+                    ? `${styles.neteaseDrawer} ${styles.neteaseDrawerOut}`
+                    : styles.neteaseDrawer}
                 onMouseDown={e => e.stopPropagation()}
                 role="dialog"
                 aria-label={t('settingsNavNetease')}
             >
                 <div className={styles.neteaseHead}>
                     <span className={styles.neteaseTitle}>{t('settingsNavNetease')}</span>
-                    <button className={styles.neteaseClose} onClick={onClose} title={t('close')}>
+                    <button className={styles.neteaseClose} onClick={close} title={t('close')}>
                         <CloseIcon size={14} />
                     </button>
                 </div>
@@ -152,7 +172,6 @@ const NeteaseDrawer = memo(function NeteaseDrawer ({
                                     if (e.key === 'Enter' && !fetching) handleFetch();
                                 }}
                                 placeholder={t('neteasePlaceholder')}
-                                autoFocus
                             />
                             <button
                                 className={styles.neteaseFetch}

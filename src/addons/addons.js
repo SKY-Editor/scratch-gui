@@ -82,7 +82,8 @@ const addons = [
     'tw-disable-cloud-variables',
     'tw-disable-compiler',
     'editor-stepping',
-    'remote-cooperation'
+    'remote-cooperation',
+    'tw-comment-markdown-editor'
 ];
 
 const newAddons = [

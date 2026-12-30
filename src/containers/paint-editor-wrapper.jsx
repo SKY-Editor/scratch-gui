@@ -3,6 +3,7 @@ import React from 'react';
 import bindAll from 'lodash.bindall';
 import VM from 'scratch-vm';
 import PaintEditor from '../lib/tw-scratch-paint';
+import SkyPaintEditor from '../lib/sky-scratch-paint';
 import {inlineSvgFonts, sanitizeSvg} from '@turbowarp/scratch-svg-renderer';
 import ErrorBoundaryHOC from '../lib/error-boundary-hoc.jsx';
 import {openFontsModal} from '../reducers/modals';
@@ -31,6 +32,7 @@ class PaintEditorWrapper extends React.Component {
             this.props.rtl !== nextProps.rtl ||
             this.props.name !== nextProps.name ||
             this.props.theme !== nextProps.theme ||
+            this.props.paintEngine !== nextProps.paintEngine ||
             this.props.customStageSize !== nextProps.customStageSize ||
             this.state.fonts !== nextState.fonts;
     }
@@ -69,11 +71,14 @@ class PaintEditorWrapper extends React.Component {
         const {
             selectedCostumeIndex,
             vm,
+            paintEngine,
             ...componentProps
         } = this.props;
         const costume = vm.getCostume(selectedCostumeIndex);
+        const Editor = paintEngine === 'sky' ? SkyPaintEditor : PaintEditor;
         return (
-            <PaintEditor
+            <Editor
+                key={paintEngine}
                 {...componentProps}
                 image={this.props.imageFormat === 'svg' ? sanitizeSvg.sanitizeSvgText(costume) : costume}
                 onUpdateImage={this.handleUpdateImage}
@@ -102,6 +107,7 @@ PaintEditorWrapper.propTypes = {
     rotationCenterY: PropTypes.number,
     rtl: PropTypes.bool,
     selectedCostumeIndex: PropTypes.number.isRequired,
+    paintEngine: PropTypes.string,
     vm: PropTypes.instanceOf(VM)
 };
 
@@ -121,6 +127,7 @@ const mapStateToProps = (state, {selectedCostumeIndex}) => {
         imageId: targetId && `${targetId}${costume.skinId}`,
         rtl: state.locales.isRtl,
         selectedCostumeIndex: index,
+        paintEngine: state.scratchGui.paintEngine,
         theme: state.scratchGui.theme.theme,
         vm: state.scratchGui.vm,
         zoomLevelId: targetId

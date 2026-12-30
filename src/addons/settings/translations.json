@@ -21,7 +21,9 @@
         "tagRecommended": "Recomanat",
         "tagTheme": "Tema",
         "title": "Configuració del addon",
-        "unsupported": "Alguns addons no hi són disponibles en aquest navegador:"
+        "unsupported": "Alguns addons no hi són disponibles en aquest navegador:",
+        "tagBeta": "Beta",
+        "presets": "Presets"
     },
     "cs": {
         "addonFeedback": "Zpětná vazba doplňků",
@@ -46,7 +48,8 @@
         "tagRecommended": "Doporučeno",
         "tagTheme": "Téma",
         "title": "Nastavení doplňků",
-        "unsupported": "Některé doplňky nejsou dostupné v tomto prohlížeči:"
+        "unsupported": "Některé doplňky nejsou dostupné v tomto prohlížeči:",
+        "tagBeta": "Beta"
     },
     "de": {
         "addonFeedback": "Feedback für Addons",
@@ -71,7 +74,8 @@
         "tagRecommended": "Empfohlen",
         "tagTheme": "Design",
         "title": "Addon-Einstellungen",
-        "unsupported": "Manche Addons sind in diesem Browser nicht verfügbar:"
+        "unsupported": "Manche Addons sind in diesem Browser nicht verfügbar:",
+        "tagBeta": "Beta"
     },
     "es": {
         "addonFeedback": "Enviar comentarios sobre addons",
@@ -95,7 +99,9 @@
         "tagRecommended": "Recomendado",
         "tagTheme": "Tema",
         "title": "Ajustes de Addons",
-        "unsupported": "Algunos addons no están disponibles en este navegador:"
+        "unsupported": "Algunos addons no están disponibles en este navegador:",
+        "tagBeta": "Beta",
+        "presets": "Ajustes predefinidos"
     },
     "fi": {
         "addonFeedback": "Palaute lisäosista",
@@ -146,7 +152,8 @@
         "tagRecommended": "Recommandé",
         "tagTheme": "Thème",
         "title": "Paramètres des addons",
-        "unsupported": "Les addons suivants ne sont pas pris en charge par votre navigateur:"
+        "unsupported": "Les addons suivants ne sont pas pris en charge par votre navigateur:",
+        "groupNew": "Nouveautés ({number})"
     },
     "he": {
         "addonFeedback": "משוב עבור הרחבות",
@@ -223,7 +230,8 @@
         "tagRecommended": "Raccomandato",
         "tagTheme": "Tema",
         "title": "Impostazioni Addon",
-        "unsupported": "Alcuni addon non sono disponibili in questo browser:"
+        "unsupported": "Alcuni addon non sono disponibili in questo browser:",
+        "tagBeta": "Beta"
     },
     "ja": {
         "addonFeedback": "アドオンのフィードバック",
@@ -273,7 +281,9 @@
         "tagRecommended": "おすすめ",
         "tagTheme": "テーマ",
         "title": "アドオンせってい",
-        "unsupported": "いくつかのアドオンがおつかいのブラウザにたいおうしていません:"
+        "unsupported": "いくつかのアドオンがおつかいのブラウザにたいおうしていません:",
+        "enableDangerous": "このアドオンにはリスクがあり、つかえないきのうが でてくるかもしれません。ほとんどの人は オンにしないでください。オンにしますか？",
+        "noCompiler": "このアドオンは、こうきゅう > コンパイラをむこう でコンパイラをオフにしたときだけ つかえます。"
     },
     "ko": {
         "addonFeedback": "애드온 피드백하기",
@@ -324,7 +334,8 @@
         "tagRecommended": "Rekomenduotas",
         "tagTheme": "Fonas",
         "title": "Įskiepių nustatymai",
-        "unsupported": "Keletas įskiepių yra nepalaikomi šioje naršyklėje:"
+        "unsupported": "Keletas įskiepių yra nepalaikomi šioje naršyklėje:",
+        "tagBeta": "Beta"
     },
     "nb": {
         "addonFeedback": "Utvidelse tilbakemelding",
@@ -349,7 +360,8 @@
         "tagRecommended": "Anbefalt",
         "tagTheme": "Tema",
         "title": "Innstillinger for utvidelser",
-        "unsupported": "Noen utvidelser er ikke tilgjengelig på dette nettleser."
+        "unsupported": "Noen utvidelser er ikke tilgjengelig på dette nettleser.",
+        "tagBeta": "Beta"
     },
     "nl": {
         "addonFeedback": "Feedback Geven",
@@ -400,7 +412,8 @@
         "tagRecommended": "Polecane",
         "tagTheme": "Motyw",
         "title": "Ustawienia Dodatków",
-        "unsupported": "Niektóre dodatki nie są dostępne w tej przeglądarce:"
+        "unsupported": "Niektóre dodatki nie są dostępne w tej przeglądarce:",
+        "tagBeta": "Beta"
     },
     "pt": {
         "addonFeedback": "Dar Feedback sobre Addons",
@@ -424,7 +437,9 @@
         "tagRecommended": "Recomendado",
         "tagTheme": "Tema",
         "title": "Configurações de Addon",
-        "unsupported": "Alguns addons não estão disponíveis neste navegador:"
+        "unsupported": "Alguns addons não estão disponíveis neste navegador:",
+        "tagBeta": "Beta",
+        "dirty": "Recarregue a aba para aplicar as configurações."
     },
     "pt-br": {
         "addonFeedback": "Dar Feedback sobre Addons",
@@ -449,7 +464,8 @@
         "tagRecommended": "Recomendado",
         "tagTheme": "Tema",
         "title": "Configurações de Addon",
-        "unsupported": "Alguns addons não estão disponíveis neste navegador:"
+        "unsupported": "Alguns addons não estão disponíveis neste navegador:",
+        "tagBeta": "Beta"
     },
     "ru": {
         "addonFeedback": "Отзывы об Аддонах",
@@ -500,7 +516,8 @@
         "tagRecommended": "Priporočeno",
         "tagTheme": "Tema",
         "title": "Nastavitve dodatkov",
-        "unsupported": "Nekateri dodatki v tem brskalniku niso na voljo:"
+        "unsupported": "Nekateri dodatki v tem brskalniku niso na voljo:",
+        "tagBeta": "Beta"
     },
     "sr": {
         "addonFeedback": "Повратне информације о додацима",
@@ -525,7 +542,8 @@
         "tagRecommended": "Препоручено",
         "tagTheme": "Тема",
         "title": "Подешавања додатака",
-        "unsupported": "Неки додаци нису доступни у овом прегледачу:"
+        "unsupported": "Неки додаци нису доступни у овом прегледачу:",
+        "dirty": "Поново учитајте језичак да бисте применили подешавања."
     },
     "sv": {
         "addonFeedback": "Tilläggsrespons",
@@ -550,7 +568,8 @@
         "tagRecommended": "Rekomenderat",
         "tagTheme": "Tema",
         "title": "Tilläggsinställningar",
-        "unsupported": "Vissa tillägg är inte tillgängliga i den här webbläsaren:"
+        "unsupported": "Vissa tillägg är inte tillgängliga i den här webbläsaren:",
+        "tagBeta": "Beta"
     },
     "tr": {
         "addonFeedback": "Eklenti geribildirim",
@@ -575,7 +594,8 @@
         "tagRecommended": "Önerildi",
         "tagTheme": "Tema",
         "title": "Eklenti Ayarları",
-        "unsupported": "Bazı eklentiler bu tarayıcıda kullanılamıyor:"
+        "unsupported": "Bazı eklentiler bu tarayıcıda kullanılamıyor:",
+        "tagBeta": "Beta"
     },
     "uk": {
         "addonFeedback": "Відгук про доповнення",
@@ -624,7 +644,10 @@
         "tagRecommended": "Khuyên dùng",
         "tagTheme": "Chủ đề",
         "title": "Cài Đặt Addon",
-        "unsupported": "Một vài addons không khả dụng ở trong trình duệt này:"
+        "unsupported": "Một vài addons không khả dụng ở trong trình duệt này:",
+        "tagBeta": "Beta",
+        "noCompiler": "Tiện ích này chỉ hoạt động khi trình biên dịch bị tắt, qua Nâng cao > Tắt trình biên dịch, hoặc bằng tiện ích \"Disable compiler in editor\".",
+        "dirty": "Tải lại thẻ để áp dụng cài đặt."
     },
     "zh-cn": {
         "addonFeedback": "插件反馈",

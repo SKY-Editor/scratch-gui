@@ -5,6 +5,7 @@ import {intlShape, injectIntl} from 'react-intl';
 import {connect} from 'react-redux';
 import log from '../lib/log';
 import {loadAnyProject} from './project-formats';
+import notificationCenter from './sky-notification-center';
 import sharedMessages from './shared-messages';
 import {setFileHandle, setProjectError} from '../reducers/tw';
 
@@ -16,6 +17,7 @@ import {
     requestProjectUpload,
     getIsShowingProject
 } from '../reducers/project-state';
+import {requestOpenProjectFile} from './project-tabs-events';
 import {setProjectTitle} from '../reducers/project-title';
 import {
     openLoadingProject,
@@ -45,6 +47,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 'handleFinishedLoadingUpload',
                 'handleStartSelectingFileUpload',
                 'handleChange',
+                'getCurrentSpaceKind',
                 'onload',
                 'removeFileObjects'
             ]);
@@ -90,7 +93,10 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                                         // what MIME type they are saved with, so we have to use the most broad MIME
                                         // type here. Otherwise some users just won't be able to load files for no
                                         // fault of their own.
-                                        '*/*': ['.sb', '.sb2', '.sb3', '.rj', '.star']
+                                        '*/*': [
+                                            '.sb', '.sb2', '.sb3', '.rj', '.rj2', '.rj3',
+                                            '.star', '.ocb', '.skye', '.skye3d'
+                                        ]
                                     }
                                 }
                             ]
@@ -113,7 +119,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             } else {
                 // create <input> element and add it to DOM
                 this.inputElement = document.createElement('input');
-                this.inputElement.accept = '.sb,.sb2,.sb3,.rj,.star';
+                this.inputElement.accept = '.sb,.sb2,.sb3,.rj,.rj2,.rj3,.star,.ocb,.skye,.skye3d';
                 this.inputElement.style = 'display: none;';
                 this.inputElement.type = 'file';
                 this.inputElement.onchange = this.handleChange; // connects to step 3
@@ -134,7 +140,16 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             } = this.props;
             const thisFileInput = e.target;
             if (thisFileInput.files) { // Don't attempt to load if no file was selected
-                this.fileToUpload = thisFileInput.files[0];
+                const selectedFile = thisFileInput.files[0];
+                const handle = thisFileInput.handle;
+                // 编辑器里始终把导入落成新标签页：先交给标签栏容器保存快照 + 新建标签，
+                // 避免直接覆盖当前作品。玩家页等没有标签栏的页面继续走原来的加载流程。
+                if (requestOpenProjectFile(selectedFile, handle)) {
+                    this.removeFileObjects();
+                    this.props.closeFileMenu();
+                    return;
+                }
+                this.fileToUpload = selectedFile;
 
                 // If user owns the project, or user has changed the project,
                 // we must confirm with the user that they really intend to
@@ -148,7 +163,6 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 }
                 if (uploadAllowed) {
                     // Don't update file handle until after confirming replace.
-                    const handle = thisFileInput.handle;
                     if (handle) {
                         if (this.fileToUpload.name.endsWith('.sb3')) {
                             this.props.onSetFileHandle(handle);
@@ -186,10 +200,17 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         getProjectTitleFromFilename (fileInputFilename) {
             if (!fileInputFilename) return '';
             // only parse title with valid Project extensions
-            // (.sb, .sb2, .sb3, and the third-party formats .star / .rj)
-            const matches = fileInputFilename.match(/^(.*)\.(?:sb[23]?|star|rj)$/i);
+            // (.sb, .sb2, .sb3, .skye, .skye3d, and the third-party formats .star / .rj / .ocb)
+            const matches = fileInputFilename.match(/^(.*)\.(?:sb[23]?|skye3d?|star|rj[23]?|ocb)$/i);
             if (!matches) return '';
             return matches[1].substring(0, 100); // truncate project title to max 100 chars
+        }
+        // 当前标签页的空间类型：决定导入时要不要把 3D 内容裁成 2D。
+        getCurrentSpaceKind () {
+            const runtime = this.props.vm && this.props.vm.runtime;
+            const sky3d = runtime && runtime.sky3d;
+            if (!sky3d || !sky3d.enabled) return '2d';
+            return sky3d.mode === 'hybrid' ? 'sky3d' : '3d';
         }
         // step 6: attached as a handler on our FileReader object; called when
         // file upload raw data is available in the reader
@@ -197,18 +218,31 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             if (this.fileReader) {
                 this.props.onLoadingStarted();
                 const filename = this.fileToUpload && this.fileToUpload.name;
+                // 必须在 vm.quit() 之前读取当前项目类型，quit 会清掉 runtime。
+                const targetKind = this.getCurrentSpaceKind();
                 let loadingSuccess = false;
                 // tw: stop when loading new project
                 this.props.vm.quit();
-                // 统一加载入口：标准 sb3/sb2/sb 走原生链路，.star / .rj 由适配层
-                // 还原成标准 sb3 语义后再交给 vm.loadProject
-                loadAnyProject(this.props.vm, this.fileReader.result, {filename: filename})
-                    .then(() => {
+                // 统一加载入口：标准 sb3/sb2/sb 走原生链路，.star / .rj / .ocb 由适配层
+                // 还原成标准 sb3 语义后再交给 vm.loadProject；2D 标签页导入 3D 包时
+                // 由 loadAnyProject 裁掉 3D 内容并返回报告。
+                loadAnyProject(this.props.vm, this.fileReader.result, {
+                    filename: filename,
+                    targetKind: targetKind
+                })
+                    .then(report => {
                         if (filename) {
                             const uploadedProjectTitle = this.getProjectTitleFromFilename(filename);
                             this.props.onSetProjectTitle(uploadedProjectTitle);
                         }
                         this.props.vm.renderer.draw();
+                        if (report && report.changed) {
+                            notificationCenter.warning(report.message, {
+                                title: '导入已按 2D 项目裁剪',
+                                key: 'sky-import-space-trim',
+                                duration: 8000
+                            });
+                        }
                         loadingSuccess = true;
                     })
                     .catch(error => {
@@ -284,6 +318,12 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         vm: PropTypes.shape({
             loadProject: PropTypes.func,
             quit: PropTypes.func,
+            runtime: PropTypes.shape({
+                sky3d: PropTypes.shape({
+                    enabled: PropTypes.bool,
+                    mode: PropTypes.string
+                })
+            }),
             renderer: PropTypes.shape({
                 draw: PropTypes.func
             })

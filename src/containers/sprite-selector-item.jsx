@@ -86,6 +86,11 @@ class SpriteSelectorItem extends React.PureComponent {
     }
     handleClick (e) {
         e.preventDefault();
+        // 右键菜单渲染在角色行内部，MenuItem 的 click 会继续冒泡到本行。
+        // 菜单项自己的动作不应顺带把角色切换为编辑目标。
+        if (e.target && typeof e.target.closest === 'function' && e.target.closest('[role="menu"]')) {
+            return;
+        }
         if (!this.noClick) {
             this.props.onClick(this.props.id);
         }
@@ -175,6 +180,7 @@ SpriteSelectorItem.propTypes = {
     onExportButtonClick: PropTypes.func,
     receivedBlocks: PropTypes.bool.isRequired,
     selected: PropTypes.bool,
+    variant: PropTypes.string,
     vm: PropTypes.instanceOf(VM).isRequired
 };
 

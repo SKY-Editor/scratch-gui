@@ -1,6 +1,6 @@
 import React from 'react';
 import GUI from '../containers/gui.jsx';
-import {setSkyEditorCloud} from '../lib/sky-editor-cloud.js';
+import {initSkyEditorCloudBridge} from '../lib/sky-editor-cloud.js';
 import {
     apiClient,
     sessionManager,
@@ -21,21 +21,19 @@ const cloudHost = searchParams.get('cloud_host') || storedCloudHost || 'wss://cl
 
 /**
  * 编辑器启动时立即恢复登录态（不再等用户打开设置窗口）。
- * 恢复成功后把令牌/用户/云服务器/云项目 REST 桥挂到 window.__SKYEDITOR_CLOUD__，
- * 供云变量接入与后续功能复用；随后用最新资料校验刷新一次。
+ * 统一账号中心负责持久化与校验，云接入桥订阅账号中心自动挂载/移除，
+ * 云变量接入与后续功能无需各自关心登录时机。
  */
-(function initSkyEditorAccount() {
+(function initSkyEditorAccount () {
     bindSessionApi(apiClient);
+    // 云接入桥跟随统一账号中心：任何入口登录/登出都会自动同步
+    initSkyEditorCloudBridge();
     if (sessionManager.isLoggedIn()) {
         sessionManager.refresh().catch(() => {});
         return;
     }
-    sessionManager.restore().then(snapshot => {
-        if (snapshot && snapshot.token) {
-            setSkyEditorCloud(snapshot.token, snapshot.user);
-        }
-    }).catch(() => {});
-})();
+    sessionManager.restore().catch(() => {});
+}());
 
 const RenderGUI = props => (
     <GUI

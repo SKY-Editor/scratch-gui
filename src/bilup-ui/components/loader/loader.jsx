@@ -106,10 +106,10 @@ const QUOTE_INTERVAL = 5000;
 
 // Array of random loading messages
 const randomMessages = [
-  "Also try TurboWarp!",
-  "Also try MistWarp!",
-  "Also try 02Engine!",
-  "Also try AstraEditor!"
+  "Powered by SKYEditor",
+  "SKYEditor is starting up...",
+  "Made with SKYEditor",
+  "Fly with SKYEditor"
 ];
 
 // Because progress events are fired so often during the very performance-critical loading

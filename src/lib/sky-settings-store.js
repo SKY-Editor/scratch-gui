@@ -23,6 +23,27 @@
  * - 新增设置项：在对应分区追加 KEY/DEFAULT/detect/persist，并加入底部 export。
  */
 
+import {
+    SKY_FOLDER_MODE_EVENT,
+    SKY_FOLDER_MODE_NAME,
+    SKY_FOLDER_MODE_NATIVE,
+    applySkyFolderMode,
+    detectSkyFolderMode,
+    persistSkyFolderMode
+} from './sky-folder-mode.js';
+
+// 非 Redux 设置项（菜单栏/标签栏主题色）变更广播：
+// 供设置窗口与 Agent 功能卡片内嵌的真实控件同步刷新
+const SKY_SETTINGS_CHANGED_EVENT = 'sky-settings-changed';
+const notifySkySettingsChanged = (key, value) => {
+    if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+    try {
+        window.dispatchEvent(new CustomEvent(SKY_SETTINGS_CHANGED_EVENT, {detail: {key, value}}));
+    } catch (e) {
+        // 忽略事件派发失败
+    }
+};
+
 // —— 通用底座（仅纯读写型设置项使用）——
 const readSetting = (key, fallback, validate) => {
     try {
@@ -56,9 +77,23 @@ const detectAudioEditorStyle = () => readSetting(
 
 const persistAudioEditorStyle = style => writeSetting(AUDIO_EDITOR_STYLE_KEY, style);
 
+/* ==================== 造型绘图引擎 ==================== */
+// scratch：TurboWarp 原版 scratch-paint；sky：SKYEditor 自研 skyeditor-paint
+const PAINT_ENGINE_KEY = 'sky:paint-engine';
+const DEFAULT_PAINT_ENGINE = 'scratch';
+
+const detectPaintEngine = () => readSetting(
+    PAINT_ENGINE_KEY,
+    DEFAULT_PAINT_ENGINE,
+    stored => stored === 'scratch' || stored === 'sky'
+);
+
+const persistPaintEngine = engine => writeSetting(PAINT_ENGINE_KEY, engine);
+
 /* ==================== 右键菜单样式（SE 皮肤 CSS 变量下发）==================== */
 const CONTEXT_MENU_STYLE_KEY = 'sky:context-menu-style';
-const DEFAULT_CONTEXT_MENU_STYLE = 'tw';
+// 默认使用 SKYEditor 样式右键菜单（'se'）；用户可切回经典样式（'tw'）。
+const DEFAULT_CONTEXT_MENU_STYLE = 'se';
 
 // SE（SKYEditor）样式右键菜单的观感，通过 CSS 变量下发；
 // 未设置任何变量时各菜单保持 TurboWarp 原始（浅色）样式，可回退。
@@ -167,6 +202,110 @@ const detectTabLayout = () => readSetting(
 );
 
 const persistTabLayout = layout => writeSetting(TAB_LAYOUT_KEY, layout);
+
+/* ==================== 编辑器 UI 窗口布局 ==================== */
+// 两种布局只是同一套窗口布局引擎的不同预设，底层布局树一致：
+//   turbowarp：默认三竖列（积木栏 / 代码区 / 预览区 + 角色区）
+//   gandi3   ：等分三竖列（角色区 / 积木栏 / 代码区）+ 浮动预览窗口
+const EDITOR_UI_LAYOUT_KEY = 'sky:editor-ui-layout';
+const EDITOR_UI_LAYOUT_TURBOWARP = 'turbowarp';
+const EDITOR_UI_LAYOUT_GANDI3 = 'gandi3';
+const DEFAULT_EDITOR_UI_LAYOUT = EDITOR_UI_LAYOUT_TURBOWARP;
+
+const detectEditorUiLayout = () => readSetting(
+    EDITOR_UI_LAYOUT_KEY,
+    DEFAULT_EDITOR_UI_LAYOUT,
+    stored => stored === EDITOR_UI_LAYOUT_TURBOWARP || stored === EDITOR_UI_LAYOUT_GANDI3
+);
+
+const persistEditorUiLayout = layout => writeSetting(
+    EDITOR_UI_LAYOUT_KEY,
+    layout === EDITOR_UI_LAYOUT_GANDI3 ? EDITOR_UI_LAYOUT_GANDI3 : EDITOR_UI_LAYOUT_TURBOWARP
+);
+
+/* ==================== 角色区样式 ==================== */
+/**
+ * 角色区样式持久化
+ * ---------------------------------------------------------------------------
+ * 控制编辑器右下角角色列表使用哪套布局：
+ *   - 'scratch'：Scratch 原版卡片网格 + 顶部角色属性栏（默认，保持既有行为）；
+ *   - 'se'     ：SKYEditor 版纵向角色行（搜索框 + 背景板行 + 角色行内属性）。
+ * 该设置只影响角色区渲染，不改变 VM / 项目数据结构。
+ */
+const SPRITE_PANE_STYLE_KEY = 'sky:sprite-pane-style';
+const SPRITE_PANE_STYLE_SCRATCH = 'scratch';
+const SPRITE_PANE_STYLE_SE = 'se';
+const DEFAULT_SPRITE_PANE_STYLE = SPRITE_PANE_STYLE_SCRATCH;
+
+const normalizeSpritePaneStyle = style => (
+    style === SPRITE_PANE_STYLE_SE ? SPRITE_PANE_STYLE_SE : SPRITE_PANE_STYLE_SCRATCH
+);
+
+const detectSpritePaneStyle = () => readSetting(
+    SPRITE_PANE_STYLE_KEY,
+    DEFAULT_SPRITE_PANE_STYLE,
+    stored => stored === SPRITE_PANE_STYLE_SCRATCH || stored === SPRITE_PANE_STYLE_SE
+);
+
+const persistSpritePaneStyle = style => writeSetting(
+    SPRITE_PANE_STYLE_KEY,
+    normalizeSpritePaneStyle(style)
+);
+
+/* ==================== 造型 / 背景区样式 ==================== */
+/**
+ * 造型 / 背景区样式持久化
+ * ---------------------------------------------------------------------------
+ * 控制编辑器造型页左侧资源列表使用哪套布局：
+ *   - 'se'     ：SKYEditor 版紧凑列表（默认，与文件管理器行样式一致）；
+ *   - 'scratch'：Scratch 原版网格。
+ * 该设置只影响造型页列表渲染，不改变造型 / 背景数据。
+ */
+const COSTUME_PANE_STYLE_KEY = 'sky:costume-pane-style';
+const COSTUME_PANE_STYLE_SCRATCH = 'scratch';
+const COSTUME_PANE_STYLE_SE = 'se';
+const DEFAULT_COSTUME_PANE_STYLE = COSTUME_PANE_STYLE_SE;
+
+const normalizeCostumePaneStyle = style => (
+    style === COSTUME_PANE_STYLE_SE ? COSTUME_PANE_STYLE_SE : COSTUME_PANE_STYLE_SCRATCH
+);
+
+const detectCostumePaneStyle = () => readSetting(
+    COSTUME_PANE_STYLE_KEY,
+    DEFAULT_COSTUME_PANE_STYLE,
+    stored => stored === COSTUME_PANE_STYLE_SCRATCH || stored === COSTUME_PANE_STYLE_SE
+);
+
+const persistCostumePaneStyle = style => writeSetting(
+    COSTUME_PANE_STYLE_KEY,
+    normalizeCostumePaneStyle(style)
+);
+
+/* ==================== 默认启动页 ==================== */
+/**
+ * 默认启动页持久化
+ * ---------------------------------------------------------------------------
+ * 启动编辑器时先打开什么：
+ *   - 'home'   ：首页（默认），不打开任何项目；
+ *   - 'new'    ：直接新建一个 Scratch 项目；
+ *   - 'last'   ：恢复上次打开的项目（快照存在 IndexedDB，见 lib/sky-last-project.js，
+ *                没有可用快照时回退首页）。
+ * 该设置只在下次启动时生效，因此不做 redux 下发，读取方是 ProjectTabsContainer。
+ */
+const STARTUP_PAGE_KEY = 'sky:startup-page';
+const DEFAULT_STARTUP_PAGE = 'home';
+
+const STARTUP_PAGE_HOME = 'home';
+const STARTUP_PAGE_NEW = 'new';
+const STARTUP_PAGE_LAST = 'last';
+
+const detectStartupPage = () => readSetting(
+    STARTUP_PAGE_KEY,
+    DEFAULT_STARTUP_PAGE,
+    stored => stored === STARTUP_PAGE_HOME || stored === STARTUP_PAGE_NEW || stored === STARTUP_PAGE_LAST
+);
+
+const persistStartupPage = page => writeSetting(STARTUP_PAGE_KEY, page);
 
 /* ==================== 窗口按钮样式（windows/mac）==================== */
 /**
@@ -349,8 +488,8 @@ const persistWindowButtonStyle = style => {
  * 主题色窗口标签栏持久化
  * ---------------------------------------------------------------------------
  * 控制 SKYEditor 主题下窗口顶部标签栏（Win11Window 标题栏）是否使用主题色：
- *   - 'themed'：使用主题色着色（默认值，保持既有外观）；
- *   - 'white' ：强制显示为白色标签栏。
+ *   - 'themed'：使用主题色着色；
+ *   - 'white' ：强制显示为无色标签栏（默认值，窗口标题栏不再使用主题色）。
  *
  * 生效方式：把取值写进 <html data-sky-tab-bar-theme="...">，
  * 由 win11-window.css 的属性选择器切换标签栏背景，避免运行时改组件状态。
@@ -360,13 +499,13 @@ const WINDOW_TAB_BAR_THEME_KEY = 'sky:window-tab-bar-theme';
 const WINDOW_TAB_BAR_THEME_THEMED = 'themed';
 const WINDOW_TAB_BAR_THEME_WHITE = 'white';
 
-const DEFAULT_WINDOW_TAB_BAR_THEME = WINDOW_TAB_BAR_THEME_THEMED;
+const DEFAULT_WINDOW_TAB_BAR_THEME = WINDOW_TAB_BAR_THEME_WHITE;
 
 // 取值变化时广播的自定义事件，供窗口组件订阅后立刻刷新标题栏配色。
 const WINDOW_TAB_BAR_THEME_EVENT = 'sky:tab-bar-theme-change';
 
 const normalizeWindowTabBarTheme = value => (
-    value === WINDOW_TAB_BAR_THEME_WHITE ? WINDOW_TAB_BAR_THEME_WHITE : WINDOW_TAB_BAR_THEME_THEMED
+    value === WINDOW_TAB_BAR_THEME_THEMED ? WINDOW_TAB_BAR_THEME_THEMED : WINDOW_TAB_BAR_THEME_WHITE
 );
 
 /**
@@ -389,7 +528,7 @@ const applyWindowTabBarTheme = value => {
 };
 
 /**
- * 读取已保存的取值并立即应用；读不到或非法值时回退默认（主题色）。
+ * 读取已保存的取值并立即应用；读不到或非法值时回退默认（关闭主题色，white）。
  * @returns {string} 当前生效的取值
  */
 const detectWindowTabBarTheme = () => {
@@ -418,6 +557,7 @@ const persistWindowTabBarTheme = value => {
         // 忽略写入失败，仍保证当次生效
     }
     applyWindowTabBarTheme(normalized);
+    notifySkySettingsChanged('windowTabBarTheme', normalized);
 };
 
 /* ==================== 编辑器菜单栏主题色 ==================== */
@@ -426,7 +566,7 @@ const persistWindowTabBarTheme = value => {
  * ---------------------------------------------------------------------------
  * 与「主题色窗口标签栏」彻底独立的一条设置，只控制编辑器顶栏（.menu-bar）：
  *   - 'themed'：顶栏使用主题色（浅色模式亮蓝，暗色模式深蓝）；
- *   - 'plain' ：顶栏不使用主题色，改为跟随界面底色
+ *   - 'plain' ：顶栏不使用主题色（默认值），改为跟随界面底色
  *               —— 浅色模式白底黑字、暗色模式深底浅字。
  *
  * 生效方式：把取值写进 <html data-sky-menubar-theme="...">，
@@ -438,13 +578,13 @@ const MENU_BAR_THEME_KEY = 'sky:menu-bar-theme';
 const MENU_BAR_THEME_THEMED = 'themed';
 const MENU_BAR_THEME_PLAIN = 'plain';
 
-const DEFAULT_MENU_BAR_THEME = MENU_BAR_THEME_THEMED;
+const DEFAULT_MENU_BAR_THEME = MENU_BAR_THEME_PLAIN;
 
 // 取值变化时广播，供图标自适应等模块重新判定背景明暗。
 const MENU_BAR_THEME_EVENT = 'sky:menubar-theme-change';
 
 const normalizeMenuBarTheme = value => (
-    value === MENU_BAR_THEME_PLAIN ? MENU_BAR_THEME_PLAIN : MENU_BAR_THEME_THEMED
+    value === MENU_BAR_THEME_THEMED ? MENU_BAR_THEME_THEMED : MENU_BAR_THEME_PLAIN
 );
 
 /**
@@ -464,7 +604,7 @@ const applyMenuBarTheme = value => {
 };
 
 /**
- * 读取已保存的取值并立即应用；读不到或非法值时回退默认（使用主题色）。
+ * 读取已保存的取值并立即应用；读不到或非法值时回退默认（关闭主题色，plain）。
  * @returns {string} 当前生效的取值
  */
 const detectMenuBarTheme = () => {
@@ -493,12 +633,83 @@ const persistMenuBarTheme = value => {
         // 忽略写入失败，仍保证当次生效
     }
     applyMenuBarTheme(normalized);
+    notifySkySettingsChanged('menuBarTheme', normalized);
+};
+
+/* ==================== 积木栏分类图标样式 ==================== */
+/**
+ * 积木栏分类图标样式持久化
+ * ---------------------------------------------------------------------------
+ * 控制积木栏（blocklyToolbox）各分类入口的徽标外观：
+ *   - 'modern' ：新版圆形底色 + 纯白单色居中图标（默认值，R86 重绘）；
+ *   - 'classic'：保留原有样式（block-palette-icons 插件图标、音乐 / 画笔 /
+ *                插件原始 iconURI 图标、其余分类纯色圆底）。
+ *
+ * 生效方式：把取值写进 <html data-sky-category-icons="...">，由 blocks.css
+ * 的属性选择器切换整套分类图标样式，无需重建工具箱或刷新页面；只影响
+ * 积木栏分类按钮的显示，不改变任何积木颜色与分类数据。
+ */
+const CATEGORY_ICON_STYLE_KEY = 'sky:category-icon-style';
+
+const CATEGORY_ICON_STYLE_MODERN = 'modern';
+const CATEGORY_ICON_STYLE_CLASSIC = 'classic';
+
+const DEFAULT_CATEGORY_ICON_STYLE = CATEGORY_ICON_STYLE_MODERN;
+
+const normalizeCategoryIconStyle = value => (
+    value === CATEGORY_ICON_STYLE_CLASSIC ? CATEGORY_ICON_STYLE_CLASSIC : CATEGORY_ICON_STYLE_MODERN
+);
+
+/**
+ * 把取值写入 html 属性，CSS 据此切换分类图标样式。
+ * @param {string} value 'modern' | 'classic'
+ */
+const applyCategoryIconStyle = value => {
+    if (typeof document === 'undefined') return;
+    const normalized = normalizeCategoryIconStyle(value);
+    document.documentElement.setAttribute('data-sky-category-icons', normalized);
+};
+
+/**
+ * 读取已保存的取值并立即应用；读不到或非法值时回退默认（新版样式）。
+ * @returns {string} 当前生效的取值
+ */
+const detectCategoryIconStyle = () => {
+    let value = DEFAULT_CATEGORY_ICON_STYLE;
+    try {
+        const stored = window.localStorage.getItem(CATEGORY_ICON_STYLE_KEY);
+        if (stored === CATEGORY_ICON_STYLE_MODERN || stored === CATEGORY_ICON_STYLE_CLASSIC) {
+            value = stored;
+        }
+    } catch (e) {
+        // localStorage 不可用时静默回退默认取值
+    }
+    applyCategoryIconStyle(value);
+    return value;
+};
+
+/**
+ * 保存取值并立即应用。
+ * @param {string} value 'modern' | 'classic'
+ */
+const persistCategoryIconStyle = value => {
+    const normalized = normalizeCategoryIconStyle(value);
+    try {
+        window.localStorage.setItem(CATEGORY_ICON_STYLE_KEY, normalized);
+    } catch (e) {
+        // 忽略写入失败，仍保证当次生效
+    }
+    applyCategoryIconStyle(normalized);
+    notifySkySettingsChanged('categoryIconStyle', normalized);
 };
 
 export {
     // 高级声音编辑器样式
     detectAudioEditorStyle,
     persistAudioEditorStyle,
+    // 造型绘图引擎
+    detectPaintEngine,
+    persistPaintEngine,
     // 右键菜单样式
     detectContextMenuStyle,
     persistContextMenuStyle,
@@ -509,6 +720,34 @@ export {
     // 标签栏布局
     detectTabLayout,
     persistTabLayout,
+    // 编辑器 UI 窗口布局
+    EDITOR_UI_LAYOUT_TURBOWARP,
+    EDITOR_UI_LAYOUT_GANDI3,
+    detectEditorUiLayout,
+    persistEditorUiLayout,
+    // 角色区样式
+    SPRITE_PANE_STYLE_SCRATCH,
+    SPRITE_PANE_STYLE_SE,
+    detectSpritePaneStyle,
+    persistSpritePaneStyle,
+    // 造型 / 背景区样式
+    COSTUME_PANE_STYLE_SCRATCH,
+    COSTUME_PANE_STYLE_SE,
+    detectCostumePaneStyle,
+    persistCostumePaneStyle,
+    // SKYEditor 文件夹（临时设置项：重命名形式 / 项目内元数据）
+    SKY_FOLDER_MODE_NAME,
+    SKY_FOLDER_MODE_NATIVE,
+    SKY_FOLDER_MODE_EVENT,
+    detectSkyFolderMode,
+    persistSkyFolderMode,
+    applySkyFolderMode,
+    // 默认启动页
+    STARTUP_PAGE_HOME,
+    STARTUP_PAGE_NEW,
+    STARTUP_PAGE_LAST,
+    detectStartupPage,
+    persistStartupPage,
     // 窗口按钮样式
     detectWindowButtonStyle,
     persistWindowButtonStyle,
@@ -523,5 +762,11 @@ export {
     MENU_BAR_THEME_PLAIN,
     MENU_BAR_THEME_EVENT,
     detectMenuBarTheme,
-    persistMenuBarTheme
+    persistMenuBarTheme,
+    // 积木栏分类图标样式
+    CATEGORY_ICON_STYLE_MODERN,
+    CATEGORY_ICON_STYLE_CLASSIC,
+    detectCategoryIconStyle,
+    persistCategoryIconStyle,
+    applyCategoryIconStyle
 };

@@ -10,9 +10,20 @@ import {getIsShowingProject} from '../reducers/project-state';
 const PACKAGER_URL = 'http://localhost:8947';
 const PACKAGER_ORIGIN = PACKAGER_URL;
 
+// 读取 SKYEditor 当前主题强调色（--sky-accent），供打包/解包器同步主题色
+const getHostThemeAccent = () => {
+    if (typeof window === 'undefined' || typeof document === 'undefined' ||
+        typeof window.getComputedStyle !== 'function') {
+        return null;
+    }
+    const value = window.getComputedStyle(document.documentElement).getPropertyValue('--sky-accent');
+    return (value && value.trim()) || null;
+};
+
 export {
     PACKAGER_URL,
-    PACKAGER_ORIGIN
+    PACKAGER_ORIGIN,
+    getHostThemeAccent
 };
 
 // 编辑器主题 -> 打包/解包器主题名（与 packager-window.jsx 保持一致的亮/暗判定）
@@ -35,7 +46,13 @@ const PackagerIntegrationHOC = function (WrappedComponent) {
         }
         handleClickPackager () {
             if (this.props.canOpenPackager) {
-                window.open(`${PACKAGER_URL}/?import_from=${location.origin}`);
+                const params = new URLSearchParams();
+                params.set('import_from', location.origin);
+                if (this.props.editorThemeName) params.set('theme', this.props.editorThemeName);
+                if (this.props.editorLocale) params.set('locale', this.props.editorLocale);
+                const accent = getHostThemeAccent();
+                if (accent) params.set('accent', accent);
+                window.open(`${PACKAGER_URL}/?${params.toString()}`);
             }
         }
         handleMessage (e) {
@@ -55,7 +72,8 @@ const PackagerIntegrationHOC = function (WrappedComponent) {
                     p4: {
                         type: 'editor-sync',
                         theme: this.props.editorThemeName,
-                        locale: this.props.editorLocale
+                        locale: this.props.editorLocale,
+                        accent: getHostThemeAccent()
                     }
                 }, e.origin);
                 return;

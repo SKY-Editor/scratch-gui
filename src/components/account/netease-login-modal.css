@@ -1,0 +1,364 @@
+/* =========================================================
+   网易云音乐 · 扫码登录独立弹窗
+   —— 视觉与音乐播放器内原「我的」弹窗完全一致（344px 卡片 / 176px 二维码 /
+      状态胶囊 / 登录步骤说明），只是改成挂到 body 的独立弹窗，可被任意功能调用
+   —— 配色沿用原来的一套 --mp-* 语义，但在这里自成作用域，不依赖播放器容器
+   ========================================================= */
+
+.root {
+    --nt-accent: var(--looks-secondary, #ec4141);
+    --nt-bg: var(--ui-modal-background, #ffffff);
+    --nt-fg: var(--ui-modal-foreground, #1f1f22);
+    --nt-fg-2: color-mix(in srgb, var(--nt-fg) 66%, transparent);
+    --nt-fg-3: color-mix(in srgb, var(--nt-fg) 44%, transparent);
+    --nt-fg-4: color-mix(in srgb, var(--nt-fg) 36%, transparent);
+    --nt-divider: color-mix(in srgb, var(--nt-fg) 9%, transparent);
+    --nt-divider-faint: color-mix(in srgb, var(--nt-fg) 6%, transparent);
+    --nt-hover: color-mix(in srgb, var(--nt-fg) 6%, transparent);
+    --nt-fill: color-mix(in srgb, var(--nt-fg) 6%, var(--nt-bg));
+    --nt-radius: 8px;
+    --nt-radius-sm: 6px;
+    --nt-radius-card: 10px;
+    --nt-danger: #e5484d;
+    --nt-danger-soft: color-mix(in srgb, var(--nt-danger) 10%, transparent);
+    --nt-motion: 0.16s;
+    --nt-motion-fast: 0.14s;
+    --nt-motion-base: 0.18s;
+    --nt-motion-ease: ease;
+    --nt-shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.16);
+}
+
+.overlay {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 9000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+    background: rgba(0, 0, 0, 0.28);
+    animation: ntOverlayIn var(--nt-motion) var(--nt-motion-ease) both;
+    isolation: isolate;
+    touch-action: none;
+    overscroll-behavior: contain;
+    user-select: none;
+}
+
+.overlayOut {
+    animation: ntOverlayOut 0.14s var(--nt-motion-ease) both;
+}
+
+.dialog {
+    width: 344px;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 14px 18px 16px;
+    background: var(--nt-bg);
+    color: var(--nt-fg);
+    border: 1px solid var(--nt-divider-faint);
+    border-radius: var(--nt-radius-card);
+    box-shadow: var(--nt-shadow-pop);
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    animation: ntDialogIn var(--nt-motion-base) var(--nt-motion-ease) both;
+}
+
+.dialogOut {
+    animation: ntDialogOut 0.14s var(--nt-motion-ease) both;
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--nt-fg);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.close {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: none;
+    border-radius: var(--nt-radius-sm);
+    background: transparent;
+    color: var(--nt-fg-3);
+    cursor: pointer;
+    transition: background var(--nt-motion-fast) var(--nt-motion-ease),
+        color var(--nt-motion-fast) var(--nt-motion-ease);
+}
+
+.close:hover {
+    background: var(--nt-hover);
+    color: var(--nt-fg);
+}
+
+.card {
+    max-width: none;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+}
+
+/* ---------------- 已登录 ---------------- */
+
+.profileRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.avatar,
+.avatarEmpty {
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--nt-fill);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--nt-fg-3);
+    box-sizing: border-box;
+}
+
+.avatarEmpty {
+    border: 1px dashed var(--nt-divider);
+    background: transparent;
+}
+
+.profileText {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.nickname {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--nt-fg);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.uid {
+    font-size: 12px;
+    color: var(--nt-fg-3);
+}
+
+.logoutBtn {
+    flex: 0 0 auto;
+    height: 30px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    border: 1px solid var(--nt-divider);
+    border-radius: var(--nt-radius);
+    background: transparent;
+    color: var(--nt-fg-2);
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background var(--nt-motion) var(--nt-motion-ease),
+        color var(--nt-motion) var(--nt-motion-ease),
+        border-color var(--nt-motion) var(--nt-motion-ease);
+}
+
+.logoutBtn:hover {
+    background: var(--nt-danger-soft);
+    border-color: transparent;
+    color: var(--nt-danger);
+}
+
+/* ---------------- 未登录：二维码 ---------------- */
+
+.qrWrap {
+    display: flex;
+    justify-content: center;
+}
+
+.qrBox {
+    position: relative;
+    width: 176px;
+    height: 176px;
+    margin: 2px 0 10px;
+    padding: 9px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* 二维码必须白底，否则深色主题下识别率极低 */
+    background: #ffffff;
+    border: 1px solid var(--nt-divider);
+    border-radius: 12px;
+    transition: border-color var(--nt-motion-fast) var(--nt-motion-ease);
+}
+
+.qrBox[data-state='expired'] {
+    border-color: var(--nt-divider);
+}
+
+.qrBox[data-state='scanned'] {
+    border-color: color-mix(in srgb, var(--nt-accent) 55%, var(--nt-divider));
+}
+
+.qrImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.qrMask {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: inherit;
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--nt-fg-2);
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    text-align: center;
+}
+
+.qrEmpty {
+    font-size: 12px;
+    color: var(--nt-fg-3);
+    text-align: center;
+    padding: 0 10px;
+    line-height: 1.6;
+}
+
+.qrStatus {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--nt-fg-2);
+    text-align: center;
+}
+
+.qrDot {
+    flex: 0 0 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--nt-fg-4);
+    transition: background var(--nt-motion-fast) var(--nt-motion-ease);
+}
+
+.qrDot[data-state='waiting'] {
+    background: var(--nt-accent);
+    animation: ntQrDotPulse 1.6s ease-in-out infinite;
+}
+
+.qrDot[data-state='scanned'],
+.qrDot[data-state='success'] {
+    background: var(--nt-accent);
+}
+
+.qrDot[data-state='expired'],
+.qrDot[data-state='error'] {
+    background: var(--nt-danger);
+}
+
+.refreshBtn {
+    display: block;
+    margin: 10px auto 0;
+    height: 30px;
+    padding: 0 14px;
+    box-sizing: border-box;
+    border: 1px solid var(--nt-divider);
+    border-radius: var(--nt-radius);
+    background: transparent;
+    color: var(--nt-fg-2);
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.refreshBtn:hover {
+    background: var(--nt-hover);
+    color: var(--nt-fg);
+}
+
+.loginHowto {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--nt-divider-faint);
+}
+
+.loginHowtoTitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--nt-fg-2);
+}
+
+.loginStep {
+    margin-top: 5px;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--nt-fg-3);
+}
+
+.loginHint {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--nt-divider-faint);
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--nt-fg-4);
+}
+
+@keyframes ntOverlayIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes ntOverlayOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+@keyframes ntDialogIn {
+    from { opacity: 0; transform: scale(0.96) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes ntDialogOut {
+    from { opacity: 1; transform: scale(1) translateY(0); }
+    to { opacity: 0; transform: scale(0.98) translateY(4px); }
+}
+
+@keyframes ntQrDotPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}

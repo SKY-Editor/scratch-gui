@@ -1,22 +1,85 @@
 @import "../../css/units.css";
 @import "../../css/colors.css";
 
+/* ══════════════════════════════════════════════════════════════════
+   书包（底部默认栏）
+   视觉对齐「文件管理」：中性黑白灰、纯色表面、细描边、详细信息行。
+   分类筛选 / 搜索 / 在窗口中打开入口都收在栏内，默认仍贴底折叠。
+   ══════════════════════════════════════════════════════════════════ */
 .backpack-container {
-    flex-shrink: 1;
+    --bp-bg: #f4f5f6;
+    --bp-surface: #ffffff;
+    --bp-surface-muted: #f0f1f2;
+    --bp-border: #e3e5e8;
+    --bp-border-strong: #cfd2d6;
+    --bp-text: #1f2125;
+    --bp-text-2: #676b73;
+    --bp-text-3: #8e929a;
+    --bp-hover: #eceef1;
+    --bp-selected: #e7e9ec;
+    --bp-selected-border: #b9bdc4;
+    --bp-focus: #3f434a;
+    --bp-thumb-bg: #f1f2f4;
+    --bp-thumb-outline: rgba(0, 0, 0, 0.07);
+    --bp-danger: #b64747;
+    --bp-bar-expanded-height: 206px;
+
     position: relative;
+    flex-shrink: 1;
+    color: var(--bp-text);
 }
 
+.backpack-header *,
+.backpack-list * {
+    box-sizing: border-box;
+}
+
+:global(html[data-ui-dark='true']) .backpack-container {
+    --bp-bg: #18191c;
+    --bp-surface: #202124;
+    --bp-surface-muted: #26282b;
+    --bp-border: #313338;
+    --bp-border-strong: #45484e;
+    --bp-text: #eceef1;
+    --bp-text-2: #a6abb4;
+    --bp-text-3: #7c818a;
+    --bp-hover: #2b2d31;
+    --bp-selected: #32353a;
+    --bp-selected-border: #565b63;
+    --bp-focus: #d7dae0;
+    --bp-thumb-bg: #2c2e32;
+    --bp-thumb-outline: rgba(255, 255, 255, 0.1);
+    --bp-danger: #e07a7a;
+}
+
+/* ---------- 标题栏 / 折叠开关 / 在窗口中打开 ---------- */
 .backpack-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 30px;
     margin-top: 0.5rem;
-    border: 1px solid $ui-black-transparent;
-    background: $ui-white;
-    padding: 0.25rem;
-    text-align: center;
+    padding: 0 0.5rem;
+    border: 1px solid var(--bp-border-strong);
+    background: var(--bp-surface);
+    color: var(--bp-text);
+    font-family: inherit;
     font-size: 0.85rem;
-    color: $text-primary;
-    transition: 0.2s;
+    text-align: center;
     cursor: pointer;
     user-select: none;
+    outline: none;
+    transition: border-color 0.12s ease, background-color 0.12s ease, border-radius 0.28s ease;
+}
+
+.backpack-header:hover {
+    background: var(--bp-hover);
+}
+
+.backpack-header:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--bp-focus);
 }
 
 [dir="ltr"] .backpack-header {
@@ -27,135 +90,97 @@
     border-top-left-radius: $space;
 }
 
+.header-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.header-label {
+    color: var(--bp-text);
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.header-chevron {
+    flex: 0 0 auto;
+    color: var(--bp-text-3);
+    transition: transform 0.22s ease;
+}
+
+.header-chevron-open {
+    transform: rotate(180deg);
+}
+
+.header-icon {
+    flex: 0 0 auto;
+    color: var(--bp-text-2);
+}
+
+.header-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 16px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    background: var(--bp-surface-muted);
+    color: var(--bp-text-2);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.open-window-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    height: 22px;
+    padding: 0 7px;
+    border: 1px solid var(--bp-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--bp-text-2);
+    font: inherit;
+    font-size: 10.5px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: default;
+    transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.open-window-button:hover {
+    border-color: var(--bp-border-strong);
+    background: var(--bp-surface-muted);
+    color: var(--bp-text);
+}
+
+.open-window-button:focus-visible {
+    outline: 2px solid var(--bp-focus);
+    outline-offset: 1px;
+}
+
+/* ---------- 展开面板 ---------- */
 .backpack-list {
     position: relative;
     display: flex;
-    flex-direction: row;
-    align-items: center;
-    border-right: 1px solid $ui-black-transparent;
-    min-height: 5.5rem;
-}
-
-/* Absolute position the inner list to allow scrolling inside flex sized container */
-.backpack-list-inner {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    overflow-x: auto;
-}
-
-.drag-over:after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0.75;
-    background-color: $drop-highlight;
-    transition: all 0.25s ease;
-}
-
-.status-message {
-    width: 100%;
-    text-align: center;
-    font-size: 0.85rem;
-    color: $text-primary;
-}
-
-.error-message {
-    font-family: monospace;
-}
-
-.backpack-item {
-    width: 4rem;
-    height: 4.5rem;
-    margin: 0 0.25rem;
-    flex-shrink: 0;
-
-    /* Need to hide overflow because of background setting below */
-    overflow: hidden;
-}
-
-.backpack-item > div {
-    /* Need to set the background to get blend-mode below to work */
-    background: $ui-primary;
-}
-
-.more {
-    background: $looks-secondary;
-    color: $ui-white;
-    border: none;
-    outline: none;
-    font-weight: bold;
-    border-radius: 0.5rem;
-    font-size: 0.85rem;
-    padding: 0.5rem;
-    margin: 0.5rem;
-    cursor: pointer;
-}
-
-/* ══════════════════════════════════════════════════════════════════
-   书包栏（底部背包按钮）：做成独立圆角矩形卡片
-   ──────────────────────────────────────────────────────────────────
-   原样式是贴窗口底边、横跨整个左侧列（含左侧标签栏）的白底长条，
-   只有上两角圆角、上边一条 1px 线，与上方积木卡片的分层语言不一致。
-   这里改成与积木卡片同左缘、同右缘、四角 --sky-radius 圆角、
-   --sky-stroke 描边的卡片，左右与底部各留 6px 缝，与其它组件框间距统一。
-   坐标：左缘 = blocks 区 52px + 6px 缝 = 58px；右缘贴积木卡片右缘。
-   ══════════════════════════════════════════════════════════════════ */
-:global(html.sky-editor-theme) .backpack-container {
-    padding: 0 0 6px 58px;
-    /* 左侧整列是纵向 flex：书包按自身高度占位，不参与压缩，
-       剩余高度全部留给上方 Tabs/积木区（否则会被 flex 一起压扁） */
-    flex: 0 0 auto;
-}
-
-:global(html.sky-editor-theme) .backpack-header {
-    margin-top: 0;
-    height: 30px;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: var(--bp-bar-expanded-height);
+    max-height: var(--bp-bar-expanded-height);
     box-sizing: border-box;
-    padding: 0 0.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: var(--sky-stroke-width) solid var(--sky-stroke);
-    /* 面板级圆角统一引用 --sky-radius（原为写死的 8px，与积木卡片 12px 不一致） */
-    border-radius: var(--sky-radius);
-    background: $ui-white;
-    /* 展开/收起时圆角形态切换要有过渡，否则下两角会瞬间弹成直角 */
-    transition: border-radius 0.28s ease;
-}
-
-/* 展开态：header 与下方列表拼成同一张卡片 —— 下两角改直角，
-   header 的底边描边留作两者之间的分隔线 */
-:global(html.sky-editor-theme) .backpack-container-expanded .backpack-header {
-    border-radius: var(--sky-radius) var(--sky-radius) 0 0;
-}
-
-/* ══════════════════════════════════════════════════════════════════
-   书包列表：展开 / 收起动画
-   ──────────────────────────────────────────────────────────────────
-   组件层已把列表改为常驻节点（不再用 {expanded ? ... : null} 条件渲染），
-   否则元素进出 DOM 无法做过渡动画。这里用 min-height/max-height 双阈值
-   做高度过渡（min-height 覆盖原生的 5.5rem 才能收得干净），
-   配合 opacity 与轻微上移，收起时视觉上是「缩回 header 里」。
-   面板语言与其它卡片一致：左右下三边 --sky-stroke 描边、下两角
-   --sky-radius；上边不画线，由 header 底边充当中间分割线。
-   ══════════════════════════════════════════════════════════════════ */
-:global(html.sky-editor-theme) .backpack-list {
-    border: var(--sky-stroke-width) solid var(--sky-stroke);
-    border-top: none;
-    border-radius: 0 0 var(--sky-radius) var(--sky-radius);
-    background: $ui-white;
     overflow: hidden;
-    min-height: 5.5rem;
-    max-height: 5.5rem;
+    border: 1px solid var(--bp-border);
+    border-top: none;
+    background: var(--bp-surface);
     opacity: 1;
     transition:
         min-height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
@@ -165,11 +190,10 @@
     /* 注意：这里绝不能写 transform（连 translateY(0) 都不行）。
        本容器是背包物品的定位祖先，一旦带 transform 就会成为 position:fixed
        后代的包含块，物品右键菜单（react-contextmenu 用 fixed 定位）会被强制
-       相对本容器定位，再被上面的 overflow:hidden 整块裁掉，表现就是
-       「背包展开后物品右键菜单不显示」。折叠动画只保留高度与透明度过渡。 */
+       相对本容器定位，再被上面的 overflow:hidden 整块裁掉。 */
 }
 
-:global(html.sky-editor-theme) .backpack-list-collapsed {
+.backpack-list-collapsed {
     min-height: 0;
     max-height: 0;
     opacity: 0;
@@ -177,24 +201,398 @@
     pointer-events: none;
 }
 
-/* --- SKY theme scoped overrides (TW keeps upstream values) --- */
-:global(html.sky-editor-theme) [dir="ltr"] .backpack-header {
-    border-top-right-radius: var(--sky-radius);
-}
-:global(html.sky-editor-theme) [dir="rtl"] .backpack-header {
-    border-top-left-radius: var(--sky-radius);
-}
-:global(html.sky-editor-theme) .more {
-    border-radius: var(--sky-radius);
+/* R148：拖拽悬停时不再叠加蓝色 .drag-over 遮罩——之前它会和提示层叠加，
+   因为过渡不同步，拖入/松手时整块背包会闪一下蓝色。提示层本身负责高亮，
+   同时禁用栏内指针事件，避免半透明提示下方仍出现行/按钮的 hover 变色。 */
+.backpack-container-drop-active .backpack-header,
+.backpack-container-drop-active .backpack-list {
+    pointer-events: none;
 }
 
-/* TW/官方主题：组件层把列表改为常驻节点（上游原为条件渲染），
-   收起态必须显式隐藏，否则 TW 主题下背包列表一直显示（折叠失效）。
-   SKY 主题下面用高度过渡动画，需覆盖回 flex。 */
-.backpack-list-collapsed {
+/* 拖拽悬停提示：覆盖整块背包区域（含折叠标题栏）显示图标 + 「添加到背包」。
+   不使用 body Portal：编辑器根的 .flex-wrapper 有 isolation:isolate，
+   拖拽中的积木（.blocks z-index:60）被关在这个层叠上下文里，而 body 上的
+   Portal 无论 z-index 多低都排在整个编辑器之上，会盖住正在拖动的积木。
+   这里作为背包容器内的绝对定位兄弟层（z-index:55），位于栏内控件之上、
+   拖动积木（60）与全局 DragLayer（1000）之下；半透明纯色便于透出背包内容。 */
+.drop-hint {
+    --dh-bg: rgba(246, 247, 249, 0.66);
+    --dh-border: rgba(31, 33, 37, 0.14);
+    --dh-text: #1f2125;
+    position: absolute;
+    inset: 0;
+    z-index: 55;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    border: 1px solid var(--dh-border);
+    border-radius: 4px;
+    background: var(--dh-bg);
+    color: var(--dh-text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    pointer-events: none;
+    user-select: none;
+}
+
+:global(html[data-ui-dark='true']) .drop-hint {
+    --dh-bg: rgba(24, 26, 29, 0.58);
+    --dh-border: rgba(236, 238, 241, 0.14);
+    --dh-text: #f1f3f5;
+}
+
+/* 工具栏：分类筛选 + 搜索 */
+.bar-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-height: 39px;
+    padding: 6px 8px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--bp-border);
+    background: var(--bp-surface);
+}
+
+.category-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.category-tabs::-webkit-scrollbar {
     display: none;
 }
 
-:global(html.sky-editor-theme) .backpack-list-collapsed {
+.category-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--bp-text-2);
+    font: inherit;
+    font-size: 11.5px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: default;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.category-tab:hover {
+    background: var(--bp-hover);
+    color: var(--bp-text);
+}
+
+.category-tab-active,
+.category-tab-active:hover {
+    border-color: var(--bp-selected-border);
+    background: var(--bp-selected);
+    color: var(--bp-text);
+    font-weight: 600;
+}
+
+.category-tab:focus-visible {
+    outline: 2px solid var(--bp-focus);
+    outline-offset: 1px;
+}
+
+.category-count {
+    color: var(--bp-text-3);
+    font-size: 10px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.bar-search {
     display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 176px;
+    width: 176px;
+    height: 26px;
+    padding: 0 7px;
+    box-sizing: border-box;
+    border: 1px solid var(--bp-border);
+    border-radius: 6px;
+    background: var(--bp-bg);
+    color: var(--bp-text-3);
+    cursor: text;
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.bar-search:focus-within {
+    border-color: var(--bp-border-strong);
+    background: var(--bp-surface);
+}
+
+.bar-search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--bp-text);
+    font: inherit;
+    font-size: 11.5px;
+}
+
+.bar-search-input::placeholder {
+    color: var(--bp-text-3);
+}
+
+.clear-search {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--bp-text-3);
+    cursor: pointer;
+}
+
+.clear-search:hover {
+    background: var(--bp-hover);
+    color: var(--bp-text);
+}
+
+/* 列表表头与内容 */
+.bar-column-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+    height: 22px;
+    padding: 0 13px 0 43px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--bp-border);
+    background: var(--bp-surface);
+    color: var(--bp-text-3);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    user-select: none;
+}
+
+.bar-column-meta {
+    display: flex;
+    flex: 0 0 132px;
+    align-items: center;
+    gap: 8px;
+    width: 132px;
+}
+
+.bar-column-type {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.bar-column-size {
+    flex: 0 0 56px;
+    width: 56px;
+    text-align: right;
+}
+
+.backpack-list-inner {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    padding: 4px 6px 6px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--bp-border-strong) transparent;
+}
+
+.backpack-list-inner::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.backpack-list-inner::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.backpack-list-inner::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 6px;
+    background-color: var(--bp-border-strong);
+    background-clip: padding-box;
+}
+
+.backpack-item {
+    flex: 0 0 auto;
+    width: 100%;
+}
+
+.more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    height: 28px;
+    margin-top: 3px;
+    padding: 0 10px;
+    border: 1px solid var(--bp-border);
+    border-radius: 6px;
+    background: var(--bp-surface-muted);
+    color: var(--bp-text-2);
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.more:hover {
+    background: var(--bp-hover);
+    color: var(--bp-text);
+}
+
+/* 状态提示 / 空态 */
+.status-message {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    padding: 16px 12px;
+    box-sizing: border-box;
+    text-align: center;
+    color: var(--bp-text-3);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.state-title {
+    color: var(--bp-text);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.state-hint {
+    max-width: 360px;
+    color: var(--bp-text-3);
+    font-size: 11.5px;
+}
+
+.state-action {
+    height: 26px;
+    margin-top: 3px;
+    padding: 0 10px;
+    border: 1px solid var(--bp-border-strong);
+    border-radius: 6px;
+    background: var(--bp-surface-muted);
+    color: var(--bp-text);
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+}
+
+.state-action:hover {
+    background: var(--bp-hover);
+}
+
+.error-message {
+    max-width: 100%;
+    color: var(--bp-danger);
+    font-family: monospace;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SKYEditor 主题：与积木卡片同左缘 / 同右缘 / 同圆角 / 同描边
+   ══════════════════════════════════════════════════════════════════ */
+:global(html.sky-editor-theme) .backpack-container {
+    /* 左侧避让量改由父级 .editorWrapper（gui.css）继承下来的
+       --sky-sidebar-gutter 决定：竖向标签栏默认 58px，横向布局为 0px。 */
+    padding: 0 0 6px var(--sky-sidebar-gutter, 58px);
+    flex: 0 0 auto;
+    background-image:
+        linear-gradient(
+            to right,
+            transparent 0 calc(var(--sky-sidebar-width, 52px) - var(--sky-stroke-width)),
+            var(--sky-gap, #15171C) calc(var(--sky-sidebar-width, 52px) - var(--sky-stroke-width)) var(--sky-sidebar-gutter, 58px),
+            transparent var(--sky-sidebar-gutter, 58px)
+        ),
+        linear-gradient(
+            to right,
+            var(--ui-secondary) 0 calc(var(--sky-sidebar-width, 52px) - var(--sky-stroke-width)),
+            transparent calc(var(--sky-sidebar-width, 52px) - var(--sky-stroke-width))
+        );
+    background-repeat: no-repeat;
+}
+
+:global(html.sky-editor-theme) .backpack-header {
+    margin-top: 0;
+    height: 30px;
+    padding: 0 0.55rem 0 0.65rem;
+    border: var(--sky-stroke-width) solid var(--sky-stroke);
+    border-radius: var(--sky-radius);
+    background: var(--bp-surface);
+    transition:
+        border-radius 0.28s ease,
+        background-color 0.12s ease,
+        border-color 0.12s ease;
+}
+
+:global(html.sky-editor-theme) .backpack-header:hover {
+    background: var(--bp-hover);
+}
+
+:global(html.sky-editor-theme) .backpack-container-expanded .backpack-header {
+    border-radius: var(--sky-radius) var(--sky-radius) 0 0;
+}
+
+:global(html.sky-editor-theme) .backpack-list {
+    border: var(--sky-stroke-width) solid var(--sky-stroke);
+    border-top: none;
+    border-radius: 0 0 var(--sky-radius) var(--sky-radius);
+    background: var(--bp-surface);
+}
+
+:global(html.sky-editor-theme) .backpack-list-collapsed {
+    border-width: 0;
+}
+
+:global(html.sky-editor-theme) [dir="ltr"] .backpack-header {
+    border-top-right-radius: var(--sky-radius);
+}
+
+:global(html.sky-editor-theme) [dir="rtl"] .backpack-header {
+    border-top-left-radius: var(--sky-radius);
+}
+
+:global(html.sky-editor-theme) .more {
+    border-radius: 6px;
+}
+
+/* Dock 浮动后不再需要续画竖栏底色 */
+:global(html.sky-editor-theme) :global(body:has([class*='tab-list-sky-dock'])) .backpack-container {
+    padding-left: 68px;
+    background-image: none;
 }

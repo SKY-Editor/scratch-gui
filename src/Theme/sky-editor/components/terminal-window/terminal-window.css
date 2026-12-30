@@ -1,0 +1,255 @@
+/*
+ * SKYEditor 终端
+ * 深色中性终端面板：纯色背景、灰阶文字，不使用蓝色主题色或渐变。
+ * 终端内容由 xterm 绘制，外层工具栏和状态栏只负责上下文与操作提示。
+ */
+
+.window {
+    --term-bg: #141619;
+    --term-toolbar: #181b1f;
+    --term-border: #2a2e35;
+    --term-text: #e4e6e9;
+    --term-soft: #b8bdc5;
+    --term-muted: #8b929c;
+    --term-danger: #d97a7a;
+    --term-hover: #24282e;
+    --term-focus: #d6d9de;
+
+    background: var(--term-bg);
+    box-sizing: border-box;
+    color: var(--term-text);
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    width: 100%;
+    -webkit-font-smoothing: antialiased;
+}
+
+.toolbar {
+    align-items: center;
+    background: var(--term-toolbar);
+    border-bottom: 1px solid var(--term-border);
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    gap: 12px;
+    height: 36px;
+    justify-content: space-between;
+    padding: 0 12px 0 14px;
+    user-select: none;
+}
+
+.brand {
+    align-items: baseline;
+    display: flex;
+    gap: 9px;
+    min-width: 0;
+}
+
+.brandTitle {
+    color: var(--term-text);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.brandTag {
+    color: var(--term-muted);
+    font-family: "Cascadia Mono", "JetBrains Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.toolbarActions {
+    align-items: center;
+    display: flex;
+    flex: none;
+    gap: 12px;
+}
+
+.statusLabel {
+    align-items: center;
+    color: var(--term-muted);
+    display: flex;
+    font-size: 10px;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.statusDot {
+    background: var(--term-muted);
+    border-radius: 50%;
+    display: inline-block;
+    flex: none;
+    height: 5px;
+    width: 5px;
+}
+
+.statusDot[data-status="ready"] {
+    background: #9fbf9f;
+}
+
+.statusDot[data-status="preparing"] {
+    background: #d6c08a;
+}
+
+.statusDot[data-status="error"] {
+    background: var(--term-danger);
+}
+
+.clearButton {
+    background: transparent;
+    border: 1px solid var(--term-border);
+    border-radius: 5px;
+    color: var(--term-soft);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    height: 24px;
+    line-height: 22px;
+    padding: 0 9px;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.clearButton:hover {
+    background: var(--term-hover);
+    border-color: #3a4048;
+    color: var(--term-text);
+}
+
+.clearButton:active {
+    background: #2b3037;
+}
+
+.clearButton:focus-visible {
+    outline: 2px solid var(--term-focus);
+    outline-offset: 1px;
+}
+
+.terminalArea {
+    background: var(--term-bg);
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+}
+
+.terminalHost {
+    bottom: 0;
+    box-sizing: border-box;
+    left: 0;
+    padding: 12px 14px 10px;
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+
+.terminalHost :global(.xterm) {
+    height: 100%;
+}
+
+.terminalHost :global(.xterm-viewport) {
+    background-color: var(--term-bg) !important;
+}
+
+.overlay {
+    align-items: center;
+    background: var(--term-bg);
+    color: var(--term-muted);
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    gap: 9px;
+    inset: 0;
+    justify-content: center;
+    padding: 24px;
+    position: absolute;
+    text-align: center;
+}
+
+.overlayDot {
+    animation: term-pulse 1.3s ease-in-out infinite;
+    background: var(--term-muted);
+    border-radius: 50%;
+    height: 6px;
+    width: 6px;
+}
+
+.errorTitle {
+    color: var(--term-text);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.errorText {
+    color: var(--term-danger);
+    font-family: "Cascadia Mono", "JetBrains Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+    font-size: 11px;
+    line-height: 1.55;
+    max-width: 84%;
+    overflow-wrap: anywhere;
+}
+
+.statusBar {
+    align-items: center;
+    background: var(--term-toolbar);
+    border-top: 1px solid var(--term-border);
+    box-sizing: border-box;
+    color: var(--term-muted);
+    display: flex;
+    flex: none;
+    font-size: 10px;
+    gap: 12px;
+    height: 24px;
+    justify-content: space-between;
+    padding: 0 12px;
+    user-select: none;
+}
+
+.statusPath,
+.statusHint {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.statusPath {
+    color: var(--term-soft);
+    font-family: "Cascadia Mono", "JetBrains Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+}
+
+@keyframes term-pulse {
+    0%,
+    100% {
+        opacity: 0.45;
+        transform: scale(0.9);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@container (max-width: 560px) {
+    .brandTag,
+    .statusHint {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .overlayDot {
+        animation: none;
+    }
+
+    .clearButton {
+        transition: none;
+    }
+}

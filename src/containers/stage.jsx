@@ -11,6 +11,7 @@ import VideoProvider from '../lib/video/video-provider';
 import {BitmapAdapter as V2BitmapAdapter} from '@turbowarp/scratch-svg-renderer';
 
 import StageComponent from '../components/stage/stage.jsx';
+import Sky3dStage from '../components/sky-3d/sky-3d-stage.jsx';
 
 import {
     activateColorPicker,
@@ -452,6 +453,7 @@ class Stage extends React.Component {
             <StageComponent
                 canvas={this.canvas}
                 overlay={this.props.vm.runtime.renderer.overlayContainer}
+                threeD={<Sky3dStage vm={this.props.vm} />}
                 colorInfo={this.state.colorInfo}
                 dragRef={this.setDragCanvas}
                 question={this.state.question}

@@ -45,6 +45,41 @@
     display: flex;
 }
 
+.screenshot-button {
+    display: flex;
+}
+
+[dir="ltr"] .screenshot-button {
+    margin-right: .2rem;
+}
+
+[dir="rtl"] .screenshot-button {
+    margin-left: .2rem;
+}
+
+.stage-button-busy {
+    cursor: progress;
+    opacity: 0.62;
+}
+
+.screenshot-notice {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.screenshot-preview {
+    display: block;
+    width: 100%;
+    height: auto;
+    /* 固定左右宽度由弹窗决定，高度按截图比例自适应；
+       上限避免竖图/超长截图把浮条撑出视口。 */
+    max-height: min(240px, 46vh);
+    object-fit: contain;
+    border-radius: 6px;
+    background: rgba(127, 127, 127, 0.1);
+}
+
 .stage-size-row > *, .unselect-wrapper {
     /* Use a white background so semi-transparent selection states look correct */
     background-color: $ui-white;

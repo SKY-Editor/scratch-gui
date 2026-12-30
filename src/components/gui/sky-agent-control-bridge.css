@@ -1,0 +1,58 @@
+/**
+ * SKY Agent 功能卡片内嵌真实设置控件的外层适配样式。
+ * 内嵌控件本身复用设置窗口的 .window-shell / .window-settings / .language-dropdown 等
+ * 原始样式与类名（CSS Modules 哈希类名，这里用 [class*="..."] 精确匹配同一模块类）；
+ * 这里只把原本绝对定位、铺满窗口的 .window-shell 改成随卡片自适应高度的容器，
+ * 并去掉设置窗口页面级内边距，不改任何控件内部视觉。
+ */
+
+html body :global(.sky-agent-settings-slice)[class*="window-shell"] {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+    -webkit-font-smoothing: antialiased;
+}
+
+html body :global(.sky-agent-settings-slice)[class*="window-shell"] [class*="window-settings"] {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+html body :global(.sky-agent-settings-slice)[class*="window-shell"] [class*="window-settings"] > :first-child {
+    margin-top: 0 !important;
+}
+
+html body :global(.sky-agent-settings-slice)[class*="window-shell"] [class*="window-settings"] > [class*="theme-card-row"]:first-child {
+    padding-top: 0 !important;
+}
+
+html body :global(.sky-agent-settings-slice)[class*="window-shell"] [class*="window-settings"] > [class*="language-dropdown"]:first-child {
+    margin-top: 0 !important;
+}
+
+/* 编辑器顶部「设置」按钮切片：保留真实菜单栏背景 / 前景 / 高度，只收成紧凑的一条 */
+html body :global(.sky-agent-menubar-slice)[class*="menu-bar"] {
+    display: inline-flex !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    width: auto !important;
+    min-height: 0 !important;
+    padding: 0 2px !important;
+    border-radius: 10px;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+html body :global(.sky-agent-menubar-slice)[class*="menu-bar"] [class*="menu-bar-item"] {
+    padding: 0 8px !important;
+}

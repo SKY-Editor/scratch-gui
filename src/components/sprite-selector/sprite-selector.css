@@ -2,6 +2,20 @@
 @import "../../css/units.css";
 @import "../../css/z-index.css";
 
+.sprite-selector,
+.sprite-selector * {
+    /* 拖动角色/背景板排序时避免框选到角色区文案；输入框保留文本选择能力。 */
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.sprite-selector input,
+.sprite-selector textarea,
+.sprite-selector [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
 .sprite-selector {
     flex-grow: 1;
     position: relative;
@@ -39,6 +53,33 @@
 
 .sprite {
     height: 100%;
+}
+
+/* 拖拽排序/移入文件夹时显示插入提示线，颜色取当前主题强调色。 */
+.drop-before,
+.drop-after {
+    position: relative;
+}
+
+.drop-before::before,
+.drop-after::after {
+    position: absolute;
+    right: 0;
+    left: 0;
+    z-index: 6;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--sky-accent, #4083fb);
+    content: "";
+    pointer-events: none;
+}
+
+.drop-before::before {
+    top: -2px;
+}
+
+.drop-after::after {
+    bottom: -2px;
 }
 
 
@@ -130,4 +171,703 @@
 :global(html.sky-editor-theme) .sprite-selector {
     border-top-right-radius: var(--sky-radius);
     border-top-left-radius: var(--sky-radius);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SKYEditor 版角色区（设置 → 布局 → 角色区设置 → SKYEditor 版）
+   ──────────────────────────────────────────────────────────────────
+   结构：搜索栏 / 背景板行 / 角色行列表。角色行内部直接放
+   x、y、大小、方向、可见性，不再使用原版顶部 SpriteInfo 面板。
+   行与行之间、面板内缘统一 6px 缝，沿用全局 --sky-radius。
+   ══════════════════════════════════════════════════════════════════ */
+.se-sprite-selector {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    /* gui.css 给原版角色面板留了 3px 右缝（与舞台缩略卡合起来 6px）；
+       SE 版没有右侧舞台缩略卡，右缝必须归零，否则会变成 9px。 */
+    margin-right: 0 !important;
+    border-color: var(--se-border) !important;
+    background: var(--se-panel-bg);
+    /* gui.css 为了圆角裁切给面板加了 overflow: hidden；顶部新建菜单需要
+       越过面板边缘，所以 SE 版放开裁切，圆角由工具栏自己补。 */
+    overflow: visible !important;
+    --se-panel-bg: #ffffff;
+    --se-toolbar-bg: #ffffff;
+    --se-border: #e4e5e8;
+    --se-border-strong: #d0d2d6;
+    --se-text: #1e2024;
+    --se-text-2: #6b6f77;
+    --se-text-3: #8f939b;
+    --se-row-bg: transparent;
+    --se-row-hover-bg: #eceef0;
+    --se-row-selected-bg: #e8e9ec;
+    --se-row-selected-border: #b8bbc2;
+    --se-field-bg: #eef0f2;
+    --se-field-border: #dde1e5;
+    --se-field-hover-bg: #e2e5e9;
+    --se-field-hover-border: #d4d8dd;
+    --se-field-focus-bg: #ffffff;
+    --se-field-focus-border: #b9bdc4;
+    --se-thumb-bg: #f0f1f2;
+    --se-folder: #8d7a5e;
+    --se-input-bg: #f4f5f6;
+    --se-menu-bg: #ffffff;
+    --se-focus: #8a8f98;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .se-sprite-selector {
+    --se-panel-bg: #202124;
+    --se-toolbar-bg: #202124;
+    --se-border: #303238;
+    --se-border-strong: #3d4046;
+    --se-text: #eceef1;
+    --se-text-2: #a2a7af;
+    --se-text-3: #7f848c;
+    --se-row-bg: transparent;
+    --se-row-hover-bg: #2a2c31;
+    --se-row-selected-bg: #2f3238;
+    --se-row-selected-border: #4c5058;
+    --se-field-bg: #32353b;
+    --se-field-border: #3d4148;
+    --se-field-hover-bg: #3d4148;
+    --se-field-hover-border: #4a4f57;
+    --se-field-focus-bg: #24262a;
+    --se-field-focus-border: #666b74;
+    --se-thumb-bg: #e9eaec;
+    --se-folder: #b7a184;
+    --se-input-bg: #18191b;
+    --se-menu-bg: #26282c;
+    --se-focus: #a9adb5;
+}
+
+/* 原版 SpriteInfo 必须留在 DOM 里：sprite-properties 插件持有它的引用，
+   并在 MutationObserver 回调里访问 parentNode；一旦卸载就会 querySelector
+   null 直接崩溃。SE 版只隐藏，不移除。 */
+.se-hidden-sprite-info {
+    display: none !important;
+}
+
+/* 小舞台尺寸下 SpriteInfo 会走不接收 className 的分支，且 sprite-properties
+   插件必须保留原 DOM 父子关系；直接从 SE 面板这一层隐藏它的直接子节点。 */
+.se-sprite-selector > :global([class^='sprite-info_sprite-info_']) {
+    display: none !important;
+}
+
+/* SE 行自带属性字段，插件注入的“打开属性面板”按钮不再显示；
+   否则会叠在选中角色行里，和行内字段抢位置。 */
+.se-sprite-selector :global(.sa-sprite-properties-info-btn),
+.se-sprite-selector :global(.sa-sprite-properties-close-btn) {
+    display: none !important;
+}
+
+.se-toolbar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    height: 46px;
+    padding: 6px 8px;
+    box-sizing: border-box;
+    border-bottom: var(--sky-stroke-width) solid var(--se-border);
+    border-radius: var(--sky-radius) var(--sky-radius) 0 0;
+    background: var(--se-toolbar-bg);
+    order: 1;
+}
+
+.se-search-bar {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    border: var(--sky-stroke-width) solid var(--se-border);
+    border-radius: 6px;
+    background: var(--se-input-bg);
+    color: var(--se-text-3);
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.se-search-bar:focus-within {
+    border-color: var(--se-border-strong);
+    background: var(--se-panel-bg);
+}
+
+.se-search-input {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--se-text);
+    font-family: inherit;
+    font-size: 12px;
+}
+
+.se-search-input::placeholder {
+    color: var(--se-text-3);
+    opacity: 1;
+}
+
+.se-create-group {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+}
+
+/* 标签栏上的新建文件夹按钮：与新建角色/背景同高，图标按钮，避免挤占搜索框。 */
+.se-folder-button {
+    display: inline-flex;
+    flex: 0 0 30px;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: var(--sky-stroke-width) solid var(--se-border);
+    border-radius: 6px;
+    outline: none;
+    background: var(--se-panel-bg);
+    color: var(--se-text-2);
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.se-folder-button:hover:not(:disabled) {
+    border-color: var(--se-border-strong);
+    background: var(--se-row-hover-bg);
+    color: var(--se-text);
+}
+
+.se-folder-button:focus-visible {
+    outline: 2px solid var(--se-focus);
+    outline-offset: -2px;
+}
+
+.se-folder-button:disabled {
+    color: var(--se-text-3);
+    cursor: default;
+    opacity: 0.45;
+}
+
+.se-create {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.se-split-button {
+    display: flex;
+    align-items: stretch;
+    height: 30px;
+    overflow: hidden;
+    border: var(--sky-stroke-width) solid var(--se-border);
+    border-radius: 6px;
+    background: var(--se-panel-bg);
+    transition: border-color 120ms ease;
+}
+
+.se-split-button:hover {
+    border-color: var(--se-border-strong);
+}
+
+.se-split-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+    padding: 0 7px 0 8px;
+    border: 0;
+    background: transparent;
+    color: var(--se-text);
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+}
+
+.se-split-main:hover {
+    background: var(--se-row-hover-bg);
+}
+
+.se-split-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    padding: 0;
+    border: 0;
+    border-left: var(--sky-stroke-width) solid var(--se-border);
+    background: transparent;
+    color: var(--se-text-2);
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.se-split-toggle:hover,
+.se-split-toggle-open {
+    background: var(--se-row-hover-bg);
+    color: var(--se-text);
+}
+
+.se-split-main:focus-visible,
+.se-split-toggle:focus-visible {
+    outline: 2px solid var(--se-focus);
+    outline-offset: -2px;
+}
+
+.se-create-chevron {
+    flex: 0 0 auto;
+    transition: transform 120ms ease;
+}
+
+.se-split-toggle-open .se-create-chevron {
+    transform: rotate(180deg);
+}
+
+.se-create-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 30;
+    width: 184px;
+    padding: 4px;
+    box-sizing: border-box;
+    border: var(--sky-stroke-width) solid var(--se-border);
+    border-radius: 8px;
+    background: var(--se-menu-bg);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.se-create-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 30px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--se-text);
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.se-create-menu-item:hover,
+.se-create-menu-item:focus-visible {
+    outline: none;
+    background: var(--se-row-hover-bg);
+}
+
+.se-create-menu-item svg {
+    flex: 0 0 auto;
+    color: var(--se-text-2);
+}
+
+.se-create-menu-divider {
+    height: 1px;
+    margin: 4px 6px;
+    background: var(--se-border);
+}
+
+/* 角色区 / 背景板右键菜单：外观完全交给编辑器标准右键菜单类
+   （react-contextmenu + context-menu.css + sky-context-menu.css + sky-ctx-menu-unified.css），
+   这里只保留定位与内部横向排布，不再自绘底色、边框、圆角、阴影和悬停色。 */
+.se-context-menu {
+    position: fixed;
+    display: block;
+    z-index: 10100;
+    margin: 0;
+    font-family: inherit;
+    pointer-events: auto;
+    user-select: none;
+}
+
+.se-context-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.se-context-menu-item svg {
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+}
+
+.se-file-input {
+    display: none;
+}
+
+.se-stage-row {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 9px;
+    height: 36px;
+    margin: 4px 6px 0;
+    padding: 0 8px;
+    box-sizing: border-box;
+    border: var(--sky-stroke-width) solid transparent;
+    border-radius: 6px;
+    outline: none;
+    background: var(--se-row-bg);
+    color: var(--se-text);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    order: 2;
+    transition: background-color 100ms ease, border-color 100ms ease;
+}
+
+.se-stage-row:hover {
+    background: var(--se-row-hover-bg);
+}
+
+.se-stage-row:focus-visible {
+    outline: 2px solid var(--se-focus);
+    outline-offset: -2px;
+}
+
+.se-stage-row-selected {
+    border-color: var(--se-row-selected-border);
+    background: var(--se-row-selected-bg);
+}
+
+.se-thumb {
+    display: flex;
+    flex: 0 0 22px;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--se-thumb-bg);
+    color: var(--se-text-3);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+    outline: 1px solid var(--se-border);
+    outline-offset: -1px;
+}
+
+.se-thumb img {
+    display: block;
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .se-thumb {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.se-name-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--se-text);
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 角色名称只占一小段，右侧留出空白，不再一路铺满到属性字段。 */
+.se-sprite-name {
+    display: block;
+    flex: 0 0 auto;
+    width: 104px;
+    max-width: 100%;
+}
+
+.se-scroll-wrapper {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    padding: 4px 6px 10px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    order: 3;
+}
+
+/* 搜索插件会往 scroll-wrapper 里注入它自己的搜索框；SE 版已经有顶部搜索栏，
+   这里只保留 DOM 让插件不报错，视觉上隐藏。 */
+.se-sprite-selector :global(.sa-search-sprites-container) {
+    display: none !important;
+}
+
+.se-items-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 0 10px;
+}
+
+.se-sprite-wrapper {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+}
+
+/* 行本体样式放在 sprite-selector-item.css（styles.seRow 在那里导出），
+   这里只保留搜索栏、背景板行、列表和行内字段。 */
+.se-name-input {
+    width: 104px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--se-text);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.4;
+    text-align: left;
+    text-overflow: ellipsis;
+}
+
+.se-name-input:focus {
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px var(--se-focus);
+}
+
+/* 文件夹行：与文件管理器的目录行同构——箭头、目录图标、名称、右侧计数。 */
+.se-folder-name {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.se-folder-chevron {
+    display: inline-flex;
+    flex: 0 0 12px;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 16px;
+    color: var(--se-text-3);
+}
+
+.se-folder-icon {
+    flex: 0 0 auto;
+    color: var(--se-folder);
+}
+
+.se-folder-label {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--se-text);
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.se-folder-name-input {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+    border: 0;
+    border-radius: 2px;
+    outline: none;
+    background: transparent;
+    color: var(--se-text);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.4;
+    text-align: left;
+}
+
+.se-folder-name-input:focus {
+    box-shadow: 0 0 0 1px var(--se-focus);
+}
+
+.se-folder-count {
+    color: var(--se-text-3);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.se-folder-draft-row {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    height: 36px;
+    min-height: 36px;
+    margin-bottom: 2px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    border: var(--sky-stroke-width) solid var(--se-border-strong);
+    border-radius: 6px;
+    background: var(--se-panel-bg);
+}
+
+.se-folder-draft-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 2px 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--se-text);
+    font-family: inherit;
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.se-folder-draft-input::placeholder {
+    color: var(--se-text-3);
+}
+
+.se-folder-draft-button {
+    display: inline-flex;
+    flex: 0 0 22px;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--se-text-2);
+    cursor: pointer;
+}
+
+.se-folder-draft-button:hover {
+    background: var(--se-row-hover-bg);
+    color: var(--se-text);
+}
+
+.se-row-fields {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    margin-right: 2px;
+}
+
+.se-field {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    border: 1px solid var(--se-field-border);
+    border-radius: 5px;
+    background: var(--se-field-bg);
+    color: var(--se-text-2);
+    font-size: 11px;
+    line-height: 1;
+    cursor: text;
+    transition: background-color 100ms ease, border-color 100ms ease, color 100ms ease;
+}
+
+.se-field:hover {
+    border-color: var(--se-field-hover-border);
+    background: var(--se-field-hover-bg);
+    color: var(--se-text);
+}
+
+.se-field:focus-within {
+    border-color: var(--se-field-focus-border);
+    background: var(--se-field-focus-bg);
+}
+
+.se-field-label {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    height: 16px;
+    opacity: 0.7;
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+.se-field-input {
+    display: block;
+    width: 30px;
+    min-width: 0;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--se-text);
+    font-family: inherit;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    line-height: 16px;
+    text-align: right;
+    -moz-appearance: textfield;
+}
+
+.se-field-input::-webkit-outer-spin-button,
+.se-field-input::-webkit-inner-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+}
+
+.se-visibility-button {
+    display: flex;
+    flex: 0 0 24px;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--se-field-border);
+    border-radius: 5px;
+    outline: none;
+    background: var(--se-field-bg);
+    color: var(--se-text-2);
+    cursor: pointer;
+    transition: background-color 100ms ease, border-color 100ms ease, color 100ms ease;
+}
+
+.se-visibility-button:hover {
+    border-color: var(--se-field-hover-border);
+    background: var(--se-field-hover-bg);
+    color: var(--se-text);
+}
+
+.se-visibility-button:focus-visible {
+    outline: 2px solid var(--se-focus);
+    outline-offset: 1px;
 }

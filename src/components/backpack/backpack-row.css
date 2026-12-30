@@ -1,0 +1,261 @@
+/* 书包行（底部书包栏与书包窗口共用），视觉对齐文件管理器列表行。
+   复用 SpriteSelectorItem 的内部 DOM，因此需要用属性选择器覆盖它的默认样式。 */
+.rowShell {
+    position: relative;
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+}
+
+.fileShell {
+    flex: 0 0 auto;
+}
+
+.row {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 9px !important;
+
+    flex: 0 0 auto !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    margin: 0 !important;
+    padding: 0 8px !important;
+
+    border: 1px solid transparent !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--fs-text, var(--bp-text, #1e2024)) !important;
+    font-family: inherit !important;
+    font-size: 12.5px !important;
+    text-align: left !important;
+    cursor: default !important;
+    user-select: none !important;
+    transform: none !important;
+    transition: background-color 0.1s ease, border-color 0.1s ease !important;
+}
+
+.row:hover {
+    border-color: transparent !important;
+    background: var(--fs-hover, var(--bp-hover, #eceef0)) !important;
+    box-shadow: none !important;
+}
+
+.row.rowSelected,
+.row.rowSelected:hover {
+    border-color: var(--fs-selected-border, var(--bp-selected-border, #b8bbc2)) !important;
+    background: var(--fs-selected, var(--bp-selected, #e8e9ec)) !important;
+    box-shadow: none !important;
+}
+
+/* 缩略图槽位 */
+.row [class*="sprite-selector-item_sprite-image-outer"] {
+    position: relative !important;
+    flex: 0 0 30px !important;
+    width: 30px !important;
+    height: 30px !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    border: none !important;
+    border-radius: 5px !important;
+    background: var(--fs-surface-muted, var(--bp-thumb-bg, #f0f1f2)) !important;
+    box-shadow: inset 0 0 0 1px var(--fs-border, var(--bp-thumb-outline, rgba(0, 0, 0, 0.07))) !important;
+    transform: none !important;
+}
+
+.row [class*="sprite-selector-item_sprite-image-inner"] {
+    position: absolute !important;
+    inset: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: 100% !important;
+    padding: 3px !important;
+    box-sizing: border-box !important;
+}
+
+.row [class*="sprite-selector-item_sprite-image_"] {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: 24px !important;
+    max-height: 24px !important;
+    object-fit: contain !important;
+    transform: none !important;
+    pointer-events: none !important;
+    user-select: none !important;
+}
+
+/* 名称 */
+.row [class*="sprite-selector-item_sprite-info"] {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: inherit !important;
+    text-align: left !important;
+}
+
+.row [class*="sprite-selector-item_sprite-name"] {
+    display: block !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    color: var(--fs-text, var(--bp-text, #1e2024)) !important;
+    font-size: 12.5px !important;
+    font-weight: 400 !important;
+    line-height: 1.35 !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+/* 右侧类型 + 大小列 */
+.row [class*="sprite-selector-item_sprite-right-content"] {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 132px !important;
+    min-width: 132px !important;
+    margin-left: auto !important;
+}
+
+.metaCells {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.typeCell {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--fs-text-2, var(--bp-text-2, #6b6f77));
+    font-size: 11px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sizeCell {
+    flex: 0 0 56px;
+    width: 56px;
+    overflow: hidden;
+    color: var(--fs-text-3, var(--bp-text-3, #8f939b));
+    font-family: 'Cascadia Mono', Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 选中时 SpriteSelectorItem 会挂出删除按钮，书包行统一走右键菜单，隐藏它 */
+.row [class*="delete-button"],
+.row [class*="deleteButton"] {
+    display: none !important;
+}
+
+/* 底部书包栏的紧凑行 */
+.compact {
+    gap: 8px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 7px !important;
+}
+
+.compact [class*="sprite-selector-item_sprite-image-outer"] {
+    flex-basis: 22px !important;
+    width: 22px !important;
+    height: 22px !important;
+    border-radius: 4px !important;
+}
+
+.compact [class*="sprite-selector-item_sprite-image-inner"] {
+    padding: 2px !important;
+}
+
+.compact [class*="sprite-selector-item_sprite-image_"] {
+    max-width: 18px !important;
+    max-height: 18px !important;
+}
+
+.compact [class*="sprite-selector-item_sprite-name"] {
+    font-size: 12px !important;
+}
+
+.compact [class*="sprite-selector-item_sprite-right-content"] {
+    width: 132px !important;
+    min-width: 132px !important;
+}
+
+.compact .typeCell {
+    font-size: 10.5px;
+    color: var(--bp-text-3, #8f939b);
+}
+
+.compact .sizeCell {
+    font-size: 10px;
+}
+
+/* 文件管理器「背包」分类：与文件管理器详细信息行严格同列宽（名称 / 112 / 76） */
+.file {
+    gap: 9px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 8px !important;
+}
+
+.file [class*="sprite-selector-item_sprite-image-outer"] {
+    flex-basis: 22px !important;
+    width: 22px !important;
+    height: 22px !important;
+    border-radius: 4px !important;
+}
+
+.file [class*="sprite-selector-item_sprite-image-inner"] {
+    padding: 2px !important;
+}
+
+.file [class*="sprite-selector-item_sprite-image_"] {
+    max-width: 18px !important;
+    max-height: 18px !important;
+}
+
+.file [class*="sprite-selector-item_sprite-name"] {
+    font-size: 12.5px !important;
+}
+
+.file [class*="sprite-selector-item_sprite-right-content"] {
+    width: 198px !important;
+    min-width: 198px !important;
+}
+
+.file .metaCells {
+    gap: 10px;
+}
+
+.file .typeCell {
+    flex: 0 0 112px;
+    width: 112px;
+    color: var(--fs-text-2, var(--bp-text-2, #6b6f77));
+    font-size: 11px;
+}
+
+.file .sizeCell {
+    flex: 0 0 76px;
+    width: 76px;
+    color: var(--fs-text-3, var(--bp-text-3, #8f939b));
+    font-size: 10.5px;
+}

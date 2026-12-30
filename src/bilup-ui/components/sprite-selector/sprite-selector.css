@@ -2,6 +2,20 @@
 @import "../../css/units.css";
 @import "../../css/z-index.css";
 
+.sprite-selector,
+.sprite-selector * {
+    /* 拖动角色/背景板排序时避免框选到角色区文案；输入框保留文本选择能力。 */
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.sprite-selector input,
+.sprite-selector textarea,
+.sprite-selector [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
 .sprite-selector {
     flex-grow: 1;
     position: relative;

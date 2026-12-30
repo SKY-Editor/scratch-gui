@@ -1,0 +1,309 @@
+.clipViewport {
+    position: fixed;
+    right: 0;
+    z-index: 3900;
+    overflow: hidden;
+    pointer-events: none;
+    transition: top 120ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        height 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 面板只负责定位、裁剪和进出场动画，本身不再画出横向连接外框。
+   每个预览卡片各自拥有一块与卡片同尺寸的深色底板，竖排在 Dock 右侧。 */
+.panel {
+    position: absolute;
+    left: 0;
+    display: flex;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    box-sizing: border-box;
+    transform-origin: left center;
+    animation: sky-preview-enter var(--sky-preview-enter-duration, 180ms) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    pointer-events: auto;
+    transition: top 120ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        height 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    will-change: transform;
+}
+
+/* 关闭：从当前位置向左移动，直到整个面板都越过 Dock 右缘。
+   animationend 触发前不会卸载节点。 */
+.panelClosing {
+    animation: sky-preview-exit var(--sky-preview-exit-duration, 140ms) cubic-bezier(0.4, 0, 1, 1) forwards;
+    pointer-events: none;
+}
+
+@keyframes sky-preview-enter {
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: translateX(0);
+    }
+}
+
+@keyframes sky-preview-exit {
+    from {
+        transform: translateX(0);
+    }
+
+    to {
+        transform: translateX(var(--sky-preview-exit, calc(-100% - 4px)));
+    }
+}
+
+/* 竖向排列；只有窗口数量超过最大高度时才在列表内部滚动。 */
+.previewList {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    flex-direction: column;
+    gap: 8px;
+    overflow: visible;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+.previewList::-webkit-scrollbar {
+    display: none;
+}
+
+/* 卡片本身就是圆角底板。浅色模式默认使用白色，内部 .previewInner
+   在鼠标进入卡片或键盘聚焦时切换为中性灰；深色模式继续使用深灰层级。 */
+.previewCard {
+    position: relative;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 10px;
+    background-color: #ffffff;
+    box-shadow:
+        0 10px 26px rgba(0, 0, 0, 0.22),
+        0 0 0 1px var(--ui-black-transparent, rgba(0, 0, 0, 0.14));
+    isolation: isolate;
+    overflow: hidden;
+}
+
+.previewInner {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    border-radius: inherit;
+    background-color: #d4d4d4;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+}
+
+.previewCard:hover .previewInner,
+.previewCard:focus-within .previewInner {
+    opacity: 1;
+}
+
+/* 激活区域与关闭按钮是兄弟节点：卡片 hover 显示内部中性色层；
+   关闭按钮在卡片或自身 hover / focus 时显示，但点击区域始终保留。 */
+.previewActivate {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: flex;
+    padding: 6px;
+    border-radius: inherit;
+    box-sizing: border-box;
+    flex-direction: column;
+    gap: 4px;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    outline: none;
+    text-align: left;
+}
+
+.previewActivate:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--ui-black-transparent, rgba(0, 0, 0, 0.24));
+}
+
+.header {
+    display: flex;
+    width: 100%;
+    height: 24px;
+    min-width: 0;
+    flex: 0 0 24px;
+    align-items: center;
+    gap: 6px;
+    padding-right: 24px;
+    box-sizing: border-box;
+}
+
+.headerIcon {
+    display: flex;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    align-items: center;
+    justify-content: center;
+}
+
+.headerTitle {
+    overflow: hidden;
+    min-width: 0;
+    height: 16px;
+    color: var(--text-primary, #1f2328);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.thumb {
+    display: flex;
+    width: 100%;
+    height: 116px;
+    flex: 0 0 116px;
+    align-items: center;
+    justify-content: flex-start;
+    overflow: hidden;
+    border-radius: 4px;
+    box-sizing: border-box;
+    background-color: #202124;
+}
+
+.cloneFrame {
+    position: relative;
+    flex: 0 0 auto;
+    overflow: hidden;
+    border-radius: 3px;
+    background-color: var(--ui-modal-background, #ffffff);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.cloneHost {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+}
+
+/* 克隆节点只用于看，不接收事件，也不在预览里继续播放状态动画。 */
+.previewCloneRoot {
+    contain: layout paint;
+    animation: none !important;
+    transition: none !important;
+}
+
+.previewCloneRoot * {
+    animation: none !important;
+    transition: none !important;
+    pointer-events: none !important;
+}
+
+.fallback {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    background-color: #202124;
+}
+
+.iconMask {
+    display: block;
+    width: 16px;
+    height: 16px;
+    background-color: var(--text-primary, #1f2328);
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+}
+
+.iconImage {
+    display: block;
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+}
+
+/* 关闭按钮：与外圈 10px 圆角同心。按钮内缩 4px，18px 方钮
+   使用 6px 圆角（10 - 4），右上圆角圆心与卡片外圈圆心同为
+   距右上角 (10px, 10px)；红色取窗口系统关闭按钮的 #e81123。 */
+.previewClose {
+    position: absolute;
+    z-index: 2;
+    top: 4px;
+    right: 4px;
+    display: flex;
+    width: 18px;
+    height: 18px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background-color: #e81123;
+    color: #ffffff;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: auto;
+    transition: opacity 120ms ease, filter 120ms ease;
+}
+
+.previewClose svg {
+    display: block;
+    pointer-events: none;
+}
+
+.previewCard:hover .previewClose,
+.previewClose:focus-visible {
+    opacity: 1;
+}
+
+.previewClose:hover,
+.previewClose:focus-visible {
+    filter: brightness(1.08);
+}
+
+.previewClose:active {
+    filter: brightness(0.94);
+}
+
+.previewClose:focus-visible {
+    outline: 2px solid rgba(64, 131, 251, 0.4);
+    outline-offset: 1px;
+}
+
+:global(html[data-ui-dark='true']) .previewCard {
+    background-color: #2b2d31;
+    box-shadow:
+        0 10px 26px rgba(0, 0, 0, 0.4),
+        0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+:global(html[data-ui-dark='true']) .previewInner {
+    background-color: #34373c;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+:global(html[data-ui-dark='true']) .headerTitle {
+    color: #f0f1f3;
+}
+
+:global(html[data-ui-dark='true']) .cloneFrame {
+    background-color: #202124;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .panel,
+    .panelClosing {
+        animation-duration: 1ms;
+    }
+}

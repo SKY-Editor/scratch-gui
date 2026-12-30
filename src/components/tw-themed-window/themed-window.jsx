@@ -39,16 +39,23 @@ const ThemedWindowComponent = ({
     uiTheme,
     title,
     icon,
+    iconColor,
     width,
     height,
     defaultWidth,
     defaultHeight,
+    initialPlacement,
     onClose,
     disableMaximize,
+    disabledMaximizeMode,
     disableResize,
+    disableMinimize,
+    neutralTitlebar,
     className,
     id,
     windowId,
+    appId,
+    initialOffset,
     titlebarActions,
     flushBody,
     children
@@ -60,14 +67,20 @@ const ThemedWindowComponent = ({
         return (
             <Win11Window
                 windowId={metrics.id || (typeof title === 'string' ? `themed:${title}` : null)}
+                appId={appId}
+                initialOffset={initialOffset}
                 title={title}
                 icon={icon}
+                iconColor={iconColor}
                 defaultWidth={metrics.width}
                 defaultHeight={metrics.height}
+                initialPlacement={initialPlacement}
                 onClose={onClose}
                 disableMaximize={disableMaximize}
+                disabledMaximizeMode={disabledMaximizeMode}
                 disableResize={disableResize}
-                accent="sky-editor"
+                disableMinimize={disableMinimize}
+                neutralTitlebar={neutralTitlebar}
                 titlebarActions={titlebarActions}
                 uiTheme={uiTheme}
             >
@@ -97,15 +110,32 @@ ThemedWindowComponent.propTypes = {
     // ── 开发者接口 ─────────────────────────────────────────────
     title: PropTypes.oneOfType([PropTypes.string, PropTypes.node]),
     icon: PropTypes.string, // 图标路径：图标文件放功能自己的文件夹，import 后传入
+    // 彩色图标：置 true 时标题栏不对图标做单色反色（用于官方彩色 logo 这类图）
+    iconColor: PropTypes.bool,
     width: PropTypes.number,
     height: PropTypes.number,
     // ── 旧属性名兼容（Win11Window 口径）─────────────────────────
     defaultWidth: PropTypes.number,
     defaultHeight: PropTypes.number,
+    // 初始摆放位置：center（默认）或 bottom-left（运行窗口）。
+    initialPlacement: PropTypes.oneOf(['center', 'bottom-left']),
     windowId: PropTypes.string,
+    // 同一 Dock 图标下的多个窗口共用 appId（例如文件管理器 + 属性弹窗）
+    appId: PropTypes.string,
+    // 初始位置微调，多开同类小窗口时逐级错开
+    initialOffset: PropTypes.shape({
+        x: PropTypes.number,
+        y: PropTypes.number
+    }),
     onClose: PropTypes.func,
     disableMaximize: PropTypes.bool,
+    // Windows 样式下最大化不可用的呈现：hide 隐藏（弹窗默认）/ disabled 置灰占位
+    disabledMaximizeMode: PropTypes.oneOf(['hide', 'disabled']),
     disableResize: PropTypes.bool,
+    // 运行等系统型小窗口：不提供最小化入口
+    disableMinimize: PropTypes.bool,
+    // 系统型小窗口使用中性灰阶标题栏，不跟随主题色
+    neutralTitlebar: PropTypes.bool,
     className: PropTypes.string,
     id: PropTypes.string,
     // 标题栏动作区（如插件窗口的工具栏按钮）：win11 侧并入标题栏右侧，

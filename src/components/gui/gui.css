@@ -11,7 +11,30 @@
 
 .body-wrapper {
     flex-grow: 1;
+    min-height: 0;
+    position: relative;
     background-color: $ui-primary;
+}
+
+/* 首页是独立页面：窄窗口下允许主容器收窄，编辑器页仍保留原有最小宽度。 */
+.page-wrapper-home {
+    min-width: 0;
+    overflow-x: hidden;
+}
+
+.body-wrapper-home {
+    min-width: 0;
+}
+
+/* 首页激活时，编辑器保持原尺寸与可绘制状态，不切 visibility / opacity / body 属性，
+   避免切页时对 Blockly 整棵 DOM 做样式重算或重绘；在编辑区上盖一层纯色遮罩，
+   再由首页卡片盖住遮罩。首页卡片本身覆盖主内容区，遮罩负责堵住四周 6px 缝。 */
+.home-editor-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 485;
+    background-color: $ui-primary;
+    pointer-events: auto;
 }
 
 .body-wrapper * {
@@ -20,6 +43,9 @@
 
 .flex-wrapper {
     display: flex;
+    /* 把编辑器内部的 z-index（积木拖拽/下拉/调试浮层等可达 1000~100000）
+       关在自己的层叠上下文里，确保首页遮罩层（485）和首页卡片（486）始终盖住它们。 */
+    isolation: isolate;
 
     /*
         Make 2 columns:
@@ -35,6 +61,14 @@
         TW: and also fix double horizontal scrollbar at some screen sizes in paint editor
     */
     overflow: hidden;
+}
+
+/* Dock 要越过 .flex-wrapper 的上边界（38px）去贴菜单栏。
+   clip + 40px 裁剪余量只放开这一小段，其余方向仍保持原来的裁剪，
+   避免舞台等编辑内容溢出到项目标签栏。 */
+.flex-wrapper-with-dock {
+    overflow: clip;
+    overflow-clip-margin: 40px;
 }
 
 .editor-wrapper {
@@ -198,9 +232,64 @@
     display: flex;
 }
 
+/* 窗口化布局：竖向布局下原 Tabs 只承担 TabList（Dock portal）与 tab 状态，
+   整个根节点隐藏，不再参与布局；横向布局下根节点保留为顶部标签栏，
+   内部空 TabPanel 全部隐藏，高度只由 TabList 决定。 */
+.sky-window-tabs-hidden {
+    display: none !important;
+}
+
+.sky-window-tabs-bar {
+    flex: 0 0 auto;
+    flex-grow: 0;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+}
+
+.sky-window-tabs-bar .tab-panel {
+    display: none !important;
+}
+
+/* 窗口化布局的非代码标签页浮层：一组 tab-panel 按当前标签显隐，
+   填满 EditorLayout 提供的浮层区域。 */
+.sky-tab-overlay-panels {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.sky-tab-overlay-panels > .tab-panel {
+    flex-grow: 1;
+    min-height: 0;
+}
+
 .blocks-wrapper {
     flex-grow: 1;
     position: relative;
+}
+
+/* SKYEditor 主题：分类栏底部的滚动提示渐隐
+   ──────────────────────────────────────────────────────────────────
+   积木分类栏没有可见滚动条，但分类数量可能超过一屏，需要提示下方还有内容。
+   在「添加扩展」按钮正上方铺一层 56px 高的渐隐：顶部完全透明（分类图标
+   保持实色），越往下越接近分类栏底色，到按钮上沿完全化入底色。
+   只覆盖左侧 60px 分类列，并左右各收 1px，避免盖掉卡片自身的 1px 描边；
+   pointer-events: none 保证不影响分类项点击、滚轮和拖拽。 */
+:global(html.sky-editor-theme) :global(body:not(.sa-columns-enabled)) .blocks-wrapper::after {
+    content: "";
+    position: absolute;
+    left: 1px;
+    bottom: calc(3.25rem + 6px);
+    width: 58px;
+    height: 56px;
+    background: var(--sky-blocks-category-bg);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 100%);
+    pointer-events: none;
+    z-index: 90;
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -471,7 +560,10 @@ $fade-out-distance: 15px;
        左栏卡片上下不齐，也会让 flyout 与分类栏之间露出背景缝 */
     width: 60px;
     height: 3.25rem;
-    left: 6px;
+    /* 分类栏 blocklyToolboxDiv 的左缘是 blocksWrapper 的 x=0（injectionDiv
+       已改为 left:0 对齐 8px 内容缝）。这里若再写 left:6px，按钮会整体
+       向右错开 6px、压到分类栏右缘外，正是「添加扩展按钮位置偏了」的原因。 */
+    left: 0;
     right: auto;
     bottom: 6px;
     box-sizing: border-box;
@@ -513,6 +605,13 @@ $fade-out-distance: 15px;
 .menu-bar-position {
     position: relative;
     z-index: $z-index-menu-bar;
+}
+
+/* SKYEditor：顶部菜单栏（应用标题栏）必须始终压在浮动窗口之上。
+   项目标签页栏仍保持 489，低于窗口（窗口从 510 起），所以窗口可以覆盖
+   标签页栏，但不能盖住这条顶栏。Dock 4000 在其下，全屏加载层在其上。 */
+:global(html.sky-editor-theme) .menu-bar-position {
+    z-index: 9000;
 }
 /* Alerts */
 
@@ -556,12 +655,22 @@ $fade-out-distance: 15px;
     flex-direction: row;
     align-items: stretch;
     /* 父级 .editorWrapper 是纵向 flex，Tabs 必须吃掉除书包外的全部高度，
-       书包展开/收起时高度实时变化；min-height:0 允许它被压缩到内容以下 */
-    flex: 1 1 auto;
+       书包展开/收起时高度实时变化；min-height:0 允许它被压缩到内容以下。
+       flex-basis 用 0 而不是 auto：Dock 现在按视口高度向下延伸，会超出
+       Tabs 的内容高度；若用 auto，Tabs 会被 Dock 撑高并把书包顶出视口。 */
+    flex: 1 1 0;
     min-height: 0;
     /* SKYEditor：标签栏紧贴菜单栏（参考图标签栏 y48 起），
        顶部 6px 缝只加在积木区（.injectionDiv top:6px） */
     margin-top: 0;
+}
+
+/* Dock 独立挂到 body 后，不再作为 .tabs 的 flex 子项占位。
+   这里把原来「8px 左缝 + 52px Dock + 8px 右缝」的 68px 重新留给编辑器内容，
+   保证代码区/舞台宽度和旧版完全一致；Dock 本身用 fixed 定位悬在预留区上。 */
+.tabs-with-standalone-dock {
+    padding-left: 68px;
+    box-sizing: border-box;
 }
 
 .tab-list-sky-sidebar {
@@ -587,6 +696,123 @@ $fade-out-distance: 15px;
     border: none;
     box-sizing: border-box;
     box-shadow: none;
+    /* 窗口型标签「最小化/已关闭」竖条的中性灰：浅色底上足够可见，
+       又不抢主题色；深色主题在下方单独提亮一档。 */
+    --sky-window-tab-muted: #9aa0a6;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .tab-list-sky-sidebar {
+    --sky-window-tab-muted: #7f858d;
+}
+
+/* Dock：竖向标签栏的桌面任务栏形态。
+   与编辑器其它模块采用同一套“浮动卡片”语言：左右各留 8px 缝、上下各留 8px 缝，
+   四角 --sky-radius 圆角，1px --ui-black-transparent 描边。Dock 本身仍固定
+   52px 宽、flex-shrink 为 0，不参与压缩；新增的 16px 水平占位由右侧代码区
+   让出，舞台区宽度保持不变。
+   项目标签栏在菜单栏下方占 38px；Dock 作为编辑区左侧的同级栏，用负 top
+   向上顶过这段高度并再留 8px 上缝，视觉上从菜单栏下沿的缝里开始。
+   层级高于项目标签栏(489)、首页(486)以及所有可拖动窗口，窗口可以被拖到
+   Dock 下面并由 Dock 盖住。 */
+.tab-list-sky-sidebar.tab-list-sky-dock {
+    --sky-dock-gap: 8px;
+    --sky-dock-bottom-gap: 8px;
+    --sky-dock-width: 52px;
+    /* Dock 内图标间距与内边距：相邻图标 3px + 3px = 6px；
+       上下 4px padding + 3px margin + 1px 边框 = 8px，与左右 8px 对齐。 */
+    --sky-dock-tab-margin: 3px;
+    --sky-dock-padding-block: 4px;
+
+    flex: 0 0 var(--sky-dock-width);
+    width: var(--sky-dock-width);
+    position: relative;
+    top: calc(var(--sky-dock-gap) - var(--sky-project-tabs-height, 38px));
+    /* 图标间距由 .sky-tab 的上下 margin 各 3px 组成，即相邻图标 6px。
+       上下各 4px：1px 边框 + 4px padding + 3px margin = 8px；
+       52px Dock 内放 36px 图标时，左右各 7px 内容 + 1px 边框 = 8px，
+       因此图标到四边外框的距离完全一致。回收站再通过 margin-top:auto
+       固定到 Dock 底部。 */
+    padding: var(--sky-dock-padding-block) 0;
+    /* Dock 的父级 .tabs 下方还有 36px 的书包栏，不能用父级 100% 高度
+       来算底边，否则 Dock 会停在书包栏上方。这里直接以视口底部锚定：
+       顶边 = 菜单栏 38px + 8px 缝，底边距视口 8px。 */
+    height: calc(100vh - 38px - var(--sky-dock-gap) - var(--sky-dock-bottom-gap));
+    height: calc(100dvh - 38px - var(--sky-dock-gap) - var(--sky-dock-bottom-gap));
+    /* .tab-list 基础规则用 !important 抹掉了 react-tabs 的外边距，
+       这里同样需要 !important 才能把 Dock 左右各 8px 的缝留出来。 */
+    margin: 0 var(--sky-dock-gap) !important;
+    border: 1px solid var(--ui-black-transparent) !important;
+    border-radius: var(--sky-radius);
+    /* 浮动卡片用中性纯色，不再沿用标签栏的浅蓝底色 */
+    background-color: var(--ui-white);
+    /* 圆角与描边覆盖后，标签的 hover/选中底色不会从四角溢出 */
+    overflow: hidden auto;
+    /* Dock 任何情况下都不显示滚动条；内容过多时仍可滚轮/触控滚动，
+       避免极端高度下滚动条闪现挤压图标或破坏浮动卡片边缘。 */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.tab-list-sky-sidebar.tab-list-sky-dock::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+:global(html[data-ui-dark='true']) .tab-list-sky-sidebar.tab-list-sky-dock {
+    background-color: #202124;
+}
+
+/* Dock 独立组件（SkyDock）挂到 body 后的定位。
+   它已经不在 .tabs 里，所以不能再用相对 .tabs 的负 top；直接固定到
+   菜单栏下方 8px、左侧 8px，高度仍是「视口 - 菜单栏 38px - 上下各 8px」。
+   条目逻辑、图标、右键菜单和窗口状态全部沿用原 TabList。 */
+.tab-list-sky-sidebar.tab-list-sky-dock.sky-dock-standalone {
+    position: fixed;
+    top: calc(38px + var(--sky-dock-gap));
+    left: var(--sky-dock-gap);
+    right: auto;
+    margin: 0 !important;
+    z-index: 4000;
+}
+
+/* 首页时状态栏仅隐藏内容、保留 26px 占位，编辑器区高度在首页/项目间不变，
+   避免返回项目时 ResizeObserver 触发 Blockly 整块工作区重排。
+   项目页（非首页）给 Dock 留出状态栏 26px + 底缝 8px = 34px。 */
+.tab-list-sky-dock.sky-dock-with-status-bar {
+    --sky-dock-bottom-gap: 34px;
+}
+
+/* 全局主题给 .tabs 内的 tab-list 设了 z-index: 25（用于普通标签栏），
+   优先度高于这里的两类选择器；提升选择器权重，让 Dock 盖过首页(486)、
+   项目标签页栏(489) 以及所有窗口（窗口焦点层级从 510 起递增）。
+   窗口可以拖到 Dock 下方，但 Dock 本体永远绘制在窗口之上；
+   顶部菜单栏(9000)与全屏加载层(9500)则在 Dock 之上。 */
+:global(html.sky-editor-theme) .tabs-sky-sidebar > .tab-list-sky-sidebar.tab-list-sky-dock {
+    z-index: 4000;
+}
+
+/* 代码 / 画笔 / 声音 / 变量是项目编辑页签，回收站也是项目级数据。
+   首页盖住编辑器时（只有首页激活才渲染 HomePage），这些入口没有操作对象，
+   从 Dock 收起；进入任一项目标签页后自动恢复。
+   收起/展开不再用 CSS transition 逐帧改变高度和 margin（会让整个 Dock 反复
+   重排），布局占位直接切到终态，由 SkyDock 的 FLIP 动画只做 transform / opacity。 */
+.tab-list-sky-dock :global(.sky-project-only) {
+    transform-origin: top center;
+}
+
+.tab-list-sky-dock.sky-dock-home :global(.sky-tab.sky-project-only) {
+    flex: 0 0 0;
+    height: 0;
+    min-height: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
 }
 
 .tabs-sky-sidebar .tab-panel {
@@ -611,6 +837,51 @@ $fade-out-distance: 15px;
     border: var(--sky-stroke-width) solid var(--sky-stroke);
 }
 
+/* 横向标签栏宽度自适应。
+   基础 `.tab-list` 写死 `width: 250px`（对齐分类栏的旧假设），只够放
+   代码/造型/声音三个标签。SKYEditor 横向布局下标签有 6 个（含远程协作、
+   变量、SKY Agent），250px 会把每个标签压到 ~40px，文字被 nowrap 挤成
+   溢出、图标互相叠压。这里在主题内改为「按内容宽度、不超父宽」，并把
+   首尾内边距补回来（首个标签带 -0.5rem 负 margin 会贴出容器）。
+   `.tabs` 是纵向 flex 容器且未设 align-items，默认 stretch 会让
+   width:auto 拉满整宽，因此必须 align-self: flex-start。 */
+:global(html.sky-editor-theme) .tab-list:not(.tab-list-sky-sidebar) {
+    width: auto;
+    /* 原生写死 250px（对齐积木分类栏），横向多一个 SKY Agent 标签后
+       5 个均分到 50px 会把图标和文字压扁，所以改成按内容自适应、
+       左对齐，同时用 max-width 兜住容器宽度。 */
+    max-width: 100%;
+    min-width: 0;
+    align-self: flex-start;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+}
+
+/* 横向动作型标签是 <button>，UA 默认样式不继承字体与颜色，这里显式对齐，
+   保证与原生 <Tab>（<li>）的字号/字重/文字色完全一致。 */
+:global(html.sky-editor-theme) .tab-list:not(.tab-list-sky-sidebar) button.tab {
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+/* 允许横向标签在容器不够宽时收缩，而不是撑破左侧列（flex 项默认
+   min-width:auto 会以内容宽度为下限，导致溢出）。竖向标签栏不受影响。 */
+:global(html.sky-editor-theme) .tab-list:not(.tab-list-sky-sidebar) .tab {
+    min-width: 0;
+}
+
+/* 横向标签栏里的「动作按钮型」标签（<button>，如 SKY Agent）图标在暗色下反白。
+   横向走的是 <img> 渲染，基础规则只给 grayscale(100%)，黑色单色描边在暗色
+   标签底色（--ui-tertiary = #2e2e2e）上等于隐形。原生 <Tab> 的图标是彩色
+   位图，靠灰度后仍有亮度差可见，故这里用 button 元素限定，只作用于动作型
+   标签，不改变原生标签的图标观感。 */
+:global(html.sky-editor-theme[data-ui-dark='true']) .tab-list:not(.tab-list-sky-sidebar) button.tab img {
+    filter: invert(1);
+}
+
 /* ════════════════════════════════════════════════════════════════════
    统一标签标记协议（SKYEditor 标签栏）
    ────────────────────────────────────────────────────────────────────
@@ -630,7 +901,7 @@ $fade-out-distance: 15px;
     width: 2.25rem;
     height: 2.25rem;
     min-height: 0;
-    margin: 0.375rem 0;
+    margin: var(--sky-dock-tab-margin, 0.375rem) 0;
     padding: 0;
     border: none;
     /* 控件级圆角：标签栏图标按钮是 2.25rem 的小方块，用面板级 12px 会过钝，
@@ -645,6 +916,146 @@ $fade-out-distance: 15px;
     align-items: center;
     white-space: nowrap;
     box-shadow: none;
+    /* 窗口状态竖条的定位基准；页面型标签没有 data-window-state，不显示竖条 */
+    position: relative;
+    /* react-tabs 默认给横向标签 bottom:-1px，用来贴住标签页下沿；
+       竖向 Dock 图标继承后会上移/下移 1px，导致上边距比左右多 1px。 */
+    bottom: 0;
+}
+
+/* 窗口型标签左侧的竖向状态条：
+   open      = 主题色、22px
+   minimized = 灰色、10px（窗口还在，只是收起）
+   closed    = 灰色、0px（真正关闭）
+   高度和颜色都走 transition，因此关闭时会在原窗口退场动画的 160ms 内
+   同步完成「变灰 + 收缩归零」，最小化/恢复时也会平滑变短/变长。 */
+.tab-list-sky-sidebar :global(.sky-tab)[data-window-state]::before {
+    content: "";
+    position: absolute;
+    left: -5px;
+    top: 50%;
+    width: 3px;
+    height: 0;
+    border-radius: 2px;
+    background-color: var(--sky-window-tab-muted, #9aa0a6);
+    transform: translateY(-50%);
+    transition:
+        height 180ms cubic-bezier(0.2, 0, 0, 1),
+        background-color 180ms ease;
+    pointer-events: none;
+    will-change: height, background-color;
+}
+
+.tab-list-sky-sidebar :global(.sky-tab)[data-window-state='open']::before {
+    height: 22px;
+    background-color: var(--sky-accent, #1c86ff);
+}
+
+.tab-list-sky-sidebar :global(.sky-tab)[data-window-state='minimized']::before {
+    height: 10px;
+    background-color: var(--sky-window-tab-muted, #9aa0a6);
+}
+
+.tab-list-sky-sidebar :global(.sky-tab)[data-window-state='closed']::before {
+    height: 0;
+    background-color: var(--sky-window-tab-muted, #9aa0a6);
+}
+
+/* 动态窗口入口与固定入口共用同一个图标按钮规格，只在连续动态入口之间
+   保留和固定入口相同的 3px 上下间距，不增加额外容器或描边。 */
+.tab-list-sky-sidebar :global(.sky-tab).skyDynamicWindowTab {
+    margin-top: var(--sky-dock-tab-margin, 0.375rem);
+    margin-bottom: var(--sky-dock-tab-margin, 0.375rem);
+    animation: sky-dock-tab-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    will-change: transform, opacity;
+}
+
+/* 固定到 Dock 的窗口：右下角一个小中性点，非固定图标不带。 */
+.skyDockPinDot {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--text-primary);
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+/* 多窗口背板：同一个应用开了多个窗口时，图标后面叠两枚中性色圆角方块，
+   前板托住图标、后板向右上错开 4px，形成 Windows 任务栏那种「一叠窗口」的
+   视觉标记。只在 data-window-count>1 时渲染，单窗口不出现。 */
+.skyDockStack {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.skyDockStackBack,
+.skyDockStackFront {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--ui-black-transparent, rgba(0, 0, 0, 0.08));
+    border-radius: 8px;
+    background-color: var(--ui-white, #ffffff);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.skyDockStackBack {
+    top: 1px;
+    left: 9px;
+    opacity: 0.82;
+}
+
+.skyDockStackFront {
+    top: 5px;
+    left: 5px;
+}
+
+/* 图标必须压在背板之上，否则前板会盖住图标 */
+.tab-list-sky-sidebar :global(.sky-tab) > .sky-tab-icon,
+.tab-list-sky-sidebar :global(.sky-tab) > img {
+    position: relative;
+    z-index: 1;
+}
+
+.tab-list-sky-sidebar :global(.sky-tab).skyDynamicWindowTabClosing {
+    animation: sky-dock-tab-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+    pointer-events: none;
+}
+
+@keyframes sky-dock-tab-in {
+    from {
+        opacity: 0;
+        transform: translateX(-56px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes sky-dock-tab-out {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateX(-56px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tab-list-sky-sidebar :global(.sky-tab).skyDynamicWindowTab,
+    .tab-list-sky-sidebar :global(.sky-tab).skyDynamicWindowTabClosing {
+        animation: none;
+    }
 }
 
 /* 兜底：即使上游/后续模块又给 `.tab` 追加描边，竖排图标按钮也必须保持
@@ -652,6 +1063,34 @@ $fade-out-distance: 15px;
 :global(html.sky-editor-theme) .tab-list-sky-sidebar :global(.sky-tab) {
     border: none;
     border-radius: var(--sky-radius-sm);
+}
+
+/* 回收站入口固定贴在 Dock 最下方，与上方常规图标拉开独立分区；
+   它仍保留 3px 底部外边距，配合 Dock 底部 4px padding 和 1px 边框，
+   使回收站与 Dock 底边的距离和首个图标与顶边的距离一致。 */
+.tab-list-sky-sidebar :global(.sky-tab).skyTrashTab {
+    margin-top: auto;
+    margin-bottom: var(--sky-dock-tab-margin, 0.375rem);
+}
+
+.skyTabBadge {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    box-sizing: border-box;
+    border-radius: 7px;
+    background: var(--sky-accent, #1c86ff);
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 600;
+    line-height: 1;
+    pointer-events: none;
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -699,6 +1138,30 @@ $fade-out-distance: 15px;
 :global(html.sky-editor-theme) .editorWrapper {
     min-height: 0;
     min-width: 0;
+    /* 左侧竖栏的几何参数集中在整列容器上声明，供两处消费：
+       1）本文件的分割线 ::after（竖栏宽度）；
+       2）backpack.css 的书包容器（padding-left 与竖向底色渐变）——
+          书包是另一个 CSS Module，拿不到这里的 hash 类名，
+          只能靠 CSS 自定义属性继承过去。
+       竖向布局（默认）取实际值：Dock 52px 宽，左右各 8px 缝，
+       右缘到代码区左缘合计 68px。 */
+    --sky-sidebar-width: 52px;
+    --sky-sidebar-gutter: 68px;
+    --sky-sidebar-divider-width: var(--sky-stroke-width);
+    /* 顶部项目标签栏高度：Dock 从这个高度向上顶到菜单栏下沿。 */
+    --sky-project-tabs-height: 38px;
+}
+
+/* 非竖向布局（横向标签栏 / 其它主题）：左侧根本没有竖栏，
+   把上面两个几何参数清零。效果：
+   —— 分割线 ::after 宽度变 0，不再画那条「无中生有」的竖线（它原本是
+      绝对定位整列贯通的，不依赖竖栏是否渲染，所以关掉竖栏后仍留在原地）；
+   —— 书包（backpack.css 继承同一对变量）padding-left 归 0、竖向底色渐变
+      整体坍缩为空，书包卡片直接贴左缘。 */
+:global(html.sky-editor-theme) .editorWrapperNoSidebar {
+    --sky-sidebar-width: 0px;
+    --sky-sidebar-gutter: 0px;
+    --sky-sidebar-divider-width: 0px;
 }
 
 :global(html.sky-editor-theme) .editorWrapper::after {
@@ -708,12 +1171,20 @@ $fade-out-distance: 15px;
     bottom: 0;
     /* 线右缘贴在标签栏右缘（x=52），线以左是标签栏、以右是完整 6px 缝。
        分类栏左缘在 x=58（52 + 6px 缝），因此线↔分类栏 = 6px，
-       与编辑器其它板块之间的 6px 间距一致（原为缝中线 55px，只剩 3px）。 */
-    left: calc(52px - var(--sky-stroke-width));
-    width: var(--sky-stroke-width);
+       与编辑器其它板块之间的 6px 间距一致（原为缝中线 55px，只剩 3px）。
+       宽度走 --sky-sidebar-width：竖栏存在时 = 1px；竖栏不存在时整条线
+       宽 0，随竖栏一起消失（不再出现「关了竖栏仍有一条线」）。 */
+    left: calc(var(--sky-sidebar-width, 52px) - var(--sky-stroke-width));
+    width: var(--sky-sidebar-divider-width, var(--sky-stroke-width));
     background-color: var(--sky-stroke);
     z-index: 45;
     pointer-events: none;
+}
+
+/* Dock 改成浮动圆角卡片后，整高分割线会从圆角上下露出两截断头。
+   它的分隔作用已由 Dock 自身的 1px 描边和右侧 6px 缝承担，直接关掉。 */
+:global(html.sky-editor-theme) .flex-wrapper-with-dock > .editorWrapper::after {
+    display: none;
 }
 
 .tab-list-sky-sidebar :global(.sky-tab):hover {
@@ -753,8 +1224,18 @@ $fade-out-distance: 15px;
     display: none !important;
 }
 
-/* SKYEditor 竖向标签图标：mask 渲染，颜色跟随主题文字色（浅色=深图标，深色=白图标） */
+/* SKYEditor 竖向标签图标：mask 渲染，颜色跟随主题文字色（浅色=深图标，深色=白图标）。
+   图标来源是各标签的 <img src=...>（见 renderSkyTabIcon），竖向把它变成
+   纯色形状。因此 SVG 源文件必须满足三点，否则按钮在、图标却是空的：
+     1）必须是**单色**（描边或填充同色），多色会被 alpha mask 抹平；
+     2）根节点必须带 width/height（不能只有 viewBox）——mask-size: contain
+        在 intrinsic size 缺失时算不出比例，图像宽度退化为 0 而不显示；
+     3）文件内**不要写 HTML 注释**：SVG 经 loader 内联成 data URI 后，
+        注释里的 `<` `>` 会破坏 URI 解析，整张 mask 加不出来。
+   （icon--sky-ai.svg 曾同时犯 2、3 两条，表现为竖向 Agent 按钮无图标。） */
 .tab-list-sky-sidebar :global(.sky-tab) .sky-tab-icon {
+    display: block;
+    flex: 0 0 auto;
     width: 1.375rem;
     height: 1.375rem;
     background-color: var(--text-primary);
@@ -776,6 +1257,25 @@ $fade-out-distance: 15px;
        深色图标叠在蓝底上可读性差的问题 */
     background-color: var(--sky-text-on-accent, #ffffff);
     opacity: 1;
+}
+
+/* 品牌彩色图标（窗口登记时声明 iconColor，如 PointerE / 创客次元的 logo）：
+   这类图标自带底色或多色，走 mask 会被整张 alpha 填成一块实心色块，
+   所以竖向改为 <img> 原色显示。尺寸与 mask 图标一致，圆角让方形 logo
+   在 Dock 里更像应用图标；选中态加一圈描边提高对比，不改变原色。 */
+.tab-list-sky-sidebar :global(.sky-tab) .sky-tab-icon-image {
+    display: block;
+    flex: 0 0 auto;
+    width: 1.375rem;
+    height: 1.375rem;
+    margin: 0;
+    border-radius: 5px;
+    object-fit: contain;
+    filter: none;
+}
+
+.tab-list-sky-sidebar :global(.sky-tab).is-selected .sky-tab-icon-image {
+    box-shadow: 0 0 0 2px var(--sky-text-on-accent, #ffffff);
 }
 
 /* 搜索标签：现在作为竖向标签栏第 5 个标签，复用 .tab 样式（尺寸/圆角/hover 与其余标签一致），
@@ -826,6 +1326,13 @@ $fade-out-distance: 15px;
     padding: 0;
 }
 
+/* SKYEditor 竖向标签栏：第 5 个内容标签「代码」面板容器。
+   面板内部由 project-code-view 自行绘制带圆角的卡片，这里只负责铺满与裁切。 */
+.tabs-sky-sidebar .tab-panel.sky-project-code-panel {
+    overflow: hidden;
+    padding: 0;
+}
+
 /* 竖向变量面板：让插件注入的变量面板（.sa-var-manager）撑满整个可用高度。
    插件样式里写死了 `.sa-var-manager { height: 50px }`（上游为「修复滚动」留下的
    历史 hack），它靠父容器为「flex 列容器」时的 flex-grow 把高度顶开：
@@ -868,26 +1375,12 @@ $fade-out-distance: 15px;
     overflow-x: hidden;
 }
 
-/* SKYEditor 远程协作面板容器（竖向/横向通用）。
-   remote-cooperation addon 会把协作面板 .sa-remote-coop 注入到此容器内 */
-.tabs-sky-sidebar .tab-panel.skyRemoteCoopPanel {
-    overflow: hidden;
-    padding: 0;
-}
-
-/* 竖向远程协作面板：让 addon 注入的协作面板撑满整个可用高度 */
-.tabs-sky-sidebar .tab-panel.skyRemoteCoopPanel.is-selected {
-    display: flex;
-    flex-direction: column;
-}
-
-.tabs-sky-sidebar .tab-panel.skyRemoteCoopPanel :global(.sa-remote-coop) {
-    flex: 1 1 auto;
-    height: auto;
-    min-height: 0;
-    box-sizing: border-box;
-    overflow-y: auto;
-    overflow-x: hidden;
+/* SKYEditor 远程协作：面板改为窗口形式后的常驻宿主。
+   remote-cooperation addon 仍按 [class*='skyRemoteCoopPanel'] 定位挂载点，
+   这里只提供节点、不参与布局（display:none）；
+   窗口打开时由 remote-coop-window 把 addon 根节点搬进窗口 body。 */
+.skyRemoteCoopPanel {
+    display: none;
 }
 
 /* ══════════════════════════════════════════════════════════════════

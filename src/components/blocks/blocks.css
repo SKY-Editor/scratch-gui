@@ -84,6 +84,23 @@
     z-index: $z-index-drag-layer; /* make blocks match gui drag layer */
 }
 
+/* R133：多选整体拖动时，所有已选积木与主拖动块一起显示在最上层（积木栏/工作区/代码框之上，主拖动层之下） */
+.blocks :global(.sky-group-drag-overlay) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 999;
+    display: block;
+}
+
+.blocks :global(.sky-group-drag-overlay) * {
+    pointer-events: none !important;
+}
+
 /*
     Shrink category font to fit "My Blocks" for now.
     Probably will need different solutions for language support later, so
@@ -91,6 +108,13 @@
 */
 .blocks :global(.scratchCategoryMenuItemLabel) {
     font-size: 0.65rem;
+}
+
+/* 分类栏：内置分类 + 插件 + 扩展（如「3D 空间」）会超出一屏，
+   底部又压着背包条，留出一段滚动余量，保证最后一个分类能完整滚到可见处。 */
+.blocks :global(.blocklyToolboxDiv) {
+    padding-bottom: 120px;
+    box-sizing: border-box;
 }
 
 .blocks :global(.blocklyMinimalBody) {
@@ -144,7 +168,9 @@
    ══════════════════════════════════════════════════════════════════ */
 :global(html.sky-editor-theme) .blocks :global(.injectionDiv) {
     top: 6px;
-    left: 6px;
+    /* 分类栏左缘直接对齐全局 8px 内容缝；这里不能再加 6px，
+       否则 Dock→分类栏会变成 8+6=14px，并在左侧多出一条“色条”。 */
+    left: 0;
     bottom: 6px;
     /* scratch-blocks 自带 height:100%，会让内容溢出容器底沿（压住下方书包栏），
        这里显式按 top+bottom 各 6px 收口，使底缝与其它组件框的 6px 一致 */
@@ -154,7 +180,7 @@
     overflow: visible;
     background: transparent;
     /* ── 积木区左侧总裁剪（解决「折叠/展开时分类栏左侧上下顶出方块」）────────
-       injectionDiv 左缘 = 分类栏左缘（left:6px 让出标签栏后的 6px 缝）。
+       injectionDiv 左缘 = 分类栏左缘（left:0，直接落在全局 8px 内容缝之后）。
        flyout 与 rect 底板都画在 svg 的局部负坐标里（rect x=-59.5、宽 309），
        再叠加折叠态 translate(-250)，整块面板就会一路画到 injectionDiv 左侧：
          · 分类栏左描边外侧、标签栏那块区域、乃至积木区左边界以外；
@@ -217,6 +243,7 @@
     --sky-blocks-canvas: #F9F9F9;
     --sky-blocks-category-bg: #FFFFFF;
     --sky-blocks-flyout: #F9F9F9;
+    --sky-blocks-toolbox-text: #575E75;
 }
 
 /* ══ 暗色（html[data-ui-dark='true']）适配 ══
@@ -231,31 +258,102 @@
     --sky-blocks-canvas: var(--ui-secondary, #1E1E1E);
     --sky-blocks-category-bg: var(--ui-secondary, #1E1E1E);
     --sky-blocks-flyout: var(--ui-secondary, #1E1E1E);
+    --sky-blocks-toolbox-text: #C6CBD4;
 }
 
 /* 分类栏内容区底色与分类项：scratch-blocks 用运行时注入的 <style> 上色，
-   同类名权重相同时靠插入顺序取胜，故这里提高选择器权重 + !important 压过它。 */
-:global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenu) {
+   同类名权重相同时靠插入顺序取胜，故这里提高选择器权重 + !important 压过它。
+   浅色 / 暗色统一走令牌，避免切回浅色时残留上一主题注入的分类栏底色。 */
+:global(html.sky-editor-theme) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenu) {
     background: var(--sky-blocks-category-bg) !important;
 }
 
+/* 分类项底板：每个分类在 60×54 的方格里居中画一块 48×48 的正方形圆角底板。
+   左右各留 6px（栏宽 60-48），上下各留 3px —— 两个相邻方块之间正好 6px，
+   与左右边框的 6px 一致；首尾再由菜单 3px 内边距补足到 6px，于是整列所有间距都是 6px。
+   圆角 6px 与外面卡片的 12px 同心（12 - 6 间隙 = 6），只改按钮、不动卡片本身。
+   底板仍用 ::before 绝对定位绘制，不参与 item 盒模型，命中区与滚动计算不受影响。
+   默认透明：静止时整列只有图标和文字；悬停浮出灰色，按下/选中是更淡的浅灰。 */
+:global(html.sky-editor-theme) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenu) {
+    padding: 3px 0;
+}
+
+:global(html.sky-editor-theme) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem) {
+    position: relative;
+    isolation: isolate;
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 54px;
+    padding: 0 !important;
+    background-color: transparent !important;
+}
+
+:global(html.sky-editor-theme) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem)::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 48px;
+    height: 48px;
+    margin: -24px 0 0 -24px;
+    border-radius: 6px;
+    background-color: transparent;
+    pointer-events: none;
+    transition: background-color 0.14s ease;
+    z-index: -1;
+}
+
+/* 选中（点过之后）：常驻浅灰 */
+:global(html.sky-editor-theme) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem):global(.categorySelected)::before {
+    background-color: rgba(22, 28, 36, 0.04);
+}
+
+/* 悬停：灰色 */
+:global(html.sky-editor-theme) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem):hover::before {
+    background-color: rgba(22, 28, 36, 0.07);
+}
+
+/* 按下：浅灰（盖过悬停与选中） */
+:global(html.sky-editor-theme) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem):active::before {
+    background-color: rgba(22, 28, 36, 0.04);
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem)::before {
+    background-color: transparent;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem):global(.categorySelected)::before {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem):hover::before {
+    background-color: rgba(255, 255, 255, 0.09);
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem):active::before,
+:global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuVertical) :global(.scratchCategoryMenuItem):active::before {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
 :global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.scratchCategoryMenuItem):hover {
-    background-color: #262626 !important;
+    background-color: transparent !important;
 }
 
 :global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.scratchCategoryMenuItem):active,
 :global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.scratchCategoryMenuVertical) :global(.scratchCategoryMenuItem):hover {
-    background-color: #2E2E2E !important;
+    background-color: transparent !important;
 }
 
-:global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.blocklyTreeLabel),
-:global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.scratchCategoryMenuItemLabel) {
-    color: #C6CBD4;
+:global(html.sky-editor-theme) .blocks :global(.blocklyTreeLabel),
+:global(html.sky-editor-theme) .blocks :global(.scratchCategoryMenuItemLabel) {
+    color: var(--sky-blocks-toolbox-text);
 }
 
 /* 选中分类（categorySelected）：scratch-blocks 的浅灰底在暗色下会亮成一块白 */
 :global(html.sky-editor-theme[data-ui-dark='true']) .blocks :global(.scratchCategoryMenuItem):global(.categorySelected) {
-    background-color: #2A2A2A !important;
+    background-color: transparent !important;
 }
 
 :global(html.sky-editor-theme) .blocks {
@@ -324,11 +422,10 @@
      x = injectionDiv 左缘 - 250 + 60 → 右缘正好停在分类栏右缘，
      也就是整块面板恰好藏进分类栏背后，随后工作区左缘（--sky-work-inset
      316→66）跟着左移、恒定留 6px 缝，观感就是「抽屉收回 + 工作区接管空间」。
-   · 动画中途面板会横穿左侧 6px 底色缝与标签栏，靠下面三条规则压住，避免
+   · 动画中途面板会横穿分类栏左侧与标签栏，靠下面两条规则压住，避免
      露出残影（这也是之前 margin 位移方案被判定「图层错乱」的根因）：
        ① 标签栏 [class*="gui_tab-list_"] 提到 z-index 25（> flyout 20）；
-       ② 6px 底色缝用 .blocks::before 画一块不透明底色（z 21）；
-       ③ 分类栏 blocklyToolboxDiv 本身 z-index 40，天然盖住滑过的面板。
+       ② 分类栏 blocklyToolboxDiv 本身 z-index 40，天然盖住滑过的面板。
    插件在 .sa-flyoutClose 上写的 margin-left: -250px 必须压成 0，
    否则位移会和 translate 叠加成 -500px（面板冲进标签栏左侧之外）。 */
 :global(html.sky-editor-theme) .blocks {
@@ -447,24 +544,9 @@
     z-index: 25;
 }
 
-/* 标签栏与积木区之间的 6px 底色缝：面板收回时要经过这里，必须有不透明底色
-   兜住（z 21 高于 flyout 20、低于分类栏 40），否则折叠终态会在缝里留一窄条
-   积木栏白底/积木残影。颜色与 body-wrapper 底色一致，视觉上与原来完全一样。 */
-:global(html.sky-editor-theme) .blocks::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 6px;
-    /* 这里只负责缝的底色兜底，**不再画分割线**：
-       竖向标签栏 ↔ 分类栏之间的分割线要上下贯通整列（含书包那一段），
-       由 gui.css 的 `.editorWrapper::after` 在整列高度上绘制（x=55 缝中线）。
-       若在这里再画一条，会出现只在积木区高度内存在的短线，与新线重叠错位。 */
-    background: var(--sky-gap);
-    z-index: 21;
-    pointer-events: none;
-}
+/* 标签栏与积木区之间现在就是全局 8px 内容缝（gui_tabs 的 padding-left），
+   分类栏左缘已经贴在这条缝之后；不再在 .blocks 内部额外画 6px 色条。
+   折叠时 flyout 由 injectionDiv 的左侧 clip-path 与分类栏 z-index 40 收口。 */
 
 /* 右侧工作区卡片的 1px 轮廓：画在 svg 上层（svg 里没有可加边框的容器节点）。
    左缘跟随 --sky-work-inset：折叠时贴分类栏，展开时贴 flyout 右缘之后。 */
@@ -476,6 +558,22 @@
 
 :global(html.sky-editor-theme) .blocks :global(.blocklySvg) {
     background-color: var(--sky-blocks-canvas);
+    /* 积木区壁纸（设置 → 外观 → 壁纸）：变量由 lib/blocks-wallpaper.js 下发；
+       无自定义壁纸时变量为 none，保持默认底色。 */
+    background-image: var(--sky-blocks-wallpaper-image, none);
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+/* 积木区网格开关：网格点来自 Blockly 注入的 <pattern id="blocklyGridPattern...">，
+   背景 rect（.blocklyMainBackground）的内联 style.fill 为 url(#pattern)，同时承担
+   空白区域的鼠标命中热区。不能用 display:none 隐藏 pattern——pattern 被移出渲染
+   后 fill 引用失效，rect 失去命中区域，空白处 mousedown 落到 svg 上，导致积木区
+   无法拖动 / 框选。这里只把背景 rect 的填充改为透明：不覆盖壁纸/底色，仍保留
+   可命中的绘制区域，且保留 pattern 与 workspace.grid_、吸附等 Scratch 功能不变。 */
+:global(html.sky-editor-theme[data-sky-blocks-grid='off']) .blocks :global(.blocklyMainBackground) {
+    fill: transparent !important;
 }
 
 :global(html.sky-editor-theme) .blocks :global(.injectionDiv)::after {
@@ -600,9 +698,44 @@
 
 /* 拖动积木时放开 injectionDiv 的底边裁剪：
    上面的 clip-path 平时把 svg 收在容器内（不压书包栏），但拖动中的积木要能
-   滑出积木区下方/右侧，所以恢复成四边都不裁的 polygon。 */
+   滑出积木区下方/右侧，所以恢复成四边都不裁的 polygon。
+   注意：放开的是整个 injectionDiv，flyout / 工作区 SVG / 滚动条也会跟着溢出。
+   Blockly 按窗口算出的 SVG 高度常常比 injectionDiv 高出一截（实测 26px），
+   一旦一并放开，积木栏就会从底部漏出圆角卡片并盖住书包栏。因此拖拽态下
+   把 injectionDiv 设成尺寸查询容器，并单独把非拖拽图层按注入区可视高度裁回：
+   只让 .blocklyBlockDragSurface 里的拖动积木离开积木区。 */
 :global(html.sky-editor-theme) .blocks:has(:global(.blocklyDragging)) :global(.injectionDiv) {
     clip-path: polygon(0 -4000px, 6000px -4000px, 6000px 6000px, 0 6000px);
+    container-type: size;
+}
+
+:global(html.sky-editor-theme) .blocks:has(:global(.blocklyDragging)) :global(.blocklyFlyout) {
+    clip-path: inset(0 0 max(0px, calc(100% - 100cqh)) 0);
+}
+
+:global(html.sky-editor-theme) .blocks:has(:global(.blocklyDragging)) :global(.blocklySvg) {
+    clip-path: inset(
+        0 0 max(0px, calc(100% - 100cqh)) var(--sky-work-inset) round var(--sky-radius)
+    );
+    /* 拖拽开始/结束时底部/左缘裁剪值会切换（或随容器尺寸微调），不能走正常态的
+       clip-path 0.3s 过渡：否则拖起积木瞬间工作区底边会先向下露出再收回。
+       拖拽期间直接即时应用裁剪，拖拽结束后的差距也会被父级 injectionDiv 收口。 */
+    transition: none;
+}
+
+:global(html.sky-editor-theme) .blocks:has(:global(.blocklyDragging)) .splitPane :global(.blocklySvg),
+:global(html.sky-editor-theme) .blocks:has(:global(.blocklyDragging)) .splitPaneHost :global(.blocklySvg) {
+    clip-path: inset(0 0 max(0px, calc(100% - 100cqh)) 0 round var(--sky-radius));
+}
+
+:global(html.sky-editor-theme) .blocks:has(:global(.blocklyDragging)) :global(.blocklyFlyoutScrollbar) {
+    clip-path: inset(
+        var(--sky-radius) 0 max(var(--sky-radius), calc(100% - 100cqh)) 0
+    );
+}
+
+:global(html.sky-editor-theme) .blocks:has(:global(.blocklyDragging)) :global(.blocklyMainWorkspaceScrollbar) {
+    clip-path: inset(0 0 max(0px, calc(100% - 100cqh)) 0);
 }
 
 /* --- SKY theme scoped overrides (TW keeps upstream values) --- */
@@ -613,4 +746,1528 @@
 :global(html.sky-editor-theme) [dir="rtl"] .blocks :global(.injectionDiv) {
     border-top-left-radius: var(--sky-radius);
     border-bottom-left-radius: var(--sky-radius);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   分割积木区（SKYEditor）
+   ──────────────────────────────────────────────────────────────────
+   · 主 workspace 永远独占唯一一套分类栏 + flyout；
+   · 第二 workspace 注入 .splitPaneHost，仅显示积木画布；
+   · 主 workspace 的 SVG viewport 由 JS 按窗格裁到对应卡片大小，
+     分类栏 / flyout 仍绘制在原位（全高），因此上下分割时积木栏不会
+     被切半；
+   · 描边与圆角由 .splitFrame 叠层绘制，选中窗格用中性深色加粗描边；
+   · 分割按钮固定在整体右上角，不随窗格拆分重复出现。
+   ══════════════════════════════════════════════════════════════════ */
+.blocks {
+    position: relative;
+    --sky-split-gap: 6px;
+    --sky-split-ratio: 0.5;
+}
+
+.blocks[data-sky-split="vertical"] {
+    --sky-split-available: calc(100% - var(--sky-work-inset, 316px) - var(--sky-split-gap));
+    --sky-split-primary-size: calc(var(--sky-split-available) * var(--sky-split-ratio, 0.5));
+    --sky-split-secondary-size: calc(var(--sky-split-available) - var(--sky-split-primary-size));
+}
+
+.blocks[data-sky-split="horizontal"] {
+    --sky-split-available: calc(100% - 12px - var(--sky-split-gap));
+    --sky-split-primary-size: calc(var(--sky-split-available) * var(--sky-split-ratio, 0.5));
+    --sky-split-secondary-size: calc(var(--sky-split-available) - var(--sky-split-primary-size));
+}
+
+:global(html.sky-editor-theme) .blocks {
+    --sky-split-active-stroke: #2F333A;
+    --sky-split-button-hover: rgba(0, 0, 0, 0.06);
+    --sky-split-header-text: #2C313A;
+    --sky-split-handle: #B8C0CC;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .blocks {
+    --sky-split-active-stroke: #D7DBE2;
+    --sky-split-button-hover: rgba(255, 255, 255, 0.10);
+    --sky-split-header-text: #E8EAEE;
+    --sky-split-handle: #5B6270;
+}
+
+/* 第二窗格：定位、尺寸与过渡跟随 --sky-work-inset（flyout 展开/收起） */
+.splitPane {
+    display: none;
+    position: absolute;
+    box-sizing: border-box;
+    border-radius: var(--sky-radius, 12px);
+    background-color: var(--sky-blocks-canvas, #F9F9F9);
+    transition: left 0.3s ease, top 0.3s ease, width 0.3s ease, height 0.3s ease;
+}
+
+.blocks[data-sky-split="vertical"] .splitPane {
+    display: block;
+    top: 6px;
+    bottom: 6px;
+    right: 0;
+    left: auto;
+    width: var(--sky-split-secondary-size, calc((100% - var(--sky-work-inset, 316px) - 6px) / 2));
+}
+
+.blocks[data-sky-split="horizontal"] .splitPane {
+    display: block;
+    top: calc(6px + var(--sky-split-primary-size, calc(50% - 9px)) + 6px);
+    bottom: 6px;
+    left: var(--sky-work-inset, 316px);
+    right: 0;
+    width: auto;
+}
+
+.splitPaneHost {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+}
+
+/* 第二 workspace 的 injectionDiv 撑满自己的窗格，不再套用主工作区的
+   6px 缝 / 左侧分类栏补片 / 整卡描边。 */
+:global(html.sky-editor-theme) .blocks .splitPane :global(.injectionDiv) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100% !important;
+    border: none;
+    border-radius: var(--sky-radius);
+    clip-path: none;
+    background: transparent;
+    overflow: visible;
+}
+
+:global(html.sky-editor-theme) .blocks .splitPane :global(.injectionDiv)::before,
+:global(html.sky-editor-theme) .blocks .splitPane :global(.injectionDiv)::after {
+    content: none !important;
+    display: none !important;
+}
+
+.splitPane :global(.blocklySvg) {
+    clip-path: inset(0 round var(--sky-radius, 12px));
+    transition: none;
+}
+
+:global(html.sky-editor-theme) .blocks .splitPane :global(.blocklySvg) {
+    clip-path: inset(0 round var(--sky-radius));
+    background-color: var(--sky-blocks-canvas);
+}
+
+/* 分割态下 injectionDiv 的盒子区域可能覆盖另一窗格（尤其上下分割时的
+   左栏与下窗格），但只有它的实际子元素需要接收指针事件。 */
+:global(html.sky-editor-theme) .blocks[data-sky-split="vertical"] :global(.injectionDiv),
+:global(html.sky-editor-theme) .blocks[data-sky-split="horizontal"] :global(.injectionDiv) {
+    pointer-events: none;
+}
+
+:global(html.sky-editor-theme) .blocks[data-sky-split="vertical"] :global(.injectionDiv) > :global(.blocklySvg),
+:global(html.sky-editor-theme) .blocks[data-sky-split="vertical"] :global(.injectionDiv) > :global(.blocklyToolboxDiv),
+:global(html.sky-editor-theme) .blocks[data-sky-split="vertical"] :global(.injectionDiv) > :global(.blocklyFlyout),
+:global(html.sky-editor-theme) .blocks[data-sky-split="vertical"] :global(.injectionDiv) > :global(.blocklyFlyoutScrollbar),
+:global(html.sky-editor-theme) .blocks[data-sky-split="horizontal"] :global(.injectionDiv) > :global(.blocklySvg),
+:global(html.sky-editor-theme) .blocks[data-sky-split="horizontal"] :global(.injectionDiv) > :global(.blocklyToolboxDiv),
+:global(html.sky-editor-theme) .blocks[data-sky-split="horizontal"] :global(.injectionDiv) > :global(.blocklyFlyout),
+:global(html.sky-editor-theme) .blocks[data-sky-split="horizontal"] :global(.injectionDiv) > :global(.blocklyFlyoutScrollbar) {
+    pointer-events: auto;
+}
+
+/* 分割态下主工作区的整卡描边交给两个 .splitFrame 分别绘制 */
+:global(html.sky-editor-theme) .blocks[data-sky-split="vertical"] :global(.injectionDiv)::after,
+:global(html.sky-editor-theme) .blocks[data-sky-split="horizontal"] :global(.injectionDiv)::after {
+    display: none;
+}
+
+/* 窗格描边叠层（pointer-events: none，不影响交互；层叠高于画布、低于拖拽层） */
+.splitFrame {
+    display: none;
+    position: absolute;
+    box-sizing: border-box;
+    pointer-events: none;
+    z-index: 4;
+    border: 1px solid var(--sky-stroke, #C4CCD8);
+    border-radius: var(--sky-radius, 12px);
+    transition: left 0.3s ease, top 0.3s ease, width 0.3s ease, height 0.3s ease,
+        border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.blocks[data-sky-split="vertical"] .splitFramePrimary {
+    display: block;
+    top: 6px;
+    bottom: 6px;
+    left: var(--sky-work-inset, 316px);
+    right: auto;
+    width: var(--sky-split-primary-size, calc((100% - var(--sky-work-inset, 316px) - 6px) / 2));
+    height: auto;
+}
+
+.blocks[data-sky-split="vertical"] .splitFrameSecondary {
+    display: block;
+    top: 6px;
+    bottom: 6px;
+    right: 0;
+    left: auto;
+    width: var(--sky-split-secondary-size, calc((100% - var(--sky-work-inset, 316px) - 6px) / 2));
+    height: auto;
+}
+
+.blocks[data-sky-split="horizontal"] .splitFramePrimary {
+    display: block;
+    top: 6px;
+    left: var(--sky-work-inset, 316px);
+    right: 0;
+    width: auto;
+    height: var(--sky-split-primary-size, calc(50% - 9px));
+    bottom: auto;
+}
+
+.blocks[data-sky-split="horizontal"] .splitFrameSecondary {
+    display: block;
+    top: calc(6px + var(--sky-split-primary-size, calc(50% - 9px)) + 6px);
+    left: var(--sky-work-inset, 316px);
+    right: 0;
+    width: auto;
+    bottom: 6px;
+    height: auto;
+}
+
+/* 拖动分隔条期间关闭窗格过渡，避免位置滞后于指针 */
+.blocks[data-sky-split-dragging="true"] .splitPane,
+.blocks[data-sky-split-dragging="true"] .splitFrame {
+    transition: none;
+}
+
+.splitFrameActive {
+    border-color: var(--sky-split-active-stroke, #2F333A);
+    box-shadow: inset 0 0 0 1px var(--sky-split-active-stroke, #2F333A);
+}
+
+/* 窗格左上角：角色当前造型缩略图 + 角色名称 */
+.splitHeader {
+    position: absolute;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    max-width: calc(100% - 56px);
+    height: 28px;
+    padding: 0 8px 0 5px;
+    border: 1px solid var(--sky-stroke, #C4CCD8);
+    border-radius: 8px;
+    background-color: var(--sky-blocks-flyout, #F9F9F9);
+    color: var(--sky-split-header-text, #2C313A);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    pointer-events: none;
+    user-select: none;
+    transition: border-color 0.15s ease;
+}
+
+.splitHeaderPrimary {
+    top: 14px;
+    left: calc(var(--sky-work-inset, 316px) + 10px);
+}
+
+.splitHeaderSecondary {
+    top: 8px;
+    left: 10px;
+}
+
+.splitHeaderActive {
+    border-color: var(--sky-split-active-stroke, #2F333A);
+}
+
+.splitHeaderThumb {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+    display: block;
+}
+
+.splitHeaderThumbPlaceholder {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    background-color: var(--sky-split-button-hover, rgba(0, 0, 0, 0.06));
+}
+
+.splitHeaderName {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* 右上角固定的「分割积木区」按钮：不分割 → 左右分割 → 上下分割 → 不分割 */
+.splitToggle {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 46;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--sky-stroke, #C4CCD8);
+    border-radius: 8px;
+    background-color: var(--sky-blocks-category-bg, #FFFFFF);
+    color: var(--sky-split-header-text, #2C313A);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.splitToggle:hover {
+    background-color: var(--sky-split-button-hover, rgba(0, 0, 0, 0.06));
+}
+
+.splitToggle:focus-visible {
+    outline: 2px solid var(--sky-split-active-stroke, #2F333A);
+    outline-offset: 1px;
+}
+
+.splitToggleActive {
+    border-color: var(--sky-split-active-stroke, #2F333A);
+    color: var(--sky-split-active-stroke, #2F333A);
+}
+
+.splitToggleIcon {
+    display: block;
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+}
+
+/* 两个积木区之间的公共边：覆盖整条 6px 缝，可拖动调整占比 */
+.splitDivider {
+    display: none;
+    position: absolute;
+    z-index: 32;
+    box-sizing: border-box;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.splitDivider:focus {
+    outline: none;
+}
+
+.blocks[data-sky-split="vertical"] .splitDivider {
+    display: block;
+    top: 6px;
+    bottom: 6px;
+    left: calc(
+        var(--sky-work-inset, 316px) +
+        var(--sky-split-primary-size, calc((100% - var(--sky-work-inset, 316px) - 6px) / 2)) -
+        3px
+    );
+    width: 12px;
+    cursor: col-resize;
+}
+
+.blocks[data-sky-split="horizontal"] .splitDivider {
+    display: block;
+    top: calc(
+        6px +
+        var(--sky-split-primary-size, calc(50% - 9px)) -
+        3px
+    );
+    left: var(--sky-work-inset, 316px);
+    right: 0;
+    height: 12px;
+    cursor: row-resize;
+}
+
+.splitDivider::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 3px;
+    height: 28px;
+    border-radius: 999px;
+    background-color: var(--sky-split-handle, #B8C0CC);
+    transform: translate(-50%, -50%);
+    transition: background-color 0.15s ease, width 0.15s ease, height 0.15s ease;
+}
+
+.blocks[data-sky-split="horizontal"] .splitDivider::after {
+    width: 28px;
+    height: 3px;
+}
+
+.splitDivider:hover::after,
+.splitDivider:focus-visible::after,
+.splitDivider:active::after,
+.blocks[data-sky-split-dragging="true"] .splitDivider::after {
+    background-color: var(--sky-split-active-stroke, #2F333A);
+}
+
+.blocks[data-sky-split="vertical"] .splitDivider:hover::after,
+.blocks[data-sky-split="vertical"] .splitDivider:focus-visible::after,
+.blocks[data-sky-split="vertical"] .splitDivider:active::after,
+.blocks[data-sky-split-dragging="true"][data-sky-split="vertical"] .splitDivider::after {
+    height: 40px;
+}
+
+.blocks[data-sky-split="horizontal"] .splitDivider:hover::after,
+.blocks[data-sky-split="horizontal"] .splitDivider:focus-visible::after,
+.blocks[data-sky-split="horizontal"] .splitDivider:active::after,
+.blocks[data-sky-split-dragging="true"][data-sky-split="horizontal"] .splitDivider::after {
+    width: 40px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   分割积木区过渡动画（开启动画 / 左右→上下切换 / 关闭动画）
+   ──────────────────────────────────────────────────────────────────
+   · 几何由 blocks.jsx 逐帧写入各元素内联样式驱动，但只改轻量属性：
+     主窗格画布用 clip-path 裁切，第二窗格保持固定满幅盒子并用
+     clip-path + host transform 平移/裁切，画布本身不做逐帧 resize，
+     避免每帧触发 Blockly 重排与全页布局抖动；
+   · 动画期间关闭窗格自身过渡，结束后清掉内联样式与 data 属性，
+     由 layoutSplitWorkspaces 恢复原有静态布局；
+   · 通过 data-sky-split-anim-front 控制前后层级：展开/延伸的窗格
+     位于上层，收缩窗格位于下层，保证遮挡关系正确。
+   ══════════════════════════════════════════════════════════════════ */
+.blocks[data-sky-split-animating] {
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.blocks[data-sky-split-animating] .splitPane {
+    display: block;
+    transition: none !important;
+    overflow: hidden;
+    will-change: clip-path;
+}
+
+.blocks[data-sky-split-animating] .splitPaneHost {
+    will-change: transform;
+}
+
+.blocks[data-sky-split-animating] .splitFramePrimary,
+.blocks[data-sky-split-animating] .splitFrameSecondary {
+    display: block;
+    transition: none !important;
+}
+
+:global(html.sky-editor-theme) .blocks[data-sky-split-animating] :global(.blocklySvg) {
+    transition: none !important;
+    will-change: clip-path;
+}
+
+/* 动画期间画布不做 Blockly resize，滚动条 / 缩放控件停留在旧布局位置，
+   先隐藏，等动画结束的静态布局一次性重排后再恢复。 */
+.blocks[data-sky-split-animating] :global(.blocklyScrollbarHorizontal),
+.blocks[data-sky-split-animating] :global(.blocklyScrollbarVertical),
+.blocks[data-sky-split-animating] :global(.blocklyZoom) {
+    visibility: hidden;
+}
+
+.blocks[data-sky-split-animating] .splitDivider {
+    pointer-events: none;
+}
+
+/* 动画期间仍然允许点击右上角分割按钮：点击会从当前中间帧打断并
+   重定向到下一个布局（可打断动画），其余区域保持不可交互避免误触。 */
+.blocks[data-sky-split-animating] .splitToggle {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+/* 动画期间的前后层级：主窗格在前时抬高整个 injectionDiv（含画布），
+   并把主窗格的描边、标题提到更上层；第二窗格在前时抬高 splitPane 与
+   第二窗格描边，主窗格画布、描边、标题都位于其下方被遮挡。 */
+.blocks[data-sky-split-animating][data-sky-split-anim-front="primary"] > :global(.injectionDiv) {
+    z-index: 8;
+}
+
+.blocks[data-sky-split-animating][data-sky-split-anim-front="primary"] .splitFramePrimary {
+    z-index: 9;
+}
+
+.blocks[data-sky-split-animating][data-sky-split-anim-front="primary"] .splitHeaderPrimary {
+    z-index: 10;
+}
+
+.blocks[data-sky-split-animating][data-sky-split-anim-front="secondary"] .splitPane {
+    z-index: 8;
+}
+
+.blocks[data-sky-split-animating][data-sky-split-anim-front="secondary"] .splitFrameSecondary {
+    z-index: 9;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   拖动角色 / 背景板到积木区时的覆盖提示
+   · 覆盖目标积木区（位置由 blocks.jsx 按窗格几何内联给出），居中显示
+     图标 +「在当前积木区打开」+ 角色名称；
+   · pointer-events: none 不打断拖拽；层级低于右上角分割按钮，高于
+     画布、窗格描边、标题与分隔条。
+   ══════════════════════════════════════════════════════════════════ */
+.spriteDropOverlay {
+    --sprite-drop-overlay-bg: #EEF0F4;
+    --sprite-drop-overlay-card-bg: #FFFFFF;
+    --sprite-drop-overlay-card-border: #D2D7DF;
+    --sprite-drop-overlay-text: #2C313A;
+    --sprite-drop-overlay-subtext: #5C6470;
+    position: absolute;
+    z-index: 44;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 16px;
+    overflow: hidden;
+    border: 1.5px dashed var(--sky-split-active-stroke, #2F333A);
+    border-radius: var(--sky-radius, 12px);
+    background-color: var(--sprite-drop-overlay-bg);
+    color: var(--sprite-drop-overlay-text);
+    text-align: center;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    animation: spriteDropOverlayIn 0.12s ease-out both;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .spriteDropOverlay {
+    --sprite-drop-overlay-bg: #1A1B1E;
+    --sprite-drop-overlay-card-bg: #232528;
+    --sprite-drop-overlay-card-border: #474D58;
+    --sprite-drop-overlay-text: #F0F2F5;
+    --sprite-drop-overlay-subtext: #AEB4BE;
+}
+
+.spriteDropOverlayCard {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    box-sizing: border-box;
+    max-width: min(280px, calc(100% - 24px));
+    padding: 18px 24px 16px;
+    border: 1px solid var(--sprite-drop-overlay-card-border);
+    border-radius: 12px;
+    background-color: var(--sprite-drop-overlay-card-bg);
+    text-align: center;
+}
+
+.spriteDropOverlayIcon {
+    display: block;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    margin-bottom: 2px;
+    color: var(--sprite-drop-overlay-text);
+    opacity: 0.9;
+    pointer-events: none;
+}
+
+.spriteDropOverlayTitle {
+    display: block;
+    max-width: 100%;
+    color: var(--sprite-drop-overlay-text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    letter-spacing: 0.02em;
+    text-align: center;
+}
+
+.spriteDropOverlayName {
+    display: block;
+    max-width: min(100%, 280px);
+    overflow: hidden;
+    color: var(--sprite-drop-overlay-subtext);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.spriteDropOverlayName:empty {
+    display: none;
+}
+
+@keyframes spriteDropOverlayIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* Blockly 右键菜单二级菜单（挂载在 body 上，使用统一菜单皮肤） */
+:global(.sky-blockly-submenu-parent) {
+    position: relative;
+    padding-right: 28px !important;
+}
+
+:global(.sky-blockly-submenu-parent)::after {
+    content: '›';
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    font-size: 16px;
+    line-height: 1;
+    color: currentColor;
+    opacity: 0.65;
+    pointer-events: none;
+}
+
+:global(.sky-blockly-submenu-parent:hover),
+:global(.sky-blockly-submenu-parent.sky-blockly-submenu-open) {
+    background-color: var(--sky-ctx2-hover-bg, rgba(0, 0, 0, 0.08)) !important;
+    color: var(--sky-ctx2-fg, inherit) !important;
+}
+
+:global(.sky-blockly-context-submenu) {
+    position: fixed !important;
+    z-index: 10050;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: 180px;
+    max-height: calc(100vh - 8px);
+    overflow-y: auto;
+    font-family: "Helvetica Neue", Helvetica, sans-serif;
+    font-size: 12px;
+    text-align: left;
+    pointer-events: auto;
+}
+
+:global(.sky-blockly-context-submenu .goog-menuitem) {
+    box-sizing: border-box;
+    padding: 6px 12px;
+    border-radius: var(--sky-ctx2-inner, 6px);
+    white-space: nowrap;
+    font: inherit;
+    cursor: default;
+}
+
+:global(.sky-blockly-context-submenu .goog-menuitem:not(.goog-menuitem-disabled)) {
+    cursor: pointer;
+}
+
+:global(.sky-blockly-context-submenu .goog-menuitem-content) {
+    font: inherit;
+    color: inherit;
+}
+
+:global(.sky-blockly-context-submenu .goog-menuitem:not(.goog-menuitem-disabled):hover) {
+    background-color: var(--sky-ctx2-hover-bg, rgba(0, 0, 0, 0.08)) !important;
+    color: var(--sky-ctx2-fg, inherit) !important;
+}
+
+:global(.sky-blockly-context-submenu .goog-menuitem.goog-menuitem-disabled) {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+/* R62 积木多选模式：选择框与选中描边直接绘制在积木 SVG 内，与积木同层，可被其它积木覆盖 */
+/* R63 描边改为与积木轮廓保留透明空隙的外圈描边（按画布缩放偏移） */
+/* R123 改用圆角描边 + 共享遮罩的几何外扩，外角自然圆润且不被方形膨胀平切 */
+:global(.sky-block-select-outline) {
+    fill: none;
+    stroke: #4083fb;
+    stroke-width: var(--sky-block-select-outer-stroke, 12px);
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    pointer-events: none;
+}
+
+:global(.sky-block-select-outline.sky-block-select-outline-marquee) {
+    stroke: #ffffff;
+}
+
+:global(.sky-block-select-mask-outer) {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: var(--sky-block-select-outer-stroke, 12px);
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+:global(.sky-block-select-mask-inner) {
+    fill: none;
+    stroke: #000000;
+    stroke-width: var(--sky-block-select-gap-stroke, 6px);
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+:global(.sky-block-select-box) {
+    cursor: pointer;
+}
+
+/* R130 嵌合积木只保留最外层根积木的选择框与描边，被覆盖子积木的勾选框隐藏 */
+:global(.sky-block-select-box.sky-block-select-box-covered) {
+    display: none;
+}
+
+:global(.sky-block-select-box-bg) {
+    fill: var(--ui-modal-background, #ffffff);
+    stroke: #9aa0a6;
+    stroke-width: 1.5px;
+    pointer-events: all;
+    transition: fill 120ms ease, stroke 120ms ease;
+}
+
+:global(.sky-block-select-box:hover .sky-block-select-box-bg) {
+    stroke: #4083fb;
+}
+
+:global(.sky-block-select-box-check) {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 2.2px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    pointer-events: none;
+}
+
+:global(.sky-block-select-box.sky-block-select-box-checked .sky-block-select-box-bg) {
+    fill: #4083fb;
+    stroke: #4083fb;
+}
+
+:global(.sky-block-select-box.sky-block-select-box-checked:hover .sky-block-select-box-bg) {
+    fill: #3a78ea;
+    stroke: #3a78ea;
+}
+
+:global(.sky-block-select-box.sky-block-select-box-checked .sky-block-select-box-check) {
+    opacity: 1;
+}
+
+/* R58 Ctrl + 拖动框选矩形：中性色工作区上使用主题色细描边与浅色填充，纯色无渐变 */
+:global(.sky-block-marquee) {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 493;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #4083fb;
+    border-radius: 3px;
+    background-color: rgba(64, 131, 251, 0.10);
+    pointer-events: none;
+    will-change: transform, width, height;
+}
+
+/* R50 Gandi3 代码框兼容 */
+.blocks {
+    --sky-codeframe-fg: #575e75;
+    --sky-codeframe-hover-bg: rgba(0, 0, 0, 0.06);
+    --sky-codeframe-handle-bg: #ffffff;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .blocks {
+    --sky-codeframe-fg: #e3e6ea;
+    --sky-codeframe-hover-bg: rgba(255, 255, 255, 0.12);
+    --sky-codeframe-handle-bg: #2a2d31;
+}
+
+:global(.sky-codeframe-layer) {
+    color: var(--sky-codeframe-fg, #575e75);
+}
+
+:global(.sky-codeframe) {
+    color: var(--sky-codeframe-fg, #575e75);
+}
+
+:global(.sky-codeframe-mirror) {
+    color: var(--sky-codeframe-fg, #575e75);
+}
+
+/* R131：代码框超出工作区、落到左侧积木栏区域时，由 injectionDiv 上的镜像层显示在积木栏之上。
+   原层仍留在工作区 SVG 内，负责工作区内的层级与交互（积木覆盖在代码框上方）；
+   镜像层只裁出「分类栏 + flyout + 6px 缝」这一段，与工作区左缘裁切共用同一变量和动画节奏。 */
+.blocks :global(.sky-codeframe-overlay) {
+    display: none;
+}
+
+:global(html.sky-editor-theme) .blocks :global(.sky-codeframe-overlay) {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 45;
+    clip-path: inset(0 calc(100% - var(--sky-work-inset, 316px)) 0 0);
+    transition: clip-path 0.3s ease;
+}
+
+:global(html.sky-editor-theme) .blocks :global(.sky-codeframe-overlay-world) {
+    color: var(--sky-codeframe-fg, #575e75);
+}
+
+:global(.sky-codeframe-body) {
+    pointer-events: all;
+    cursor: default;
+}
+
+:global(.sky-codeframe-header-ui) {
+    pointer-events: none;
+}
+
+:global(.sky-codeframe-header-hit) {
+    pointer-events: all;
+    cursor: default;
+}
+
+:global(.sky-codeframe-title) {
+    pointer-events: none;
+    fill: currentColor;
+    font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+:global(.sky-codeframe-collapsed-ui) {
+    pointer-events: none;
+}
+
+:global(.sky-codeframe-collapsed-text) {
+    fill: currentColor;
+    font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-weight: 500;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+:global(.sky-codeframe-actions) {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 100ms ease;
+}
+
+:global(.sky-codeframe:hover .sky-codeframe-actions),
+:global(.sky-codeframe-mirror:hover .sky-codeframe-actions),
+:global(.sky-codeframe-selected .sky-codeframe-actions),
+:global(.sky-codeframe-locked .sky-codeframe-actions) {
+    opacity: 1;
+    visibility: visible;
+}
+
+:global(.sky-codeframe-btn) {
+    cursor: pointer;
+}
+
+:global(.sky-codeframe-btn-bg) {
+    fill: transparent;
+    pointer-events: all;
+}
+
+:global(.sky-codeframe-btn:hover .sky-codeframe-btn-bg) {
+    fill: var(--sky-codeframe-hover-bg, rgba(0, 0, 0, 0.06));
+}
+
+:global(.sky-codeframe-btn-icon) {
+    pointer-events: none;
+}
+
+:global(.sky-codeframe-handles) {
+    pointer-events: none;
+}
+
+:global(.sky-codeframe-handle) {
+    pointer-events: all;
+    fill: var(--sky-codeframe-handle-bg, #ffffff);
+    stroke: #4083fb;
+    stroke-width: 1.5;
+}
+
+:global(.sky-codeframe-handle-nw),
+:global(.sky-codeframe-handle-se) {
+    cursor: nwse-resize;
+}
+
+:global(.sky-codeframe-handle-ne),
+:global(.sky-codeframe-handle-sw) {
+    cursor: nesw-resize;
+}
+
+:global(.sky-codeframe-handle-n),
+:global(.sky-codeframe-handle-s) {
+    cursor: ns-resize;
+}
+
+:global(.sky-codeframe-handle-e),
+:global(.sky-codeframe-handle-w) {
+    cursor: ew-resize;
+}
+
+:global(.sky-codeframe-create-preview) {
+    pointer-events: none;
+    fill: rgba(64, 131, 251, 0.10);
+    stroke: #4083fb;
+}
+
+:global(.sky-codeframe-creating),
+:global(.sky-codeframe-creating *) {
+    cursor: crosshair !important;
+}
+
+:global(.sky-codeframe-moving),
+:global(.sky-codeframe-moving *) {
+    cursor: grabbing !important;
+}
+
+/* R54 代码框统一右键菜单内的颜色选择器 + 圆角自定义取色弹层 */
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme) .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger),
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme) .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger:is(:hover, .goog-menuitem-highlight)),
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme) .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger .goog-menuitem-content),
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme) .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger:is(:hover, :focus-visible, .goog-menuitem-highlight) .goog-menuitem-content) {
+    color: #d93036 !important;
+}
+
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)[data-ui-dark='true'] .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger),
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)[data-ui-dark='true'] .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger:is(:hover, .goog-menuitem-highlight)),
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)[data-ui-dark='true'] .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger .goog-menuitem-content),
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme)[data-ui-dark='true'] .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger:is(:hover, :focus-visible, .goog-menuitem-highlight) .goog-menuitem-content),
+:global(html.sky-editor-theme[data-ui-dark='true'] .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger),
+:global(html.sky-editor-theme[data-ui-dark='true'] .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger:is(:hover, .goog-menuitem-highlight)),
+:global(html.sky-editor-theme[data-ui-dark='true'] .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger .goog-menuitem-content),
+:global(html.sky-editor-theme[data-ui-dark='true'] .blocklyContextMenu .goog-menuitem.sky-blockly-menu-danger:is(:hover, :focus-visible, .goog-menuitem-highlight) .goog-menuitem-content) {
+    color: #ff6b6b !important;
+}
+
+:global(.sky-codeframe-color-item) {
+    padding: 4px 6px 6px !important;
+    cursor: default !important;
+    background-color: transparent !important;
+}
+
+:global(html:is([data-ui-theme='sky-editor'], .sky-editor-theme) .blocklyContextMenu .goog-menuitem.sky-codeframe-color-item:is(:hover, .goog-menuitem-highlight)),
+:global(html.sky-editor-theme .blocklyContextMenu .goog-menuitem.sky-codeframe-color-item:is(:hover, .goog-menuitem-highlight)) {
+    background-color: transparent !important;
+}
+
+:global(.sky-codeframe-color-row) {
+    display: grid;
+    grid-template-columns: repeat(5, 20px);
+    align-items: center;
+    justify-content: start;
+    gap: 9px 12px;
+    box-sizing: border-box;
+    width: 188px;
+    padding: 2px 4px 2px;
+}
+
+:global(.sky-codeframe-color-label) {
+    grid-column: 1 / -1;
+    margin: 0 0 1px 2px;
+    font-size: 12px;
+    line-height: 16px;
+    opacity: 0.68;
+}
+
+:global(.sky-codeframe-swatch) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border: 1.5px solid rgba(0, 0, 0, 0.12);
+    border-radius: 50%;
+    box-sizing: border-box;
+    color: #ffffff;
+    font: inherit;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) :global(.sky-codeframe-swatch) {
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+:global(.sky-codeframe-swatch:hover) {
+    transform: scale(1.08);
+}
+
+:global(.sky-codeframe-swatch-active) {
+    box-shadow: 0 0 0 2px var(--sky-ctx2-outer-bg, #ffffff), 0 0 0 3.5px #4083fb;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) :global(.sky-codeframe-swatch-active) {
+    box-shadow: 0 0 0 2px var(--sky-ctx2-outer-bg, #1e1e1e), 0 0 0 3.5px #4083fb;
+}
+
+:global(.sky-codeframe-swatch-custom) {
+    overflow: hidden;
+    background: conic-gradient(#fa594c, #ffc700, #39c66c, #31b5ff, #6f56f9, #ee46d3, #fa594c);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+:global(.sky-codeframe-color-popover) {
+    position: fixed;
+    z-index: 100000;
+    box-sizing: border-box;
+    width: 248px;
+    padding: 12px;
+    border: 1px solid var(--sky-ctx2-border, rgba(0, 0, 0, 0.12));
+    border-radius: 14px;
+    background: var(--sky-ctx2-outer-bg, #ffffff);
+    color: var(--sky-ctx2-fg, #33363f);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.24);
+    font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) :global(.sky-codeframe-color-popover) {
+    border-color: rgba(255, 255, 255, 0.10);
+    background: #1e1e1e;
+    color: #ffffff;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+:global(.sky-codeframe-cp-head) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+:global(.sky-codeframe-cp-title) {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+:global(.sky-codeframe-cp-close) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    opacity: 0.65;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: background-color 100ms ease, opacity 100ms ease;
+}
+
+:global(.sky-codeframe-cp-close:hover) {
+    background: var(--sky-ctx2-hover-bg, rgba(0, 0, 0, 0.06));
+    opacity: 1;
+}
+
+:global(.sky-codeframe-cp-close svg) {
+    width: 14px;
+    height: 14px;
+    display: block;
+}
+
+:global(.sky-codeframe-cp-sv) {
+    position: relative;
+    width: 100%;
+    height: 128px;
+    border-radius: 10px;
+    overflow: hidden;
+    box-sizing: border-box;
+    cursor: crosshair;
+    touch-action: none;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+:global(.sky-codeframe-cp-thumb) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    box-sizing: border-box;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.28), 0 1px 4px rgba(0, 0, 0, 0.35);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+:global(.sky-codeframe-cp-hue) {
+    position: relative;
+    width: 100%;
+    height: 14px;
+    margin-top: 12px;
+    border-radius: 999px;
+    box-sizing: border-box;
+    background: linear-gradient(to right, #ff0000 0%, #ffff00 16.66%, #00ff00 33.33%, #00ffff 50%, #0000ff 66.66%, #ff00ff 83.33%, #ff0000 100%);
+    cursor: pointer;
+    touch-action: none;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+:global(.sky-codeframe-cp-hue-thumb) {
+    top: 50%;
+    width: 16px;
+    height: 16px;
+}
+
+:global(.sky-codeframe-cp-preview-row) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+:global(.sky-codeframe-cp-preview) {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 9px;
+    box-sizing: border-box;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) :global(.sky-codeframe-cp-preview) {
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+:global(.sky-codeframe-cp-hex) {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 32px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid var(--sky-ctx2-border, rgba(0, 0, 0, 0.14));
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12.5px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    outline: none;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) :global(.sky-codeframe-cp-hex) {
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+:global(.sky-codeframe-cp-hex:focus) {
+    border-color: #4083fb;
+    box-shadow: 0 0 0 2px rgba(64, 131, 251, 0.16);
+}
+
+:global(.sky-codeframe-cp-actions) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+:global(.sky-codeframe-cp-btn) {
+    height: 30px;
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    box-sizing: border-box;
+    background: var(--sky-ctx2-hover-bg, rgba(0, 0, 0, 0.06));
+    color: inherit;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: background-color 100ms ease, opacity 100ms ease;
+}
+
+:global(.sky-codeframe-cp-btn:hover) {
+    opacity: 0.86;
+}
+
+:global(.sky-codeframe-cp-btn-primary) {
+    background: #4083fb;
+    color: #ffffff;
+}
+
+:global(.sky-codeframe-cp-btn-primary:hover) {
+    opacity: 1;
+    background: #3272e6;
+}
+
+:global(.sky-codeframe-rename-input) {
+    box-sizing: border-box;
+    height: 24px;
+    margin: 0;
+    padding: 0 7px;
+    border: 1.5px solid #4083fb;
+    border-radius: 5px;
+    background: var(--ui-modal-background, #ffffff);
+    color: var(--ui-modal-foreground, #1f2328);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+    font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    line-height: 21px;
+    outline: none;
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) :global(.sky-codeframe-rename-input) {
+    border-color: #4083fb;
+    background: #232529;
+    color: #e6e8eb;
+}
+
+:global(.sky-codeframe-trash-overlay),
+:global(.sky-block-trash-overlay) {
+    position: fixed;
+    z-index: 10070;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 4px;
+    border-radius: 10px;
+    background: rgba(45, 48, 53, 0.84);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    pointer-events: none;
+    font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+/* R67：积木删除提示挂在积木区 injectionDiv 内：
+   40（分类栏）/ 20（flyout） < 500（本提示） < 1000（blocklyBlockDragSurface 拖动层），
+   这样提示盖住积木栏，但不会遮住正在拖动的积木。 */
+:global(.sky-block-trash-overlay) {
+    z-index: 500;
+}
+
+:global(.sky-codeframe-trash-icon),
+:global(.sky-block-trash-icon) {
+    display: block;
+    flex: 0 0 auto;
+}
+
+:global(.sky-block-trash-icon-wrap) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+}
+
+:global(.sky-block-trash-icon-wrap) :global(.sky-block-trash-icon) {
+    position: relative;
+    z-index: 1;
+}
+
+:global(.sky-codeframe-trash-label),
+:global(.sky-block-trash-label) {
+    max-width: calc(100% - 4px);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
+    text-align: center;
+    white-space: normal;
+    word-break: break-all;
+}
+
+/* R67：垃圾桶盖子以右侧为铰链，删除成功后打开、停顿一下再合上 */
+:global(.sky-block-trash-lid) {
+    transform-box: fill-box;
+    transform-origin: 100% 55%;
+}
+
+:global(.sky-block-trash-smoke) {
+    position: absolute;
+    z-index: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 35%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.5) 48%, rgba(255, 255, 255, 0) 100%);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(0, 0) scale(0.35);
+}
+
+:global(.sky-block-trash-overlay.is-deleting) :global(.sky-block-trash-lid) {
+    animation: skyBlockTrashLid 640ms cubic-bezier(0.32, 0.72, 0.35, 1) both;
+}
+
+:global(.sky-block-trash-overlay.is-deleting) :global(.sky-block-trash-smoke) {
+    animation: skyBlockTrashSmoke 520ms cubic-bezier(0.2, 0.65, 0.35, 1) var(--sky-smoke-delay, 0ms) forwards;
+}
+
+@keyframes skyBlockTrashLid {
+    0% { transform: rotate(0deg); }
+    16% { transform: rotate(40deg); }
+    42% { transform: rotate(40deg); }
+    72% { transform: rotate(-4deg); }
+    88% { transform: rotate(2deg); }
+    100% { transform: rotate(0deg); }
+}
+
+@keyframes skyBlockTrashSmoke {
+    0% { opacity: 0; transform: translate(0, 0) scale(0.35); }
+    14% { opacity: 0.9; }
+    70% { opacity: 0.5; }
+    100% { opacity: 0; transform: translate(var(--sky-smoke-x, 0px), var(--sky-smoke-y, -18px)) scale(1.9); }
+}
+
+:global(.sky-codeframe-toast) {
+    position: fixed;
+    left: 50%;
+    bottom: 64px;
+    z-index: 100000;
+    transform: translateX(-50%);
+    max-width: 80vw;
+    padding: 9px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    background: #2f3237;
+    color: #ffffff;
+    font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   R86：新版积木栏分类图标（圆形底色 + 纯白单色图标）
+   R88：音乐 / 画笔改为独立色相底色（莓红 #C4507E / 钴蓝 #3F6FD9）并重绘图标
+   ──────────────────────────────────────────────────────────────────
+   · 由 <html data-sky-category-icons="modern"> 开启；切到 classic 时本段
+     规则完全不命中，保留原版「旧样式」（含 block-palette-icons 插件图标、
+     音乐 / 画笔 / 插件的原始图标），互不影响。
+   · 仅重绘积木栏分类入口的圆形徽标：不修改任何积木配色、分类 XML、
+     工具箱结构与积木功能，积木底色保持原样。
+   · 统一结构：20×20 圆形底色（边框 1px 淡黑）+ 66% 大小纯白 SVG 图标
+     （mask 上色，保证所有图标都是同一纯白单色、位置居中、视觉重心平衡）。
+   · 圆形底色沿用各自分类原始配色与亮度（R134 恢复原色，不再额外压暗），
+     纯白图标与边框样式保持不变，积木本身颜色不变。
+   · 音乐 / 画笔 / 插件三类原本是 iconURI 裸图标（.scratchCategoryItemIcon），
+     这里同样盖成圆形底色 + 纯白图标，全部分类外观完全统一。
+   ══════════════════════════════════════════════════════════════════ */
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem) :global(.scratchCategoryItemIcon) {
+    position: relative;
+    box-sizing: border-box;
+    border: 1px solid rgba(0, 0, 0, 0.14) !important;
+    border-radius: 100% !important;
+    background-image: none !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    background-size: 100% 100% !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem) :global(.scratchCategoryItemBubble)::after,
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryMenuItem) :global(.scratchCategoryItemIcon)::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: block;
+    background-image: none !important;
+    background-color: #fff !important;
+    -webkit-mask-image: var(--sky-category-icon);
+    mask-image: var(--sky-category-icon);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: 66% 66%;
+    mask-size: 66% 66%;
+    pointer-events: none;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-motion) {
+    --sky-category-icon: url("./category-icons/motion.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-motion) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-motion) :global(.scratchCategoryItemIcon) {
+    background-color: #4C97FF !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-looks) {
+    --sky-category-icon: url("./category-icons/looks.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-looks) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-looks) :global(.scratchCategoryItemIcon) {
+    background-color: #9966FF !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-sound) {
+    --sky-category-icon: url("./category-icons/sound.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-sound) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-sound) :global(.scratchCategoryItemIcon) {
+    background-color: #CF63CF !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-assets) {
+    --sky-category-icon: url("./category-icons/assets.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-assets) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-assets) :global(.scratchCategoryItemIcon) {
+    background-color: #6E7A8A !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-events) {
+    --sky-category-icon: url("./category-icons/events.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-events) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-events) :global(.scratchCategoryItemIcon) {
+    background-color: #FFBF00 !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-control) {
+    --sky-category-icon: url("./category-icons/control.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-control) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-control) :global(.scratchCategoryItemIcon) {
+    background-color: #FFAB19 !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-sensing) {
+    --sky-category-icon: url("./category-icons/sensing.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-sensing) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-sensing) :global(.scratchCategoryItemIcon) {
+    background-color: #5CB1D6 !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-operators) {
+    --sky-category-icon: url("./category-icons/operators.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-operators) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-operators) :global(.scratchCategoryItemIcon) {
+    background-color: #59C059 !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-mwStrings) {
+    --sky-category-icon: url("./category-icons/mwStrings.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-mwStrings) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-mwStrings) :global(.scratchCategoryItemIcon) {
+    background-color: #00A6A6 !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-variables) {
+    --sky-category-icon: url("./category-icons/variables.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-variables) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-variables) :global(.scratchCategoryItemIcon) {
+    background-color: #FF8C1A !important;
+}
+/* R94：<var> 为文字型图标，66% 在 20px 徽标里太小不可见；放大到 84% 保证清晰可读 */
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-variables) :global(.scratchCategoryItemBubble)::after,
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-variables) :global(.scratchCategoryItemIcon)::after {
+    -webkit-mask-size: 84% 84%;
+    mask-size: 84% 84%;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-lists) {
+    --sky-category-icon: url("./category-icons/lists.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-lists) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-lists) :global(.scratchCategoryItemIcon) {
+    background-color: #FF661A !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-myBlocks) {
+    --sky-category-icon: url("./category-icons/myBlocks.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-myBlocks) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-myBlocks) :global(.scratchCategoryItemIcon) {
+    background-color: #FF6680 !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-a-b) {
+    --sky-category-icon: url("./category-icons/plugin.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-a-b) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-a-b) :global(.scratchCategoryItemIcon) {
+    background-color: #29BEB8 !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-lmscomments) {
+    --sky-category-icon: url("./category-icons/lmscomments.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-lmscomments) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-lmscomments) :global(.scratchCategoryItemIcon) {
+    background-color: #E4DB8C !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-music) {
+    --sky-category-icon: url("./category-icons/music.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-music) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-music) :global(.scratchCategoryItemIcon) {
+    background-color: #C4507E !important;
+}
+
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-pen) {
+    --sky-category-icon: url("./category-icons/pen.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-pen) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-pen) :global(.scratchCategoryItemIcon) {
+    background-color: #3F6FD9 !important;
+}
+
+/* R109：Gandi 场景（多场景扩展）补新版分类图标：圆形靛紫底 + 纯白叠放场景卡片 */
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-gandiScene) {
+    --sky-category-icon: url("./category-icons/gandiScene.svg");
+}
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-gandiScene) :global(.scratchCategoryItemBubble),
+:global(html[data-sky-category-icons='modern']) .blocks :global(.blocklyToolboxDiv) :global(.scratchCategoryId-gandiScene) :global(.scratchCategoryItemIcon) {
+    background-color: #7B61FF !important;
 }

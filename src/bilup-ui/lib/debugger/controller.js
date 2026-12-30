@@ -2,6 +2,8 @@ import EventTarget from '../../addons/event-target.js';
 import createEngine from './engine.js';
 import createBlockHelpers from './block-helpers.js';
 import registerDebuggerBlocks, {relocalizeDebuggerBlocks} from './blocks.js';
+import TimingManager from './timing/TimingManager.js';
+import {getSetting} from './settings.js';
 
 const MAX_LOGS = 200000;
 
@@ -32,6 +34,7 @@ const initDebugger = vm => {
     const events = new EventTarget();
     const engine = createEngine(vm);
     const helpers = createBlockHelpers(vm, msg);
+    const timingManager = new TimingManager({get: getSetting});
 
     engine.onPauseChanged(paused => {
         const event = new CustomEvent('pause');
@@ -114,6 +117,15 @@ const initDebugger = vm => {
         onLog: addLog,
         onBreakpoint,
         onClearLogs: clearLogs,
+        onStartTimer: (label, thread) => {
+            timingManager.startTimer(label, thread.target.id, thread.peekStack());
+        },
+        onStopTimer: label => {
+            timingManager.stopTimer(label);
+        },
+        onClearTimers: () => {
+            timingManager.clearTimers();
+        },
         msg
     });
 
@@ -162,6 +174,7 @@ const initDebugger = vm => {
         events,
         engine,
         rows,
+        timingManager,
         addLog,
         clearLogs,
         addAfterStepCallback,

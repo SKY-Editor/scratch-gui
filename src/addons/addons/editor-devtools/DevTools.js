@@ -62,6 +62,7 @@ export default class DevTools {
           text: this.m("paste"),
           separator: true,
           _isDevtoolsFirstItem: true,
+          _skyMenuId: "paste",
           callback: () => {
             let ids = this.getTopBlockIDs();
 
@@ -89,6 +90,7 @@ export default class DevTools {
             enabled: true,
             text: this.m("make-space"),
             _isDevtoolsFirstItem: true,
+            _skyMenuId: "make-space",
             callback: () => {
               this.doCleanUp(block);
             },
@@ -97,6 +99,7 @@ export default class DevTools {
           {
             enabled: true,
             text: this.m("copy-all"),
+            _skyMenuId: "copy-stack",
             callback: () => {
               this.eventCopyClick(block);
             },
@@ -105,6 +108,7 @@ export default class DevTools {
           {
             enabled: true,
             text: this.m("copy-block"),
+            _skyMenuId: "copy-block",
             callback: () => {
               this.eventCopyClick(block, 1);
             },
@@ -112,6 +116,7 @@ export default class DevTools {
           {
             enabled: true,
             text: this.m("cut-block"),
+            _skyMenuId: "cut-block",
             callback: () => {
               this.eventCopyClick(block, 2);
             },
@@ -145,6 +150,7 @@ export default class DevTools {
           items.push({
             enabled: true,
             text: this.m("swap", { var: block.getCategory() === "data" ? this.m("variables") : this.m("lists") }),
+            _skyMenuId: "swap-variable",
             callback: async () => {
               let wksp = this.getWorkspace();
               let v = wksp.getVariableById(this.selVarID);
@@ -580,6 +586,26 @@ export default class DevTools {
   }
 
   /**
+   * 判断积木是否归属于某个代码框（代码框粘贴时积木需随框整体定位，不能被自动拖到鼠标位置）。
+   */
+  isBlockInCodeFrame(block) {
+    if (!block || !block.id) return false;
+    const manager = window.ScratchBlocks && window.ScratchBlocks.__skyCodeFrames;
+    if (!manager || !manager.controllers) return false;
+    for (const controller of manager.controllers.values()) {
+      const frames = controller && controller.frames;
+      if (!frames) continue;
+      for (const frameId of Object.keys(frames)) {
+        const frame = frames[frameId];
+        if (frame && Array.isArray(frame.blocks) && frame.blocks.indexOf(block.id) !== -1) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
    * Initiates a drag event for all block stacks except those in the set of ids.
    * But why? - Because we know all the ids of the existing stacks before we paste / duplicate - so we can find the
    * new stack by excluding all the known ones.
@@ -592,7 +618,7 @@ export default class DevTools {
     let wksp = this.getWorkspace();
     let topBlocks = wksp.getTopBlocks();
     for (const block of topBlocks) {
-      if (!ids.has(block.id)) {
+      if (!ids.has(block.id) && !this.isBlockInCodeFrame(block)) {
         // console.log("I found a new block!!! - " + block.id);
         // todo: move the block to the mouse pointer?
         let mouseXYClone = { x: this.mouseXY.x, y: this.mouseXY.y };

@@ -83,6 +83,7 @@ import _editor_stepping from "../addons/editor-stepping/_manifest_entry.js";
 import _remote_cooperation from "../addons/remote-cooperation/_manifest_entry.js";
 import _merge_operators from "../addons/merge-operators/_manifest_entry.js";
 import _bilup_sample from "../addons/bilup-sample/_manifest_entry.js";
+import _tw_comment_markdown_editor from "../addons/tw-comment-markdown-editor/_manifest_entry.js";
 export default {
   "cat-blocks": _cat_blocks,
   "editor-devtools": _editor_devtools,
@@ -168,4 +169,5 @@ export default {
   "remote-cooperation": _remote_cooperation,
   "merge-operators": _merge_operators,
   "bilup-sample": _bilup_sample,
+  "tw-comment-markdown-editor": _tw_comment_markdown_editor,
 };

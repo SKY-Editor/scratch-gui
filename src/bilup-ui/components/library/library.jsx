@@ -312,7 +312,6 @@ class LibraryComponent extends React.Component {
                                     placeholder={this.props.intl.formatMessage(messages.filterPlaceholder)}
                                     value={this.state.filterQuery}
                                     onChange={this.handleFilterChange}
-                                    autoFocus
                                 />
                             </div>
                         )}

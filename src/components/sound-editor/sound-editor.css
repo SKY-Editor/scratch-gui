@@ -8,6 +8,19 @@
     padding: calc(2 * $space);
 }
 
+/* 高级样式把「波形/频谱/钢琴卷帘/混音台」换成了嵌入的 SKY MIDI 音乐编辑器，
+   内容可能高于声音页面板：改为面板内纵向滚动，不再把下方的内容裁掉。 */
+.editor-container-scroll {
+    overflow-y: auto;
+}
+
+/* 嵌入 SKY 音乐编辑器的那一行：撑满剩余高度，最小 360px（对齐 .gmw 的 min-height） */
+.music-editor-row {
+    flex: 1 0 360px;
+    min-height: 360px;
+    align-items: stretch;
+}
+
 .row {
     display: flex;
     flex-direction: row;

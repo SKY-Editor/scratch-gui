@@ -80,8 +80,31 @@
 }
 
 .library-item-image {
+    position: relative;
+    z-index: 1;
     max-width: 100%;
     max-height: 100%;
+}
+
+/* SKY Editor：素材缩略图未加载完成（含 CDN 不可达）时的名称首字占位，图片加载后自动隐藏 */
+.library-item-fallback {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(15, 23, 42, 0.3);
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1;
+    text-transform: uppercase;
+    pointer-events: none;
+    user-select: none;
+}
+
+:global(html[data-ui-dark='true']) .library-item-fallback {
+    color: rgba(230, 232, 235, 0.35);
 }
 
 .library-item-inset-image {

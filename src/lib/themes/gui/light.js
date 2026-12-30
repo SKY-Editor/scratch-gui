@@ -7,7 +7,7 @@ const guiColors = {
 
     'ui-modal-overlay': 'var(--motion-primary-transparent)',
     'ui-modal-background': 'hsla(0, 100%, 100%, 1)', /* #FFFFFF */
-    'ui-modal-foreground': 'hsla(225, 15%, 40%, 1)', /* #575E75 */
+    'ui-modal-foreground': 'hsla(220, 8%, 30%, 1)', /* #464B53，灰黑而非纯黑 */
     'ui-modal-header-background': 'var(--looks-secondary)',
     'ui-modal-header-foreground': 'hsla(0, 100%, 100%, 1)', /* #FFFFFF */
 
@@ -18,8 +18,8 @@ const guiColors = {
 
     'ui-black-transparent': 'hsla(0, 0%, 0%, 0.15)', /* 15% transparent version of black */
 
-    'text-primary': 'hsla(225, 15%, 40%, 1)', /* #575E75 */
-    'text-primary-transparent': 'hsla(225, 15%, 40%, 0.75)',
+    'text-primary': 'hsla(220, 8%, 31%, 1)', /* #494E56，略带灰的中性深色 */
+    'text-primary-transparent': 'hsla(220, 8%, 31%, 0.75)',
 
     'motion-primary': 'hsla(215, 100%, 65%, 1)', /* #4C97FF */
     'motion-primary-transparent': 'hsla(215, 100%, 65%, 0.9)', /* 90% transparent version of motion-primary */
@@ -78,7 +78,7 @@ const guiColors = {
     'fullscreen-accent': '#e8edf1',
 
     'page-background': '#ffffff',
-    'page-foreground': '#000000',
+    'page-foreground': '#3f444b',
 
     'project-title-inactive': 'var(--ui-white-transparent)',
     'project-title-hover': '#ffffff7f',

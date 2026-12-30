@@ -103,7 +103,7 @@ class GitWindow extends React.Component {
     }
 
     handleDeleteRepo () {
-        const ok = window.confirm('危险区域：删除仓库将清空全部本地提交历史（不影响当前工程）。确定继续？');
+        const ok = window.confirm('危险区域：删除仓库将清空全部本地提交历史（不影响当前项目）。确定继续？');
         if (!ok) return;
         saveCommits([]);
         this.setState({commits: [], diff: ''});
@@ -124,7 +124,7 @@ class GitWindow extends React.Component {
             const lastLen = last.length;
             const changed = Math.abs(curLen - lastLen);
             this.setState({
-                diff: `当前工程 JSON 长度：${curLen}\n最近提交（${commits[0].type}: ${commits[0].message}）长度：${lastLen}\n差异量：${changed} 字符\n（简易本地 diff：完整逐行 diff 需真实 Git 内核，此处展示轮廓级对比）`
+                diff: `当前项目 JSON 长度：${curLen}\n最近提交（${commits[0].type}: ${commits[0].message}）长度：${lastLen}\n差异量：${changed} 字符\n（简易本地 diff：完整逐行 diff 需真实 Git 内核，此处展示轮廓级对比）`
             });
         } catch (e) {
             this.setState({diff: `生成差异失败：${e.message}`});
@@ -162,7 +162,7 @@ class GitWindow extends React.Component {
                 <div
                     className="blp-note"
                     style={{marginBottom: 8}}
-                >{'本地简易版本管理：提交 = 保存当前工程 JSON 快照到浏览器本地（localStorage）。'}</div>
+                >{'本地简易版本管理：提交 = 保存当前项目 JSON 快照到浏览器本地（localStorage）。'}</div>
                 <div
                     className="blp-row"
                     style={{marginBottom: 8}}

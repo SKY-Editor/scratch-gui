@@ -1,0 +1,315 @@
+/*
+ * R138: content inside Gandi advanced comments (lives in scratch-blocks'
+ * foreignObject). Shell, bubble, top bar, resize grip and connecting line are
+ * still drawn by scratch-blocks. Keep neutral ink on the native sticky note,
+ * flat fills only (no gradients), and avoid compositing-heavy effects inside
+ * the foreignObject.
+ *
+ * NOTE: scratch-gui enables CSS modules globally, so every class selector is
+ * wrapped in :global(...) to keep the names written by the comment DOM.
+ */
+
+:global(.scratchCommentBody.gc-host) {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: none;
+    font-family: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+}
+
+:global(.scratchCommentBody.gc-host.is-drop) {
+    background: rgba(64, 131, 251, 0.10);
+    box-shadow: inset 0 0 0 2px rgba(64, 131, 251, 0.5);
+}
+
+:global(.gc-mount) {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+/* Editor ---------------------------------------------------------------- */
+
+:global(.gc-doc) {
+    flex: 1;
+    min-height: 0;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    overflow-y: auto;
+    font-family: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #17171a;
+    outline: none;
+    scrollbar-width: none;
+    white-space: pre-wrap;
+    word-break: break-word;
+    cursor: text;
+}
+
+:global(.gc-doc)::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+}
+
+:global(.gc-doc:empty)::before,
+:global(.gc-doc:has(> div:only-child > br:only-child))::before {
+    content: attr(data-placeholder);
+    float: left;
+    width: 100%;
+    height: 0;
+    color: #8b8b93;
+    pointer-events: none;
+}
+
+/* Rich text ------------------------------------------------------------- */
+
+:global(.gc-doc) h1,
+:global(.gc-doc) h2,
+:global(.gc-doc) h3 {
+    margin: 6px 0 2px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #111114;
+}
+
+:global(.gc-doc) h1 { font-size: 18px; }
+:global(.gc-doc) h2 { font-size: 16px; }
+:global(.gc-doc) h3 { font-size: 14.5px; }
+
+:global(.gc-doc) ul,
+:global(.gc-doc) ol {
+    margin: 3px 0;
+    padding-left: 20px;
+}
+
+:global(.gc-doc) blockquote {
+    margin: 4px 0;
+    padding: 1px 10px;
+    color: #55555f;
+    border-left: 3px solid rgba(0, 0, 0, 0.18);
+}
+
+:global(.gc-doc) code {
+    padding: 1px 5px;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.92em;
+    background: rgba(0, 0, 0, 0.09);
+    border-radius: 4px;
+}
+
+:global(.gc-doc) a {
+    color: #2f6fd6;
+}
+
+/* Toolbar --------------------------------------------------------------- */
+
+:global(.gc-tools) {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    box-sizing: border-box;
+    height: 0;
+    padding: 0 6px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.045);
+    border-bottom: 1px solid rgba(0, 0, 0, 0);
+    user-select: none;
+    transition: height 160ms cubic-bezier(0.2, 0.8, 0.3, 1),
+                border-color 160ms ease;
+}
+
+:global(.gc-tools.is-open) {
+    height: 26px;
+    border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+
+:global(.gc-tools) button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 21px;
+    height: 19px;
+    padding: 0 4px;
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1;
+    color: rgba(0, 0, 0, 0.55);
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: color 120ms ease, background 120ms ease;
+}
+
+:global(.gc-tools) button:hover {
+    color: rgba(0, 0, 0, 0.85);
+    background: rgba(0, 0, 0, 0.08);
+}
+
+:global(.gc-tools) button.is-on {
+    color: rgba(0, 0, 0, 0.88);
+    background: rgba(0, 0, 0, 0.13);
+}
+
+:global(.gc-tools-sep) {
+    width: 1px;
+    height: 12px;
+    margin: 0 4px;
+    background: rgba(0, 0, 0, 0.12);
+}
+
+/* Embedded block snippet ------------------------------------------------ */
+
+:global(.gc-snip) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 6px 0;
+    padding: 4px 6px;
+    background: rgba(0, 0, 0, 0.045);
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 8px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+:global(.gc-snip):hover {
+    border-color: rgba(64, 131, 251, 0.55);
+    box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.32);
+}
+
+:global(.gc-snip) > * {
+    grid-area: 1 / 1;
+}
+
+:global(.gc-snip.is-dragging) {
+    cursor: grabbing;
+}
+
+:global(.gc-snip.is-dragging) :global(.gc-snip-svg) > g {
+    opacity: 0.5;
+}
+
+:global(.gc-snip.is-dragging) :global(.gc-snip-src) {
+    color: rgba(60, 60, 64, 0.5);
+}
+
+:global(.gc-snip.is-target) {
+    background: rgba(64, 131, 251, 0.12);
+    border-color: #4083fb;
+    border-style: dashed;
+    box-shadow: 0 0 0 3px rgba(64, 131, 251, 0.16);
+}
+
+:global(.gc-snip.is-target)::after {
+    content: '松手替换';
+    grid-area: 1 / 1;
+    justify-self: center;
+    align-self: start;
+    margin-top: -13px;
+    padding: 1px 8px;
+    font-size: 10px;
+    color: #fff;
+    white-space: nowrap;
+    background: #4083fb;
+    border-radius: 6px;
+    pointer-events: none;
+}
+
+:global(.gc-snip-view) {
+    overflow: hidden;
+}
+
+:global(.gc-snip-svg) {
+    display: block;
+    max-width: 100%;
+}
+
+:global(.gc-snip-src) {
+    margin: 0;
+    padding: 2px 2px 2px;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #3d3d44;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+:global(.gc-snip-hint) {
+    justify-self: end;
+    align-self: end;
+    margin: 0 -2px -1px 0;
+    padding: 1px 7px;
+    font-size: 9.5px;
+    line-height: 1.5;
+    color: #fff;
+    background: rgba(64, 131, 251, 0.92);
+    border-radius: 5px;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+:global(.gc-snip):hover :global(.gc-snip-hint) {
+    visibility: visible;
+}
+
+:global(.gc-snip-x) {
+    justify-self: end;
+    align-self: start;
+    margin: -10px -12px 0 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    padding: 0;
+    font-size: 13px;
+    line-height: 1;
+    color: #5c5c64;
+    background: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    border-radius: 50%;
+    cursor: pointer;
+    visibility: hidden;
+    transition: color 150ms ease, background 150ms ease;
+}
+
+:global(.gc-snip):hover :global(.gc-snip-x) {
+    visibility: visible;
+}
+
+@media (hover: none) {
+    :global(.gc-snip-x) {
+        visibility: visible;
+    }
+}
+
+:global(.gc-snip-x):hover {
+    color: #ffffff;
+    background: #d6455a;
+    border-color: #d6455a;
+}
+
+/* Drag ghost (outside foreignObject, appended to document.body) ---------- */
+
+:global(.gc-snip-ghost) {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0.92;
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.35));
+    will-change: transform;
+}

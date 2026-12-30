@@ -1,0 +1,553 @@
+/* 书包窗口（文件管理器式布局）
+   视觉口径与「文件管理」窗口一致：中性灰阶、纯色表面、36px 详细信息行、
+   细描边、无渐变；浅色 / 深色各自一套令牌。 */
+.windowBody {
+    --bp-bg: #f4f5f6;
+    --bp-surface: #ffffff;
+    --bp-surface-muted: #f0f1f2;
+    --bp-surface-raised: #ffffff;
+    --bp-border: #e4e5e8;
+    --bp-border-strong: #d0d2d6;
+    --bp-text: #1e2024;
+    --bp-text-2: #6b6f77;
+    --bp-text-3: #8f939b;
+    --bp-hover: #eceef0;
+    --bp-selected: #e8e9ec;
+    --bp-selected-border: #b8bbc2;
+    --bp-focus: #35383e;
+    --bp-icon: #62666e;
+    --bp-danger: #b44747;
+    --bp-thumb-bg: #f1f2f4;
+    --bp-thumb-outline: rgba(0, 0, 0, 0.07);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--bp-bg);
+    color: var(--bp-text);
+    font-family: inherit;
+    font-size: 13px;
+}
+
+:global(html[data-ui-dark='true']) .windowBody {
+    --bp-bg: #18191b;
+    --bp-surface: #202124;
+    --bp-surface-muted: #24262a;
+    --bp-surface-raised: #26282c;
+    --bp-border: #303238;
+    --bp-border-strong: #3d4046;
+    --bp-text: #eceef1;
+    --bp-text-2: #a2a7af;
+    --bp-text-3: #7f848c;
+    --bp-hover: #2a2c31;
+    --bp-selected: #2f3238;
+    --bp-selected-border: #4c5058;
+    --bp-focus: #d9dbe0;
+    --bp-icon: #b0b5bd;
+    --bp-danger: #e08c8c;
+    --bp-thumb-bg: #2b2d31;
+    --bp-thumb-outline: rgba(255, 255, 255, 0.1);
+}
+
+.windowBody * {
+    box-sizing: border-box;
+}
+
+/* ---------- 本窗口标题栏：与文件管理一致的中性灰阶 ---------- */
+:global([class*='win11-window_win11-window']):has([data-sky-backpack-window])
+    [class*='win11-window_win11-titlebar'] {
+    --sky-titlebar-foreground: #1f2430;
+    --sky-titlebar-hover: rgba(0, 0, 0, 0.08);
+    --sky-titlebar-active: rgba(0, 0, 0, 0.14);
+
+    background: #f7f8f9 !important;
+    color: #1f2430 !important;
+    box-shadow: inset 0 -1px 0 #e4e5e8;
+}
+
+:global([class*='win11-window_win11-window']):has([data-sky-backpack-window])
+    [class*='win11-window_win11-titlebar']
+    [class*='win11-window_win11-title-icon'] {
+    filter: none !important;
+}
+
+:global(html[data-ui-dark='true'])
+    [class*='win11-window_win11-window']:has([data-sky-backpack-window])
+    [class*='win11-window_win11-titlebar'] {
+    --sky-titlebar-foreground: #eceef1;
+    --sky-titlebar-hover: rgba(255, 255, 255, 0.14);
+    --sky-titlebar-active: rgba(255, 255, 255, 0.22);
+
+    background: #202124 !important;
+    color: #eceef1 !important;
+    box-shadow: inset 0 -1px 0 #303238;
+}
+
+:global(html[data-ui-dark='true'])
+    [class*='win11-window_win11-window']:has([data-sky-backpack-window])
+    [class*='win11-window_win11-titlebar']
+    [class*='win11-window_win11-title-icon'] {
+    filter: brightness(0) invert(1) !important;
+}
+
+/* ---------- 顶部工具栏 ---------- */
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-shrink: 0;
+    min-height: 50px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--bp-border);
+    background: var(--bp-surface);
+}
+
+.navButtons {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    flex-shrink: 0;
+}
+
+.toolbarButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--bp-icon);
+    cursor: default;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.toolbarButton:hover {
+    background: var(--bp-hover);
+    color: var(--bp-text);
+}
+
+.toolbarButton:focus-visible {
+    outline: 2px solid var(--bp-focus);
+    outline-offset: 1px;
+}
+
+.spinning {
+    animation: backpackWindowSpin 0.9s linear infinite;
+}
+
+@keyframes backpackWindowSpin {
+    from {transform: rotate(0deg);}
+    to {transform: rotate(360deg);}
+}
+
+.addressBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--bp-border);
+    border-radius: 7px;
+    background: var(--bp-bg);
+    color: var(--bp-text-2);
+}
+
+.addressIcon {
+    flex: 0 0 auto;
+    color: var(--bp-icon);
+}
+
+.breadcrumbs {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+}
+
+.breadcrumb {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 1 auto;
+    max-width: 180px;
+    height: 22px;
+    padding: 0 5px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--bp-text-2);
+    font: inherit;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: default;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.breadcrumb:hover {
+    background: var(--bp-hover);
+    color: var(--bp-text);
+}
+
+.breadcrumbCurrent {
+    color: var(--bp-text);
+    font-weight: 500;
+}
+
+.breadcrumbSeparator {
+    flex: 0 0 auto;
+    color: var(--bp-text-3);
+}
+
+.breadcrumbQuery {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--bp-text-2);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.searchBox {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 204px;
+    width: 204px;
+    height: 32px;
+    padding: 0 9px;
+    border: 1px solid var(--bp-border);
+    border-radius: 7px;
+    background: var(--bp-bg);
+    color: var(--bp-text-3);
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.searchBox:focus-within {
+    border-color: var(--bp-border-strong);
+    background: var(--bp-surface);
+}
+
+.searchInput {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--bp-text);
+    font: inherit;
+    font-size: 12px;
+}
+
+.searchInput::placeholder {
+    color: var(--bp-text-3);
+}
+
+.searchClear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--bp-text-3);
+    cursor: pointer;
+}
+
+.searchClear:hover {
+    background: var(--bp-hover);
+    color: var(--bp-text);
+}
+
+/* ---------- 左侧分类窗格 + 右侧内容区 ---------- */
+.explorerMain {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.navPane {
+    width: 196px;
+    flex-shrink: 0;
+    padding: 8px 7px;
+    overflow: auto;
+    border-right: 1px solid var(--bp-border);
+    background: var(--bp-surface-muted);
+    scrollbar-width: thin;
+    scrollbar-color: var(--bp-border-strong) transparent;
+}
+
+.navHeading {
+    padding: 10px 9px 5px;
+    color: var(--bp-text-3);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.04em;
+    user-select: none;
+}
+
+.navItem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 32px;
+    margin-bottom: 1px;
+    padding: 0 9px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--bp-text-2);
+    font: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: default;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.navItem:hover {
+    background: var(--bp-hover);
+    color: var(--bp-text);
+}
+
+.navItemActive,
+.navItemActive:hover {
+    background: var(--bp-selected);
+    color: var(--bp-text);
+    font-weight: 600;
+}
+
+.navItem:focus-visible {
+    outline: 2px solid var(--bp-focus);
+    outline-offset: -2px;
+}
+
+.navItemName {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.navItemCount {
+    flex: 0 0 auto;
+    min-width: 18px;
+    color: var(--bp-text-3);
+    font-size: 10.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.contentPane {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    background: var(--bp-surface);
+}
+
+.columnHeader {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 104px;
+    align-items: center;
+    column-gap: 10px;
+    flex-shrink: 0;
+    height: 30px;
+    padding: 0 8px 0 56px;
+    border-bottom: 1px solid var(--bp-border);
+    background: var(--bp-surface);
+    color: var(--bp-text-3);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    user-select: none;
+}
+
+.fileList {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 5px 7px 10px;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--bp-border-strong) transparent;
+}
+
+.fileList::-webkit-scrollbar,
+.navPane::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.fileList::-webkit-scrollbar-track,
+.navPane::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.fileList::-webkit-scrollbar-thumb,
+.navPane::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 6px;
+    background-color: var(--bp-border-strong);
+    background-clip: padding-box;
+}
+
+.windowRow {
+    flex: 0 0 auto;
+    width: 100%;
+}
+
+.loadMore {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 100%;
+    height: 30px;
+    margin-top: 4px;
+    padding: 0 10px;
+    border: 1px solid var(--bp-border);
+    border-radius: 6px;
+    background: var(--bp-surface-muted);
+    color: var(--bp-text-2);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.loadMore:hover {
+    background: var(--bp-hover);
+    color: var(--bp-text);
+}
+
+.loadMore:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+/* ---------- 空态 / 错误态 ---------- */
+.emptyList {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 220px;
+    padding: 28px;
+    text-align: center;
+    color: var(--bp-text-3);
+}
+
+.emptyListTitle {
+    margin-top: 4px;
+    color: var(--bp-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.emptyListHint {
+    max-width: 320px;
+    color: var(--bp-text-3);
+    font-size: 11.5px;
+    line-height: 1.55;
+}
+
+.errorMessage {
+    max-width: 100%;
+    color: var(--bp-danger);
+    font-family: monospace;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+.stateAction {
+    height: 28px;
+    margin-top: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--bp-border-strong);
+    border-radius: 7px;
+    background: var(--bp-surface-muted);
+    color: var(--bp-text);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.stateAction:hover {
+    background: var(--bp-hover);
+}
+
+/* ---------- 底部状态栏 ---------- */
+.statusBar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 14px;
+    border-top: 1px solid var(--bp-border);
+    background: var(--bp-surface-muted);
+    color: var(--bp-text-2);
+    font-size: 10.5px;
+    line-height: 1.4;
+}
+
+.statusText {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.statusSelection {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--bp-text-3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.statusHint {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: var(--bp-text-3);
+    white-space: nowrap;
+}
+
+/* 拖入时提示（资产拖拽或积木拖到窗口上） */
+.windowBody.dropActive::after {
+    content: '松开以存入书包';
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(64, 131, 251, 0.08);
+    color: var(--bp-text);
+    font-size: 13px;
+    font-weight: 600;
+    pointer-events: none;
+}

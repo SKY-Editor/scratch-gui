@@ -1,4 +1,10 @@
 import SkyScrollbar from '../../../../components/sky-scrollbar/sky-scrollbar.jsx';
+import {
+    ensureContentGap,
+    isCodeArea,
+    isScrollableElement,
+    releaseContentGap
+} from '../../../../components/sky-scrollbar/sky-scrollbar-utils.js';
 import PropTypes from 'prop-types';
 import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import styles from './window-scrollbar.css';
@@ -14,12 +20,9 @@ import styles from './window-scrollbar.css';
  *   同时 body 下的独立节点无法与某个窗口共用 z-index，只能被顶到全局最高层，
  *   于是「滚动条压在所有窗口之上」。
  *
- *
- * 【2026-11 追加】外观与交互一律复用设置窗口左侧栏那根条：
- *   检测到可滚动框后，给每个框套一个等尺寸定位槽，槽内直接挂 <SkyScrollbar>。
- *   换句话说，窗口里的条与设置左侧栏是同一个 React 组件、同一份 CSS 变量，
- *   轨道 10px / thumb 4px / 悬停只加深 / 按下 8px / 上下内缩 6px 全部一致，
- *   本文件不再自己画 thumb，也不再自建 hover 颜色。
+ * 外观与交互一律复用统一组件 <SkyScrollbar>：
+ *   轨道宽度、thumb 粗细、悬停变深、按下变粗、淡入淡出、内缩全部由 props 下发，
+ *   本文件不画 thumb、不自建颜色、不写死任何几何数值。
  *
  * 现在的做法：轨道作为 .win11-window 的绝对定位子节点，
  *   - 坐标是「相对窗口」的常量，窗口平移/缩放时无需任何 JS 参与 → 零延迟；
@@ -27,92 +30,53 @@ import styles from './window-scrollbar.css';
  *   - 超出窗口的部分被 .win11-window 的 overflow:hidden + 圆角自然裁掉。
  */
 
-const TRACK_WIDTH = 10;
-const INSET_X = 2;
-// 与设置窗口左侧栏（SkyScrollContainer 默认值）保持一致的内缩
-const SCROLLBAR_INSET = 6;
-const SCAN_DEBOUNCE = 30;  // 仅 class/style 变化走此防抖；结构变化走下一帧立即重测（scheduleMeasureRaf）
-const CONTENT_GAP = 20;     // 规范 §2.4：内容与滚动条的右内边距（L2 场景由容器自身 padding 实现）
-const SKIP_TAGS = new Set(['TEXTAREA', 'SELECT', 'INPUT', 'IFRAME', 'IMG']);
-// Blockly 自带滚动条与几何，绝不能被接管或补边距（补了会直接打乱工具箱布局）
-const SKIP_SEL = '.blocklyWidgetDiv, .blocklyTooltipDiv, .blocklySvg, .blocklyFlyout, .blocklyTreeRow, [data-sky-auto-skip]';
-
-const isScrollable = el => {
-    if (!el || el.nodeType !== 1) return false;
-    if (SKIP_TAGS.has(el.tagName)) return false;
-    // 自绘滚动条自身、以及明确声明「不要滚动条」的容器一律跳过
-    if (el.hasAttribute('data-sky-window-bar')) return false;
-    if (el.getAttribute('data-sky-scrollbar') === 'none') return false;
-    if (el.hasAttribute('data-sky-scrollbar-wrap')) return false;
-    // 祖先已由窗口内其它滚动条组件（SkyScrollContainer）接管时跳过，避免双层
-    if (el.closest('[data-sky-scrollbar-wrap]')) return false;
-    // Blockly / 显式豁免的容器一概不接管
-    if (el.closest(SKIP_SEL)) return false;
-    // 布局过滤前置：全量扫描后绝大多数元素先在布局行出局，只有可能溢出的少数
-    // 元素才触发 getComputedStyle —— measure 从「逐元素样式重算」变便宜，
-    // 防抖才敢从 120ms 收到 50ms（这是「状态更新延迟」的一半来源）。
-    if (el.clientHeight < 24 || el.clientWidth < 24) return false;
-    if (el.scrollHeight - el.clientHeight < 2) return false;
-    const view = el.ownerDocument.defaultView;
-    if (!view) return false;
-    const st = view.getComputedStyle(el);
-    if (!/(auto|scroll)/.test(st.overflowY)) return false;
-    // 不可见（display:none / 被隐藏的 tab）不做轨道
-    if (!el.getClientRects().length) return false;
-    return true;
-};
-
-// contentGap（规范 §2.4）：常态溢出的容器补右内边距，让内容右边界与 thumb 留白 ——
-// 否则 thumb 会压住列表行尾的按钮/图标（用户反馈的「滚动条覆盖其他控件」主源）。
-// 只写一次并写后复核：被业务 !important 压制则回滚放弃，绝不与 MO 形成自激循环；
-// 回收见 measure() 里的 data-sky-sb-pad 分支（可见却不再溢出 → 撤边距，防白边事故）。
-const gapDone = new WeakSet();
-function ensureContentGap(el) {
-    if (gapDone.has(el)) return;
-    const view = el.ownerDocument.defaultView;
-    if (!view) return;
-    let pr = 0;
-    try {
-        pr = parseFloat(view.getComputedStyle(el).paddingRight) || 0;
-    } catch (e) {
-        return;
-    }
-    if (pr >= CONTENT_GAP) {
-        gapDone.add(el);
-        return;
-    }
-    try {
-        el.style.paddingRight = CONTENT_GAP + 'px';
-    } catch (e) {
-        gapDone.add(el);
-        return;
-    }
-    let after = 0;
-    try {
-        after = parseFloat(view.getComputedStyle(el).paddingRight) || 0;
-    } catch (e) {
-        // ignore
-    }
-    if (after >= CONTENT_GAP - 0.5) {
-        el.setAttribute('data-sky-sb-pad', '1');
-    } else {
-        el.style.paddingRight = '';
-    }
-    gapDone.add(el);
-}
+// 仅 class/style 变化走此防抖；结构变化走下一帧立即重测（scheduleMeasureRaf）
+const SCAN_DEBOUNCE = 30;
+// 窗口连续缩放时只做轻量的几何同步；等缩放停下来再做一次全量重扫，
+// 避免每帧遍历整棵窗口 DOM 造成拖拽缩放严重卡顿。
+const RESIZE_SCAN_DELAY = 160;
 
 /**
  * 窗口内自绘滚动条。
- * @param {object} props
+ * @param {object} props 组件属性
  * @param {object} props.hostRef 窗口根节点 ref（.win11-window）
- * @param {string} [props.revision] 任意会在窗口内部结构上触发重扫的标记（如当前 Tab）
+ * @returns {React.ReactElement|null} 滚动条层
  */
-const WindowScrollbar = ({hostRef, light, revision}) => {
+const WindowScrollbar = ({
+    hostRef,
+    light,
+    mode,
+    insetX,
+    insetY,
+    contentGap,
+    fadeDuration,
+    hideDelay,
+    revision
+}) => {
     const [bars, setBars] = useState([]);
     const barsRef = useRef([]);
     const scanTimerRef = useRef(0);
     const measureRafRef = useRef(0);
+    const geometryRafRef = useRef(0);
+    const resizeScanTimerRef = useRef(0);
+    const modeRef = useRef(null);
     const containerObserverRef = useRef(null);
+    // 每个滚动容器分配一个稳定 key（由 DOM 节点身份决定）：窗口移动/缩放/跨列导致
+    // scrollHeight、坐标变化时不再换 key，避免把 SkyScrollbar 卸载重挂；重挂会在
+    // 窗口 DOM 里插入新节点并在 mount 时同步布局，造成松手后 60ms+ 的长任务。
+    const barKeyMapRef = useRef(null);
+    if (!barKeyMapRef.current) barKeyMapRef.current = new WeakMap();
+    const barKeySeqRef = useRef(0);
+    const getBarKey = el => {
+        const map = barKeyMapRef.current;
+        let key = map.get(el);
+        if (!key) {
+            barKeySeqRef.current += 1;
+            key = `bar-${barKeySeqRef.current}`;
+            map.set(el, key);
+        }
+        return key;
+    };
 
     const measure = useCallback(() => {
         const host = hostRef && hostRef.current;
@@ -125,48 +89,87 @@ const WindowScrollbar = ({hostRef, light, revision}) => {
         // 动画期间测得的坐标也正确，不再依赖「动画结束后补测」这种碰运气的时序。
         const hostScale = host.offsetWidth > 0 ? hostRect.width / host.offsetWidth : 1;
         const next = [];
-        host.querySelectorAll('*').forEach(el => {
+        // 手动遍历并支持 data-sky-scrollbar-ignore-subtree：列表卡片等「内部不可能再有
+        // 滚动容器」的大子树直接跳过，避免每次全量扫描对上千个卡片子节点做布局读取
+        // （60 张扩展卡片时一次扫描约 70ms，会造成窗口缩放结束后的长任务卡顿）。
+        const visit = el => {
+            if (el.hasAttribute('data-sky-window-bar-root') ||
+                el.hasAttribute('data-sky-scrollbar-ignore-subtree')) return;
             // 回收：补过 contentGap、现在可见却不再溢出的容器 → 撤掉内边距。
             // 不回收会留下「滚动条没了、白边还在」的凭空留白（规范 2.4 禁止的事故）。
-            if (el.hasAttribute('data-sky-sb-pad') && el.getClientRects().length) {
-                let over = false;
-                try {
-                    over = (el.scrollHeight - el.clientHeight) > 1;
-                } catch (err) {
-                    over = true;
-                }
-                if (!over) {
-                    el.style.paddingRight = '';
-                    el.removeAttribute('data-sky-sb-pad');
-                    gapDone.delete(el);
-                }
+            // 只有真正补过 padding 的容器才需要读布局，避免每次全扫对全部节点调用 getClientRects。
+            if (el.hasAttribute('data-sky-sb-pad') && el.getClientRects().length) releaseContentGap(el);
+            if (isScrollableElement(el)) {
+                // 内容与滚动条分离（规范 §2.4 L2 场景）
+                ensureContentGap(el, contentGap);
+                const rect = el.getBoundingClientRect();
+                // 尺寸取布局值（不随 transform 缩放）；坐标用缩放校正后的布局值：
+                // 动画期间与动画结束后测得的槽位一致，key 因此稳定，不会逐帧重挂载。
+                // 取整：拖窗时 rect 的亚像素抖动会变成槽位 style 每帧重写，
+                // 表现为「拖动窗口时滚动条闪一下」；整数让 key 与 style 双双稳定。
+                const top = Math.round((rect.top - hostRect.top) / hostScale);
+                const rawLeft = Math.round((rect.left - hostRect.left) / hostScale);
+                const bar = {
+                    el,
+                    key: getBarKey(el),
+                    top,
+                    height: el.offsetHeight,
+                    width: el.offsetWidth,
+                    rawLeft,
+                    tag: `${(el.className || '').toString().split(' ')[0]}|${el.clientWidth}x${el.clientHeight}`
+                };
+                next.push(bar);
+                // 每轮都把容器交给 ResizeObserver：只监听窗口根节点会漏掉
+                // 「容器在窗口内变高变矮」（切 Tab、内容撑开、窗口缩放）的情况，
+                // 轨道高度会停在旧值，thumb 位置与拖动比例全部算错。
+                if (containerObserverRef.current) containerObserverRef.current.observe(el);
             }
-            if (!isScrollable(el)) return;
-            // 内容与滚动条分离（规范 §2.4 L2 场景）
-            ensureContentGap(el);
+            const children = el.children;
+            for (let i = 0; i < children.length; i++) visit(children[i]);
+        };
+        const hostChildren = host.children;
+        for (let i = 0; i < hostChildren.length; i++) visit(hostChildren[i]);
+        const prev = barsRef.current;
+        const same = prev.length === next.length && next.every((bar, i) => {
+            const old = prev[i];
+            return old.el === bar.el && old.key === bar.key && old.top === bar.top &&
+                old.rawLeft === bar.rawLeft && old.height === bar.height &&
+                old.width === bar.width && old.tag === bar.tag;
+        });
+        if (same) return;
+        barsRef.current = next;
+        setBars(next);
+    }, [hostRef, contentGap]);
+
+    // 轻量几何同步：窗口连续缩放时只更新「已经接管」的少量滚动容器，
+    // 不再遍历整棵窗口 DOM，也不触发 React 子树的额外重排。
+    const updateGeometry = useCallback(() => {
+        const host = hostRef && hostRef.current;
+        if (!host) return;
+        const prev = barsRef.current;
+        if (!prev.length) return;
+        const hostRect = host.getBoundingClientRect();
+        const hostScale = host.offsetWidth > 0 ? hostRect.width / host.offsetWidth : 1;
+        let changed = false;
+        const next = [];
+        prev.forEach(bar => {
+            const el = bar.el;
+            if (!el || !el.isConnected || !isScrollableElement(el)) {
+                changed = true;
+                return;
+            }
             const rect = el.getBoundingClientRect();
-            // 尺寸取布局值（不随 transform 缩放）；坐标用缩放校正后的布局值：
-            // 动画期间与动画结束后测得的槽位一致，key 因此稳定，不会逐帧重挂载。
-            // 取整：拖窗时 rect 的亚像素抖动会变成槽位 style 每帧重写，
-            // 表现为「拖动窗口时滚动条闪一下」；整数让 key 与 style 双双稳定。
             const top = Math.round((rect.top - hostRect.top) / hostScale);
             const rawLeft = Math.round((rect.left - hostRect.left) / hostScale);
-            const bar = {
-                el,
-                key: `${Math.round(top)}:${Math.round(rawLeft)}:${el.scrollHeight}:${el.clientHeight}`,
-                top,
-                height: el.offsetHeight,
-                width: el.offsetWidth,
-                rawLeft,
-                left: rawLeft + el.offsetWidth - TRACK_WIDTH - INSET_X,
-                tag: `${(el.className || "").toString().split(" ")[0]}|${el.clientWidth}x${el.clientHeight}`
-            };
-            next.push(bar);
-            // 每轮都把容器交给 ResizeObserver：只监听窗口根节点会漏掉
-            //「容器在窗口内变高变矮」（切 Tab、内容撑开、窗口缩放）的情况，
-            // 轨道高度会停在旧值，thumb 位置与拖动比例全部算错。
-            if (containerObserverRef.current) containerObserverRef.current.observe(el);
+            const height = el.offsetHeight;
+            const width = el.offsetWidth;
+            const key = bar.key;
+            const tag = `${(el.className || '').toString().split(' ')[0]}|${el.clientWidth}x${el.clientHeight}`;
+            if (top !== bar.top || rawLeft !== bar.rawLeft ||
+                height !== bar.height || width !== bar.width || tag !== bar.tag) changed = true;
+            next.push({el, key, top, height, width, rawLeft, tag});
         });
+        if (!changed) return;
         barsRef.current = next;
         setBars(next);
     }, [hostRef]);
@@ -187,71 +190,131 @@ const WindowScrollbar = ({hostRef, light, revision}) => {
         });
     }, [measure]);
 
+    const scheduleGeometryRaf = useCallback(() => {
+        if (geometryRafRef.current) return;
+        geometryRafRef.current = window.requestAnimationFrame(() => {
+            geometryRafRef.current = 0;
+            updateGeometry();
+        });
+    }, [updateGeometry]);
+
+    const scheduleResizeScan = useCallback(() => {
+        window.clearTimeout(resizeScanTimerRef.current);
+        resizeScanTimerRef.current = window.setTimeout(() => {
+            resizeScanTimerRef.current = 0;
+            measure();
+        }, RESIZE_SCAN_DELAY);
+    }, [measure]);
+
     // 首帧同步测量（useLayoutEffect：首帧绘制前完成 → 开窗第一帧滚动条就位，不"闪现"）
-    // + revision（最大化/尺寸）变化时重扫；rAF 第二遍兜底首帧后的布局结算
+    // + revision（最大化/尺寸）变化：模式切换做全量重扫，连续尺寸变化只做轻量几何同步。
     useLayoutEffect(() => {
-        measure();
-        const raf = window.requestAnimationFrame(measure);
+        const mode = typeof revision === 'string' ? revision.split(':')[0] : '';
+        if (!barsRef.current.length || modeRef.current !== mode) {
+            modeRef.current = mode;
+            measure();
+        } else {
+            updateGeometry();
+        }
+        const raf = window.requestAnimationFrame(updateGeometry);
         return () => window.cancelAnimationFrame(raf);
-    }, [measure, revision]);
+    }, [measure, updateGeometry, revision]);
 
     // 内部结构变化（切 Tab、列表增删、折叠面板展开）→ 防抖重扫
     useEffect(() => {
         const host = hostRef && hostRef.current;
         if (!host || typeof MutationObserver === 'undefined') return undefined;
         const observer = new MutationObserver(records => {
+            // 缩放期间窗口每帧都在变尺寸，此时任何重扫都会在拖拽中强制同步布局；
+            // 等松手后的 sky-window-resize-end 统一重扫即可。
+            if (typeof window !== 'undefined' && window.__skyWindowResizing) return;
             // 跳过自绘槽/条内部的样式回写（thumb 每次滚动都改 style，不跳过会形成
             // 「滚动 → thumb 更新 → 全量重测 → 重渲染」的空转循环）。
+            // 宿主窗口自身的 style（拖动/缩放每帧改 left/top/width/height）也不代表内容结构变化。
             let structural = false;
             let useful = false;
+            let ignoreChanged = false;
             for (let i = 0; i < records.length; i++) {
                 const t = records[i].target;
+                if (t === host) continue;
                 if (t && t.nodeType === 1 && t.closest && t.closest('[data-sky-window-bar]')) {
                     continue;
                 }
                 useful = true;
                 if (records[i].type === 'childList') structural = true;
+                // 全屏浮层（如歌词页）打开/关闭时，正文子树被标记 ignore-subtree：
+                // 立即重测，避免被覆盖页面的滚动条继续压在浮层之上。
+                if (records[i].type === 'attributes' &&
+                    records[i].attributeName === 'data-sky-scrollbar-ignore-subtree') {
+                    ignoreChanged = true;
+                }
             }
             if (!useful) return;
+            if (ignoreChanged) {
+                measure();
+                return;
+            }
             // 结构变化 → 下一帧立即重测（显示/隐藏延迟主源）；仅 class/style → 短防抖
             if (structural) scheduleMeasureRaf();
             else remeasureSoon();
         });
-        observer.observe(host, {childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden']});
+        observer.observe(host, {childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden', 'data-sky-scrollbar-ignore-subtree']});
         return () => observer.disconnect();
-    }, [hostRef, remeasureSoon, scheduleMeasureRaf]);
+    }, [hostRef, measure, remeasureSoon, scheduleMeasureRaf]);
 
-    // 窗口尺寸变化（缩放/最大化/内容撑开）→ 重扫
+    // 窗口尺寸变化（缩放/最大化/内容撑开）→ 现有滚动条只做轻量几何同步；
+    // 等缩放停稳后再全量重扫一次，补上因尺寸变化而新增/消失的可滚动容器。
     useEffect(() => {
         const host = hostRef && hostRef.current;
         if (!host) return undefined;
         if (typeof ResizeObserver === 'undefined') {
-            window.addEventListener('resize', scheduleMeasureRaf);
-            return () => window.removeEventListener('resize', scheduleMeasureRaf);
+            window.addEventListener('resize', scheduleGeometryRaf);
+            return () => window.removeEventListener('resize', scheduleGeometryRaf);
         }
+        const onResize = () => {
+            // 窗口缩放期间由窗口组件直接改 DOM 尺寸，滚动条整体先不动：
+            // 缩放的每一帧都同步槽位会触发 SkyScrollbar 重渲染与悬停判定，
+            // 造成整窗样式重算；等松手时由 sky-window-resize-end 统一刷新一次。
+            if (typeof window !== 'undefined' && window.__skyWindowResizing) return;
+            scheduleGeometryRaf();
+            scheduleResizeScan();
+        };
+        const onResizeEnd = () => {
+            scheduleGeometryRaf();
+            scheduleResizeScan();
+        };
         // 布局尺寸变了要重测每个滚动框的坐标（不只是 thumb），否则轨道会停在旧位置
-        const observer = new ResizeObserver(() => scheduleMeasureRaf());
+        const observer = new ResizeObserver(onResize);
         observer.observe(host);
         containerObserverRef.current = observer;
         barsRef.current.forEach(bar => bar.el && observer.observe(bar.el));
+        window.addEventListener('sky-window-resize-end', onResizeEnd);
         return () => {
             containerObserverRef.current = null;
             observer.disconnect();
+            window.removeEventListener('sky-window-resize-end', onResizeEnd);
+            window.clearTimeout(resizeScanTimerRef.current);
+            resizeScanTimerRef.current = 0;
         };
-    }, [hostRef, scheduleMeasureRaf]);
+    }, [hostRef, scheduleGeometryRaf, scheduleResizeScan]);
 
     useEffect(() => () => {
         window.clearTimeout(scanTimerRef.current);
+        window.clearTimeout(resizeScanTimerRef.current);
         window.cancelAnimationFrame(measureRafRef.current);
+        window.cancelAnimationFrame(geometryRafRef.current);
     }, []);
 
     if (!bars.length) return null;
 
     /* 视觉与行为完全复用 SkyScrollbar —— 设置窗口左侧栏用的就是这个组件。
        每个可滚动框套一个等尺寸定位槽，槽内直接挂 SkyScrollbar，
-       于是轨道宽度、thumb 粗细、hover 变粗、按下加深、拖动比例全部零差异。 */
+       几何、动效、显示模式全部由 props 下发，本文件不写死任何数值。 */
     return (
-        <div className={styles.windowScrollLayer} data-sky-window-bar-root="">
+        <div
+            className={styles.windowScrollLayer}
+            data-sky-window-bar-root=""
+        >
             {bars.map(bar => (
                 <div
                     key={bar.key}
@@ -260,19 +323,20 @@ const WindowScrollbar = ({hostRef, light, revision}) => {
                     data-sky-window-bar-target={bar.tag}
                     style={{
                         top: bar.top,
-                        left: typeof bar.rawLeft === 'number' ? bar.rawLeft : bar.left,
+                        left: bar.rawLeft,
                         width: bar.width || 0,
                         height: bar.height
                     }}
                     role="presentation"
                 >
                     <SkyScrollbar
+                        fadeDuration={fadeDuration}
+                        hideDelay={hideDelay}
+                        insetX={insetX}
+                        insetY={insetY}
                         light={light}
+                        mode={isCodeArea(bar.el) ? 'always' : mode}
                         target={bar.el}
-                        style={{
-                            '--sky-scrollbar-inset-x': `${SCROLLBAR_INSET}px`,
-                            '--sky-scrollbar-inset-y': `${SCROLLBAR_INSET}px`
-                        }}
                     />
                 </div>
             ))}
@@ -281,15 +345,28 @@ const WindowScrollbar = ({hostRef, light, revision}) => {
 };
 
 WindowScrollbar.propTypes = {
+    contentGap: PropTypes.number,
+    fadeDuration: PropTypes.number,
+    hideDelay: PropTypes.number,
     hostRef: PropTypes.shape({current: PropTypes.any}),
+    insetX: PropTypes.number,
+    insetY: PropTypes.number,
     light: PropTypes.bool,
+    mode: PropTypes.oneOf(['always', 'hover']),
     revision: PropTypes.string
 };
 
 WindowScrollbar.defaultProps = {
+    contentGap: 20,
+    fadeDuration: 180,
+    hideDelay: 120,
     hostRef: null,
+    insetX: 6,
+    insetY: 6,
+    light: false,
+    // 全局策略：默认「碰到才显示」，代码区由 isCodeArea 强制 always
+    mode: 'hover',
     revision: ''
 };
 
 export default WindowScrollbar;
-

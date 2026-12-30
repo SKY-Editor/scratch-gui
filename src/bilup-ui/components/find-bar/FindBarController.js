@@ -655,9 +655,13 @@ export default class FindBarController {
     eventKeyDown (e) {
         if (this.isPlayerOnlyRef.current || !this.findBarOuter) return;
 
+        // 输入法组合输入 / 合成事件可能没有 key，不能在捕获阶段直接 toLowerCase。
+        const key = typeof e.key === 'string' ? e.key.toLowerCase() : '';
+        if (!key) return;
+
         const ctrlKey = e.ctrlKey || e.metaKey;
 
-        if (e.key.toLowerCase() === 'f' && ctrlKey && !e.shiftKey) {
+        if (key === 'f' && ctrlKey && !e.shiftKey) {
             this.findInput.focus();
             this.findInput.select();
             e.cancelBubble = true;

@@ -231,10 +231,12 @@ export const SkyPopover = ({
         const panel = panelRef.current;
         if (!panel || !visible) return undefined;
         const stop = event => event.stopPropagation();
-        // 只拦「按下」类事件：既挡住外层 document 的「点外部关闭」，
+        // 只拦「按下 / 松开」类事件：既挡住外层 document 的点外部关闭，
         // 又必须放行 click —— React 的合成事件监听挂在 Portal 容器上，
         // 一旦在面板上连 click 一起 stopPropagation，选项的 onClick 永远不会触发（历史踩坑）。
-        const events = ['mousedown', 'pointerdown', 'touchstart'];
+        // mouseup 也要拦：顶栏 MenuLabel 用 document mouseup 判断外部点击，
+        // 漏掉它会在按钮抬手时先卸载菜单，导致二级菜单按钮「点了没反应」。
+        const events = ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend'];
         events.forEach(name => panel.addEventListener(name, stop));
         return () => {
             events.forEach(name => panel.removeEventListener(name, stop));

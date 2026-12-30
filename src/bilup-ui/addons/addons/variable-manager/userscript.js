@@ -495,7 +495,6 @@ export default async function ({addon, console, msg}) {
         setTimeout(() => {
             filter = settings.defaultFilter();
             reload();
-            searchInput.focus();
         }, 40);
     };
 

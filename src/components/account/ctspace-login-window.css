@@ -1,0 +1,571 @@
+/* ===========================================================================
+ * 创客次元 · 登录窗口（SE 窗口体系内的两栏授权页）
+ * ---------------------------------------------------------------------------
+ * 结构：左「品牌/说明」深色栏 + 右「授权表单」卡片区。
+ * 口径与 SE 其它窗口一致：
+ *   - 中性黑白灰为主，强调色只给主按钮、Logo 底色、装饰描边（--sky-accent*）；
+ *   - 纯色块，不用渐变；圆角走 --sky-radius / --sky-radius-sm；
+ *   - 深浅色由 html[data-ui-dark] 切换。
+ * 本文件只服务创客次元登录窗口，网易云扫码弹窗仍用 netease-login-modal.css。
+ * =========================================================================== */
+
+.root {
+    display: flex;
+    height: 100%;
+    min-height: 100%;
+    background: #f1f3f5;
+    color: rgba(30, 34, 40, 0.92);
+    font-family: inherit;
+}
+
+:global(html[data-ui-dark='true']) .root {
+    background: #202329;
+    color: rgba(238, 242, 248, 0.92);
+}
+
+/* ── 左栏：品牌与说明 ─────────────────────────────────────────────────── */
+
+.brandPane {
+    position: relative;
+    flex: 0 0 42%;
+    max-width: 404px;
+    min-width: 300px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-sizing: border-box;
+    padding: 20px 26px 16px;
+    overflow: hidden;
+    background: #14161b;
+    color: #e8ecf2;
+}
+
+.ring {
+    position: absolute;
+    top: -150px;
+    right: -170px;
+    width: 470px;
+    height: 470px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.ringInner {
+    top: -60px;
+    right: -80px;
+    width: 300px;
+    height: 300px;
+    border-color: var(--sky-accent-soft, rgba(28, 134, 255, 0.14));
+}
+
+.brandTop {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 1;
+}
+
+.brandLogo {
+    display: block;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+}
+
+.brandName {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    line-height: 16px;
+}
+
+.brandSub {
+    margin-top: 2px;
+    color: rgba(232, 236, 242, 0.42);
+    font-size: 9px;
+    letter-spacing: 1.1px;
+    line-height: 12px;
+}
+
+.brandBody {
+    position: relative;
+    z-index: 1;
+    margin: 18px 0;
+}
+
+.brandTitle {
+    color: #ffffff;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0.2px;
+}
+
+.brandDesc {
+    margin-top: 12px;
+    color: rgba(232, 236, 242, 0.6);
+    font-size: 11.5px;
+    line-height: 19px;
+}
+
+.points {
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.point {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: rgba(232, 236, 242, 0.72);
+    font-size: 11.5px;
+    line-height: 17px;
+}
+
+.pointIcon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    margin-top: 1px;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    border-radius: 50%;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 9px;
+    line-height: 1;
+}
+
+.brandFooter {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 16px;
+    color: rgba(232, 236, 242, 0.4);
+    font-size: 10.5px;
+}
+
+.brandFooter a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.brandFooter a:hover {
+    color: rgba(232, 236, 242, 0.72);
+    text-decoration: underline;
+}
+
+/* ── 右栏：授权卡片 ───────────────────────────────────────────────────── */
+
+.formPane {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 20px 26px;
+    /* 单页布局：内容永远撑不满窗口，出现滚动条说明尺寸算错了，这里直接不滚 */
+    overflow: hidden;
+}
+
+:global(html[data-ui-dark='true']) .formPane {
+    border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.card {
+    width: 100%;
+    max-width: 416px;
+    box-sizing: border-box;
+    padding: 20px 22px 16px;
+    border: 1px solid rgba(127, 127, 127, 0.18);
+    border-radius: var(--sky-radius, 12px);
+    background: #ffffff;
+    box-shadow: 0 6px 20px rgba(20, 24, 30, 0.06);
+}
+
+:global(html[data-ui-dark='true']) .card {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: #2a2e36;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+
+.chip {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(127, 127, 127, 0.14);
+    color: rgba(96, 104, 114, 0.95);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    line-height: 14px;
+}
+
+
+:global(html[data-ui-dark='true']) .chip {
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(200, 208, 218, 0.85);
+}
+
+.cardTitle {
+    margin-top: 10px;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 26px;
+    letter-spacing: 0.2px;
+}
+
+.cardDesc {
+    margin-top: 6px;
+    color: rgba(110, 118, 128, 0.95);
+    font-size: 11px;
+    line-height: 17px;
+}
+
+:global(html[data-ui-dark='true']) .cardDesc {
+    color: rgba(160, 170, 182, 0.85);
+}
+
+/* 字段区：两列网格。登录态每行占满一行，注册态「用户名|邮箱」「密码|确认密码」并排，
+   验证码始终整行——这样注册模式高度与登录模式一致，窗口不需要滚动。 */
+.fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 12px;
+    row-gap: 10px;
+    margin-top: 12px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.fieldWide {
+    grid-column: 1 / -1;
+}
+
+.label {
+    color: rgba(90, 98, 108, 0.95);
+    font-size: 11px;
+}
+
+:global(html[data-ui-dark='true']) .label {
+    color: rgba(178, 188, 200, 0.85);
+}
+
+.input {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    border: 1px solid rgba(127, 127, 127, 0.26);
+    border-radius: var(--sky-radius-sm, 8px);
+    background: #ffffff;
+    color: inherit;
+    font-family: inherit;
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+:global(html[data-ui-dark='true']) .input {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+.input:focus {
+    border-color: var(--sky-accent, #1c86ff);
+    box-shadow: 0 0 0 3px var(--sky-accent-soft, rgba(28, 134, 255, 0.14));
+}
+
+.captchaRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.captchaRow .input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.captchaImageButton {
+    flex: none;
+    width: 112px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid rgba(127, 127, 127, 0.26);
+    border-radius: var(--sky-radius-sm, 8px);
+    background: #f4f6f8;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+:global(html[data-ui-dark='true']) .captchaImageButton {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+.captchaImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.captchaPlaceholder,
+.captchaError {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: rgba(120, 128, 138, 0.95);
+    font-size: 10.5px;
+}
+
+.captchaError {
+    border-radius: var(--sky-radius-sm, 8px);
+    background: rgba(220, 60, 60, 0.08);
+    color: #c0392b;
+    cursor: pointer;
+}
+
+:global(html[data-ui-dark='true']) .captchaError {
+    background: rgba(255, 90, 90, 0.12);
+    color: #ff9a9a;
+}
+
+.hint {
+    margin-top: 5px;
+    color: rgba(120, 128, 138, 0.9);
+    font-size: 10px;
+    line-height: 15px;
+}
+
+:global(html[data-ui-dark='true']) .hint {
+    color: rgba(150, 160, 172, 0.8);
+}
+
+.error {
+    margin-top: 10px;
+    padding: 7px 9px;
+    border-radius: 6px;
+    background: rgba(220, 60, 60, 0.08);
+    color: #c0392b;
+    font-size: 11px;
+    line-height: 16px;
+    word-break: break-word;
+}
+
+:global(html[data-ui-dark='true']) .error {
+    background: rgba(255, 90, 90, 0.12);
+    color: #ff9a9a;
+}
+
+.submit {
+    width: 100%;
+    height: 38px;
+    margin-top: 16px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--sky-radius-sm, 8px);
+    background: var(--sky-accent, #1c86ff);
+    color: var(--sky-text-on-accent, #ffffff);
+    font-family: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: filter 120ms ease, transform 120ms ease;
+}
+
+.submit:hover {
+    filter: brightness(1.06);
+}
+
+.submit:active {
+    transform: scale(0.99);
+}
+
+.submit:disabled {
+    opacity: 0.55;
+    cursor: default;
+    filter: none;
+}
+
+.cardFooter {
+    margin-top: 12px;
+    color: rgba(120, 128, 138, 0.95);
+    font-size: 10.5px;
+    line-height: 16px;
+    text-align: center;
+}
+
+:global(html[data-ui-dark='true']) .cardFooter {
+    color: rgba(150, 160, 172, 0.8);
+}
+
+.linkButton {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sky-accent, #1c86ff);
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    cursor: pointer;
+}
+
+.linkButton:hover {
+    text-decoration: underline;
+}
+/* 卡片内的「授权范围」列表：浅底卡片上用的深色版本，
+   左侧深色品牌栏用的 .points 是浅色文字，不能直接复用。 */
+.cardPoints {
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    border: 1px solid rgba(15, 20, 28, 0.08);
+    border-radius: 10px;
+    background-color: rgba(15, 20, 28, 0.03);
+}
+
+.cardPoint {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: rgba(24, 30, 38, 0.66);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.cardPoint::before {
+    content: '';
+    flex: none;
+    width: 5px;
+    height: 5px;
+    margin-top: 6.5px;
+    border-radius: 50%;
+    background-color: var(--sky-accent, #1c86ff);
+    opacity: 0.75;
+}
+
+:global(html[data-ui-dark='true']) .cardPoints {
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+:global(html[data-ui-dark='true']) .cardPoint {
+    color: rgba(240, 244, 250, 0.92);
+}
+
+/* 卡片中段固定高度：登录 / 确认授权两个步骤切换时卡片不跳动 */
+.cardSlot {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    min-height: 100px;
+    margin-top: 12px;
+}
+
+/* 注册步骤字段多（用户名 / 邮箱 / 密码 / 确认密码 / 验证码），中段要更高 */
+.cardSlotTall {
+    min-height: 210px;
+}
+
+/* 底部第二行链接（账号注册入口与兜底入口分开排） */
+.footerRow {
+    margin-top: 4px;
+}
+
+/* 确认授权步骤里的「当前账号」条 */
+.accountChip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid rgba(15, 20, 28, 0.1);
+    border-radius: 10px;
+    background-color: rgba(15, 20, 28, 0.03);
+}
+
+.accountAvatar {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background-color: rgba(15, 20, 28, 0.06);
+    color: rgba(24, 30, 38, 0.72);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.accountInfo {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.accountNick {
+    color: rgba(24, 30, 38, 0.9);
+    font-size: 12.5px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.accountHandle {
+    color: rgba(120, 128, 138, 0.95);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:global(html[data-ui-dark='true']) .accountChip {
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+:global(html[data-ui-dark='true']) .accountAvatar {
+    background-color: rgba(255, 255, 255, 0.09);
+    color: rgba(255, 255, 255, 0.86);
+}
+
+:global(html[data-ui-dark='true']) .accountNick {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+:global(html[data-ui-dark='true']) .accountHandle {
+    color: rgba(150, 160, 172, 0.8);
+}
+
+.footerDot {
+    color: rgba(120, 128, 138, 0.6);
+    font-size: 10.5px;
+}
+
+:global(html[data-ui-dark='true']) .footerDot {
+    color: rgba(150, 160, 172, 0.5);
+}

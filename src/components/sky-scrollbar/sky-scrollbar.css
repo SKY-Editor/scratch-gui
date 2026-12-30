@@ -1,6 +1,10 @@
 /*
  * SKYEditor 统一滚动条 —— React 组件样式
- * 与 sky-scrollbar-global.css 共用同一组 CSS 变量，保证原生皮肤与组件皮肤完全一致。
+ *
+ * 本文件不含任何"写死的外观数值"：轨道宽度、thumb 粗细、内缩、圆角、动画时长、
+ * 层级全部读 CSS 变量，变量由 sky-scrollbar.jsx 按 props 注入，
+ * 调用方在 JSX 上传什么就是什么（见 sky-scrollbar.jsx 的 buildStyle）。
+ *
  * 规范文档：docs/SKY-SCROLLBAR-SPEC.md
  */
 
@@ -31,14 +35,24 @@
     bottom: var(--sky-scrollbar-inset-y, 0px);
     right: var(--sky-scrollbar-inset-x, 6px);
     width: var(--sky-scrollbar-track-width, 10px);
-    z-index: 3;
+    /* 层级可调：组件态默认 3（容器内相对层级），窗口内 / 全局层由调用方抬高 */
+    z-index: var(--sky-scrollbar-z, 3);
     touch-action: none;
-    transition: opacity 160ms ease;
+    /* 淡入淡出时长可调 */
+    transition: opacity var(--sky-scrollbar-fade, 180ms) ease;
 }
 
-.sky-scrollbar-hidden {
+/* 显示状态由 data-shown 统一控制：
+ *   mode=always —— 内容溢出即亮
+ *   mode=hover  —— 鼠标碰到滚动容器（或拖动中）才亮
+ * 隐藏时保留占位、不接收指针事件，避免挡住内容。 */
+.sky-scrollbar[data-shown='0'] {
     opacity: 0;
     pointer-events: none;
+}
+
+.sky-scrollbar[data-shown='1'] {
+    opacity: 1;
 }
 
 .sky-scrollbar-thumb {
@@ -48,22 +62,29 @@
     transform: translateX(-50%);
     border-radius: var(--sky-scrollbar-radius, 999px);
     background-color: var(--sky-scrollbar-thumb-color, rgba(127, 127, 127, 0.38));
-    transition: var(--sky-scrollbar-transition, width 180ms ease, background-color 180ms ease);
+    transition:
+        width var(--sky-scrollbar-fade, 180ms) ease,
+        background-color var(--sky-scrollbar-fade, 180ms) ease;
     will-change: width;
 }
 
-/* 细线态命中区左右外扩 3px：视觉不变，但更容易按中 */
+/* 细线态命中区左右外扩：视觉不变，但更容易按中（外扩量随轨道与 thumb 宽度推算） */
 .sky-scrollbar-thumb::before {
     content: '';
     position: absolute;
     top: 0;
     bottom: 0;
-    left: -3px;
-    right: -3px;
+    left: calc((var(--sky-scrollbar-thumb-width, 4px) - var(--sky-scrollbar-track-width, 10px)) / 2);
+    right: calc((var(--sky-scrollbar-thumb-width, 4px) - var(--sky-scrollbar-track-width, 10px)) / 2);
 }
 
-/* 鼠标碰到滚动条：仅加深颜色（与全局原生皮肤行为一致），按下态由下方规则接管 */
+/* 指针落在条上：变粗 + 加深。
+ * 由 JS 的 data-on-bar 驱动而不是 :hover —— 条是浮层（页面级 fixed / 窗口内绝对定位），
+ * 部分层叠环境里 :hover 命不中条，指针放上去粗细就不变。
+ * 粗细取 --sky-scrollbar-thumb-width-hover，未单独传时回落到按下宽度。 */
+.sky-scrollbar[data-on-bar='1'] .sky-scrollbar-thumb:not(.sky-scrollbar-thumb-active),
 .sky-scrollbar:hover .sky-scrollbar-thumb:not(.sky-scrollbar-thumb-active) {
+    width: var(--sky-scrollbar-thumb-width-hover, var(--sky-scrollbar-thumb-width-active, 8px));
     background-color: var(--sky-scrollbar-thumb-color-hover, rgba(127, 127, 127, 0.58));
 }
 
@@ -73,15 +94,18 @@
     background-color: var(--sky-scrollbar-thumb-color-active, rgba(127, 127, 127, 0.74));
 }
 
-/* 浅色容器：由组件 light 属性切换 */
+/* 浅色容器（light 属性）：仅为兼容旧调用保留类名，视觉不再切换为黑色半透明，
+ * 一律与深色容器共用同一组中性灰变量（禁止纯黑滑块） */
 .sky-scrollbar-thumb-light {
-    background-color: var(--sky-scrollbar-thumb-color-light, rgba(0, 0, 0, 0.18));
+    background-color: var(--sky-scrollbar-thumb-color, rgba(127, 127, 127, 0.38));
 }
 
+.sky-scrollbar[data-on-bar='1'] .sky-scrollbar-thumb-light:not(.sky-scrollbar-thumb-active),
 .sky-scrollbar:hover .sky-scrollbar-thumb-light:not(.sky-scrollbar-thumb-active) {
-    background-color: var(--sky-scrollbar-thumb-color-light-hover, rgba(0, 0, 0, 0.32));
+    width: var(--sky-scrollbar-thumb-width-hover, var(--sky-scrollbar-thumb-width-active, 8px));
+    background-color: var(--sky-scrollbar-thumb-color-hover, rgba(127, 127, 127, 0.58));
 }
 
 .sky-scrollbar-thumb-light.sky-scrollbar-thumb-active {
-    background-color: var(--sky-scrollbar-thumb-color-light-active, rgba(0, 0, 0, 0.42));
+    background-color: var(--sky-scrollbar-thumb-color-active, rgba(127, 127, 127, 0.74));
 }

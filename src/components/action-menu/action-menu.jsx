@@ -40,7 +40,10 @@ class ActionMenu extends React.Component {
         //  which should be refactored.
         return newState.isOpen !== this.state.isOpen ||
             newState.forceHide !== this.state.forceHide ||
-            newProps.title !== this.props.title;
+            newProps.title !== this.props.title ||
+            // SKY: 3D 项目会在运行中给菜单追加「新建 3D 角色」，
+            // 只比 title 会让后加上的按钮永远不出现
+            (newProps.moreButtons || []).length !== (this.props.moreButtons || []).length;
     }
     componentWillUnmount () {
         this.buttonRef.removeEventListener('touchstart', this.handleTouchStart);

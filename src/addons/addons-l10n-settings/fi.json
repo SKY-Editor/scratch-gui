@@ -407,5 +407,17 @@
     "hide-stage/@name": "Piilota esiintymislava ja hahmoruutu",
     "editor-stepping/@description": "Lisää värillisen korostuksen lohkoihin, joita parhaillaan suoritetaan projektissa.",
     "editor-stepping/@name": "Parhaillaan suoritettavien lohkojen reunus",
-    "editor-stepping/@settings-name-highlight-color": "Korostusväri"
+    "editor-stepping/@settings-name-highlight-color": "Korostusväri",
+    "tw-disable-cloud-variables/@description": "Poistaa pilvimuuttujat käytöstä oletuksena. Voit ottaa ne uudelleen käyttöön valikosta ”Muokkaa > Ota pilvimuuttujat käyttöön”.",
+    "tw-disable-cloud-variables/@name": "Poista pilvimuuttujat käytöstä",
+    "tw-disable-compiler/@description": "Poistaa kääntäjän käytöstä skriptieditorissa oletuksena. Voit ottaa sen uudelleen käyttöön valikkorivin ”Lisäasetukset”-painikkeesta.",
+    "tw-disable-compiler/@name": "Poista kääntäjä käytöstä editorissa",
+    "tw-disable-vibration/@description": "Estää värinän ja peliohjainlaajennuksen aiheuttaman värinän.",
+    "tw-disable-vibration/@name": "Poista värinä käytöstä",
+    "tw-remove-backpack/@description": "Poistaa repputoiminnon editorista.",
+    "tw-remove-backpack/@name": "Piilota reppu",
+    "tw-remove-feedback/@description": "Poistaa palautepainikkeen valikkoriviltä.",
+    "tw-remove-feedback/@name": "Poista palautepainike",
+    "tw-straighten-comments/@description": "Pakottaa lohkokommentit liittymään lohkoonsa aina suoralla vaakaviivalla vinon viivan sijaan.",
+    "tw-straighten-comments/@name": "Pidä lohkokommentit suorina"
 }

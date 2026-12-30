@@ -35,10 +35,12 @@
 .sky-window-body [class*="library_library-scroll-grid_"],
 .sky-window-body [class*="library_library-scroll-grid_"][class*="library_withFilterBar_"] {
     display: grid;
-    /* 列数由 JS 依据窗口宽度实时写入 CSS 变量 --sky-cols（默认 3）：普通窗口 3 列、
-       全屏 6 列、中间 4/5 列自动排列，见 library.jsx 的 ResizeObserver 逻辑。 */
-    grid-template-columns: repeat(var(--sky-cols, 3), minmax(0, 1fr));
-    gap: 1rem;
+    /* 纯 CSS 自适应列数：固定 240px 卡片轨道 + auto-fill，窗口缩放时浏览器直接重排，
+       不再经过 React/ResizeObserver 整网格重建，因此缩放即时、连贯、不重新播放入场动画。
+       默认 1000px 窗口内容区排 3 列，最大化排 5 列，卡片始终为 240×260 不变形。 */
+    grid-template-columns: repeat(auto-fill, 240px);
+    justify-content: center;
+    gap: 14px;
     /* 顶部加大留白：避免第一行卡片紧贴标题栏下沿，解决“标题位置被卡片占”的观感 */
     padding: 1.5rem 0.75rem 0.75rem;
     align-content: flex-start;
@@ -252,9 +254,10 @@
     position: relative;
     z-index: 2;
 }
-/* 「安装 / 删除」主按钮：主题蓝底白字（已安装时为错误红底），左右撑满。
-   hover 只做颜色/亮度变化，不使用 transform 缩放——缩放与卡片 content-visibility
-   组合会在鼠标进入按钮瞬间触发重绘跳过，表现为按钮“消失”。 */
+/* 「安装 / 删除」主按钮：中性实底（浅灰面层 + 正文色字），已安装时为错误红底。
+   下方窗口化重制层（.sky-library-card …enable-button）有同选择器的后续覆盖，
+   这里只作为兜底基线。hover 只做颜色/亮度变化，不使用 transform 缩放——缩放与卡片
+   content-visibility 组合会在鼠标进入按钮瞬间触发重绘跳过，表现为按钮“消失”。 */
 .sky-window-body :global(.sky-library-card) [class*="sky-library-enable-button"] {
     flex: 1;
     height: 2rem;
@@ -262,8 +265,8 @@
     padding: 0 0.75rem;
     border: none;
     border-radius: var(--sky-radius-sm);
-    background: $motion-primary;
-    color: #ffffff;
+    background: var(--sky-accent, #4c97ff);
+    color: var(--sky-text-on-accent, #ffffff);
     font-size: 0.8125rem;
     font-weight: 600;
     cursor: pointer;
@@ -476,15 +479,19 @@
 }
 .win11-titlebar-actions .sky-extension-fav-button-active,
 .win11-titlebar-actions .sky-extension-fav-button-active:hover {
-    background: $motion-primary;
+    background: var(--sky-accent, $motion-primary);
     opacity: 1;
 }
 .win11-titlebar-actions .sky-extension-fav-button img {
     width: 0.9375rem;
     height: 0.9375rem;
-    /* 标题栏按钮底色为半透明白/主题蓝，把彩色星 SVG 统一转为纯白星 */
+    /* 标题栏按钮底色为半透明白/主题色，把彩色星 SVG 统一转为纯白星 */
     filter: brightness(0) invert(1);
     opacity: 0.85;
+}
+/* 浅色主题色标题栏（粉 / 青 / 浅蓝）用近黑星，避免白星压在浅底上看不见 */
+.win11-titlebar[data-sky-titlebar-tone='light'] .sky-extension-fav-button img {
+    filter: brightness(0) opacity(0.72);
 }
 .win11-titlebar-actions .sky-extension-fav-count {
     position: absolute;
@@ -1165,42 +1172,49 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── 设计令牌（深色为基线，浅色覆盖） ──────────────────────────────────── */
+/* 2026-12-12 · SKY Mods 三页统一：色阶对齐「插件」窗口（settings.css 的 --ad-*）
+   与「设置」窗口（settings-menu.css 的 --sk-*）。临时规矩：深色左侧栏统一 #232428
+   （蓝灰），右侧内容区统一 #111111（由 mods-window.css 的 .window 提供）；
+   浅色左侧栏 #f7f8fa、内容区 #ffffff。 */
 .sky-window-body {
-    --skyx-line: rgba(255, 255, 255, 0.07);
-    --skyx-line-2: rgba(255, 255, 255, 0.13);
-    --skyx-sidebar-bg: rgba(0, 0, 0, 0.14);
-    --skyx-item-fg: rgba(255, 255, 255, 0.66);
-    --skyx-item-hover-bg: rgba(255, 255, 255, 0.06);
+    --skyx-line: rgba(255, 255, 255, 0.10);
+    --skyx-line-2: rgba(255, 255, 255, 0.20);
+    --skyx-sidebar-bg: #232428;
+    --skyx-item-fg: rgba(255, 255, 255, 0.78);
+    --skyx-item-hover-bg: rgba(255, 255, 255, 0.08);
+    /* 选中态纯中性：浅灰面层 + 中性指示条，不用强调色（避免整片泛蓝） */
     --skyx-item-active-bg: rgba(255, 255, 255, 0.10);
-    --skyx-text: rgba(255, 255, 255, 0.94);
-    --skyx-text-2: rgba(255, 255, 255, 0.60);
-    --skyx-text-3: rgba(255, 255, 255, 0.38);
-    --skyx-field-bg: rgba(255, 255, 255, 0.06);
+    --skyx-item-active-bar: rgba(255, 255, 255, 0.62);
+    --skyx-text: rgba(255, 255, 255, 0.95);
+    --skyx-text-2: rgba(255, 255, 255, 0.78);
+    --skyx-text-3: rgba(255, 255, 255, 0.52);
+    --skyx-field-bg: rgba(255, 255, 255, 0.055);
     --skyx-field-bg-hover: rgba(255, 255, 255, 0.10);
-    --skyx-card-bg: rgba(255, 255, 255, 0.045);
-    --skyx-card-bg-hover: rgba(255, 255, 255, 0.075);
-    --skyx-card-border: rgba(255, 255, 255, 0.07);
+    --skyx-card-bg: rgba(255, 255, 255, 0.055);
+    --skyx-card-bg-hover: rgba(255, 255, 255, 0.085);
+    --skyx-card-border: rgba(255, 255, 255, 0.10);
     --skyx-card-border-hover: rgba(255, 255, 255, 0.20);
     --skyx-card-shadow: none;
     --skyx-card-shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.42);
-    --skyx-thumb-bg: rgba(255, 255, 255, 0.05);
-    --skyx-badge-bg: rgba(255, 255, 255, 0.10);
-    --skyx-badge-fg: rgba(255, 255, 255, 0.72);
-    --skyx-star-bg: rgba(255, 255, 255, 0.06);
+    --skyx-thumb-bg: rgba(255, 255, 255, 0.055);
+    --skyx-badge-bg: rgba(255, 255, 255, 0.12);
+    --skyx-badge-fg: rgba(255, 255, 255, 0.78);
+    --skyx-star-bg: rgba(255, 255, 255, 0.055);
 }
 
 .sky-window-body.sky-window-body-light {
-    --skyx-line: rgba(0, 0, 0, 0.07);
-    --skyx-line-2: rgba(0, 0, 0, 0.12);
-    --skyx-sidebar-bg: rgba(0, 0, 0, 0.022);
-    --skyx-item-fg: #5A6478;
-    --skyx-item-hover-bg: rgba(0, 0, 0, 0.05);
-    --skyx-item-active-bg: rgba(0, 0, 0, 0.075);
-    --skyx-text: #1F2430;
-    --skyx-text-2: #5A6478;
-    --skyx-text-3: rgba(0, 0, 0, 0.40);
-    --skyx-field-bg: rgba(0, 0, 0, 0.045);
-    --skyx-field-bg-hover: rgba(0, 0, 0, 0.07);
+    --skyx-line: rgba(0, 0, 0, 0.08);
+    --skyx-line-2: rgba(0, 0, 0, 0.16);
+    --skyx-sidebar-bg: #f7f8fa;
+    --skyx-item-fg: rgba(0, 0, 0, 0.62);
+    --skyx-item-hover-bg: rgba(0, 0, 0, 0.055);
+    --skyx-item-active-bg: rgba(0, 0, 0, 0.065);
+    --skyx-item-active-bar: rgba(0, 0, 0, 0.34);
+    --skyx-text: rgba(0, 0, 0, 0.88);
+    --skyx-text-2: rgba(0, 0, 0, 0.62);
+    --skyx-text-3: rgba(0, 0, 0, 0.42);
+    --skyx-field-bg: rgba(0, 0, 0, 0.028);
+    --skyx-field-bg-hover: rgba(0, 0, 0, 0.055);
     --skyx-card-bg: #FFFFFF;
     --skyx-card-bg-hover: #FFFFFF;
     --skyx-card-border: rgba(0, 0, 0, 0.08);
@@ -1209,16 +1223,16 @@
     --skyx-card-shadow-hover: 0 10px 26px rgba(0, 0, 0, 0.12);
     --skyx-thumb-bg: rgba(0, 0, 0, 0.035);
     --skyx-badge-bg: rgba(0, 0, 0, 0.06);
-    --skyx-badge-fg: #5A6478;
+    --skyx-badge-fg: rgba(0, 0, 0, 0.62);
     --skyx-star-bg: rgba(0, 0, 0, 0.04);
 }
 
-/* ── 左侧栏：半透明叠层 + 细分隔线 ────────────────────────────────────── */
+/* ── 左侧栏：与设置窗口 .window-sidebar-wrap 同宽同底（200px / 实色底板） ── */
 .sky-window-body [class*="library_filter-bar_"],
 .sky-window-body.sky-window-body-light [class*="library_filter-bar_"] {
-    width: 208px;
-    min-width: 208px;
-    padding: 14px 0 16px;
+    width: 200px;
+    min-width: 200px;
+    padding: 10px 0 14px;
     box-sizing: border-box;
     background-color: var(--skyx-sidebar-bg);
     border-right: 1px solid var(--skyx-line);
@@ -1231,31 +1245,32 @@
     min-height: 0;
 }
 
-/* ── 侧栏搜索框：34px 胶囊输入，聚焦时主题色焦点环 ────────────────────── */
+/* ── 侧栏搜索框：30px 发丝线输入框，边距与导航条目同一条竖线（左右各 10px） ── */
 .sky-window-body :global(.sky-extension-filter),
 .sky-window-body.sky-window-body-light :global(.sky-extension-filter) {
-    width: calc(100% - 24px);
-    height: 34px;
-    flex: 0 0 34px;
-    margin: 0 12px 14px;
+    width: calc(100% - 20px);
+    height: 30px;
+    flex: 0 0 30px;
+    margin: 0 10px 14px;
     box-sizing: border-box;
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--skyx-field-bg);
-    border: 1px solid transparent;
+    border: 1px solid var(--skyx-line);
     box-shadow: none;
     transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .sky-window-body :global(.sky-extension-filter):hover,
 .sky-window-body.sky-window-body-light :global(.sky-extension-filter):hover {
     background: var(--skyx-field-bg-hover);
-    border-color: transparent;
+    border-color: var(--skyx-line-2);
     box-shadow: none;
 }
+/* 聚焦只加一圈中性面层焦点环，不引入强调色 */
 .sky-window-body :global(.sky-extension-filter):focus-within,
 .sky-window-body.sky-window-body-light :global(.sky-extension-filter):focus-within {
-    background: var(--skyx-field-bg-hover);
-    border-color: color-mix(in srgb, var(--motion-primary) 62%, transparent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--motion-primary) 16%, transparent);
+    background: var(--skyx-card-bg);
+    border-color: var(--skyx-line-2);
+    box-shadow: 0 0 0 3px var(--skyx-item-active-bg);
 }
 .sky-window-body :global(.sky-extension-filter) [class*="library_filter-input_"],
 .sky-window-body.sky-window-body-light :global(.sky-extension-filter) [class*="library_filter-input_"] {
@@ -1299,32 +1314,36 @@
 }
 
 /* ── 侧栏导航项（我的 / 自定义扩展库 / 所有 / 标签 / 实验性） ─────────────
-   统一 32px 高、8px 圆角、2px 行距；未选中中性灰、hover 微亮、选中亮底+加粗 */
+   与设置窗口 .window-tab 逐项对齐：34px 高、10px 圆角、1px 行距、
+   左右各 10px 外边距、14px 字号、选中态 = 强调色淡底 + 左侧 3px 强调色指示条 */
 .sky-window-body :global(.sky-tag-button),
 .sky-window-body.sky-window-body-light :global(.sky-tag-button),
 .sky-window-body :global(.sky-extension-my-button),
 .sky-window-body.sky-window-body-light :global(.sky-extension-my-button),
 .sky-window-body :global(.sky-extension-experimental-button),
 .sky-window-body.sky-window-body-light :global(.sky-extension-experimental-button) {
+    position: relative !important;
     display: flex !important;
-    flex: 0 0 32px !important;
+    flex: 0 0 auto !important;
     align-items: center !important;
     justify-content: flex-start !important;
+    gap: 10px !important;
     width: calc(100% - 20px) !important;
-    height: 32px !important;
-    padding: 0 10px !important;
+    min-height: 34px !important;
+    height: auto !important;
+    padding: 7px 10px !important;
     margin: 1px 10px !important;
     box-sizing: border-box !important;
     border: none !important;
-    border-radius: 8px !important;
+    border-radius: 10px !important;
     background: transparent !important;
     color: var(--skyx-item-fg) !important;
-    font-size: 13px !important;
-    font-weight: 500 !important;
-    line-height: 1 !important;
+    font-size: 14px !important;
+    font-weight: 400 !important;
+    line-height: 20px !important;
     text-align: left !important;
     white-space: nowrap !important;
-    cursor: pointer !important;
+    cursor: default !important;
     transition: background 0.14s ease, color 0.14s ease !important;
 }
 .sky-window-body :global(.sky-tag-button):hover,
@@ -1352,6 +1371,123 @@
     color: var(--skyx-text) !important;
     font-weight: 600 !important;
 }
+/* 选中态左侧指示条：尺寸同设置窗口 .window-tab-active::before，颜色走中性 */
+.sky-window-body :global(.sky-tag-button-active)::before,
+.sky-window-body :global(.sky-extension-my-button-active)::before,
+.sky-window-body :global(.sky-extension-experimental-button-active)::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 3px;
+    height: 16px;
+    margin-top: -8px;
+    border-radius: 0 3px 3px 0;
+    background: var(--skyx-item-active-bar);
+}
+/* 侧栏图标：统一 16px，深色模式保持白色，浅色模式转深（口径同设置窗口 .window-tab-icon） */
+.sky-window-body :global(.sky-nav-icon) {
+    flex: 0 0 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0 !important;
+    opacity: 0.78;
+    transition: opacity 0.14s ease;
+}
+.sky-window-body.sky-window-body-light :global(.sky-nav-icon) {
+    filter: brightness(0) opacity(0.72);
+}
+.sky-window-body :global(.sky-tag-button):hover :global(.sky-nav-icon),
+.sky-window-body :global(.sky-extension-my-button):hover :global(.sky-nav-icon),
+.sky-window-body :global(.sky-extension-experimental-button):hover :global(.sky-nav-icon),
+.sky-window-body :global(.sky-tag-button-active) :global(.sky-nav-icon),
+.sky-window-body :global(.sky-extension-my-button-active) :global(.sky-nav-icon),
+.sky-window-body :global(.sky-extension-experimental-button-active) :global(.sky-nav-icon) {
+    opacity: 1;
+}
+/* ── 「制作扩展」主按钮（位于「我的」正上方，主题色） ─────────────────────
+   结构与侧栏导航项对齐（34px 高、10px 圆角、左右 10px 外边距、14px 字号），
+   但使用主题色纯色底 + 白字白加号图标，作为扩展制作器的入口按钮。
+   图标用独立类名，避免浅色模式下被 .sky-nav-icon 的滤镜染黑。 */
+.sky-window-body :global(.sky-extension-create-button),
+.sky-window-body.sky-window-body-light :global(.sky-extension-create-button) {
+    position: relative !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    width: calc(100% - 20px) !important;
+    min-height: 34px !important;
+    height: auto !important;
+    padding: 7px 10px !important;
+    margin: 1px 10px 5px !important;
+    box-sizing: border-box !important;
+    border: none !important;
+    border-radius: 10px !important;
+    background: var(--sky-accent, #4083fb) !important;
+    color: var(--sky-text-on-accent, #ffffff) !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    line-height: 20px !important;
+    text-align: left !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+    transition: filter 0.14s ease !important;
+}
+.sky-window-body :global(.sky-extension-create-button):hover,
+.sky-window-body.sky-window-body-light :global(.sky-extension-create-button):hover {
+    filter: brightness(1.08);
+}
+.sky-window-body :global(.sky-extension-create-button):active,
+.sky-window-body.sky-window-body-light :global(.sky-extension-create-button):active {
+    filter: brightness(0.94);
+}
+.sky-window-body :global(.sky-extension-create-button):focus-visible,
+.sky-window-body.sky-window-body-light :global(.sky-extension-create-button):focus-visible {
+    outline: 2px solid var(--sky-accent, #4083fb);
+    outline-offset: 2px;
+}
+.sky-window-body :global(.sky-extension-create-icon) {
+    flex: 0 0 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0 !important;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+/* 来源标签（常规 / 自定义 分组里的各家扩展库）：左侧 16px 图标位正中放一枚 7px 品牌色圆点，
+   与「我的 / 自定义扩展库 / 所有 / 实验性」的图标列共用同一条竖线，文字左边距 36px 一致。
+   色值由 JSX 以 --sky-tag-color 传入（SOURCE_COLORS，品牌色原样保留）。 */
+.sky-window-body :global(.sky-tag-button)::after {
+    content: '';
+    position: absolute;
+    left: 14.5px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin-top: -3.5px;
+    border-radius: 50%;
+    background: var(--sky-tag-color, #8a8a8a);
+    opacity: 0.95;
+    pointer-events: none;
+}
+/* 带圆点的标签项：给 16px 图标位让出位置（10px 内边距 + 16px 图标位 + 10px 间距） */
+.sky-window-body :global(.sky-tag-button),
+.sky-window-body.sky-window-body-light :global(.sky-tag-button) {
+    padding-left: 36px !important;
+}
+/* 「所有」用图标不用圆点：回到普通内边距，图标走 10px 起始的同一条竖线 */
+.sky-window-body :global(.sky-tag-button-all),
+.sky-window-body.sky-window-body-light :global(.sky-tag-button-all) {
+    padding-left: 10px !important;
+}
+.sky-window-body :global(.sky-tag-button-all)::after {
+    content: none;
+}
 /* 自定义库名过长时单行省略 */
 .sky-window-body :global(.sky-tag-button-custom-source),
 .sky-window-body.sky-window-body-light :global(.sky-tag-button-custom-source) {
@@ -1377,17 +1513,21 @@
     text-align: center;
 }
 
-/* ── 侧栏分组标题：11px 大写感小标签 ──────────────────────────────────── */
+/* ── 侧栏分组标题：对齐设置窗口 .window-category ────────────────────────
+   11px / 600 / 0.06em、左右 10px 外边距、上下 4px 内边距、6px 圆角、
+   左侧 10px 宽 ▼ caret（收起转 -90° 朝右） */
 .sky-window-body :global(.sky-extension-group-header),
 .sky-window-body.sky-window-body-light :global(.sky-extension-group-header) {
     display: flex !important;
     align-items: center !important;
-    gap: 6px !important;
-    width: 100% !important;
+    gap: 8px !important;
+    width: calc(100% - 20px) !important;
     flex: 0 0 auto !important;
-    padding: 16px 20px 6px !important;
+    margin: 10px 10px 2px !important;
+    padding: 4px 6px !important;
     box-sizing: border-box !important;
     border: none !important;
+    border-radius: 6px !important;
     background: transparent !important;
     color: var(--skyx-text-3) !important;
     font: inherit !important;
@@ -1396,7 +1536,7 @@
     letter-spacing: 0.06em !important;
     text-align: left !important;
     white-space: nowrap !important;
-    cursor: pointer !important;
+    cursor: default !important;
     transition: color 0.14s ease !important;
 }
 .sky-window-body :global(.sky-extension-group-header):hover { color: var(--skyx-text-2) !important; }
@@ -1410,7 +1550,7 @@
     width: 10px !important;
     flex-shrink: 0 !important;
     text-align: center !important;
-    font-size: 7px !important;
+    font-size: 8px !important;
     color: inherit !important;
     opacity: 0.8 !important;
     transform: rotate(-90deg);
@@ -1547,14 +1687,18 @@
     gap: 10px;
     font-size: 10.5px;
 }
+/* 文档/示例链接：不用强调色，靠下划线表明可点，颜色走正文色阶 */
 .sky-window-body :global(.sky-library-card) [class*="sky-card-links"] a {
-    color: var(--motion-primary) !important;
-    text-decoration: none;
-    transition: opacity 0.12s ease;
+    color: var(--skyx-text-2) !important;
+    text-decoration: underline;
+    text-decoration-color: var(--skyx-line-2);
+    text-underline-offset: 2px;
+    transition: color 0.12s ease, text-decoration-color 0.12s ease;
 }
 .sky-window-body :global(.sky-library-card) [class*="sky-card-links"] a:hover {
-    text-decoration: underline;
-    opacity: 0.85;
+    color: var(--skyx-text);
+    text-decoration-color: var(--skyx-text-3);
+    opacity: 1;
 }
 
 /* 底部操作区 */
@@ -1571,6 +1715,7 @@
     position: relative;
     z-index: 2;
 }
+/* 安装按钮：恢复主题强调色实底 + 反白字（主操作按钮保留强调色） */
 .sky-window-body :global(.sky-library-card) [class*="sky-library-enable-button"] {
     flex: 1;
     height: 30px;
@@ -1578,8 +1723,8 @@
     padding: 0 10px;
     border: none;
     border-radius: 8px;
-    background: var(--motion-primary);
-    color: #FFFFFF;
+    background: var(--sky-accent, #1c86ff);
+    color: var(--sky-text-on-accent, #FFFFFF);
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.01em;
@@ -1724,14 +1869,14 @@
     border-color: var(--skyx-card-border-hover);
     color: var(--skyx-text);
 }
-/* 表单展开时按钮转为「取消」：主题色淡底提示当前模式 */
+/* 表单展开时按钮转为「取消」：中性面层提示当前模式 */
 .sky-window-body :global(.sky-extension-source-add-open),
 .sky-window-body :global(.sky-extension-source-add-open):hover,
 .sky-window-body.sky-window-body-light :global(.sky-extension-source-add-open),
 .sky-window-body.sky-window-body-light :global(.sky-extension-source-add-open):hover {
-    background: color-mix(in srgb, var(--motion-primary) 14%, transparent);
-    border-color: color-mix(in srgb, var(--motion-primary) 40%, transparent);
-    color: var(--motion-primary);
+    background: var(--skyx-item-active-bg);
+    border-color: var(--skyx-line-2);
+    color: var(--skyx-text);
 }
 
 /* 添加表单 */
@@ -1769,8 +1914,8 @@
 }
 .sky-window-body :global(.sky-extension-source-input):focus,
 .sky-window-body.sky-window-body-light :global(.sky-extension-source-input):focus {
-    border-color: color-mix(in srgb, var(--motion-primary) 62%, transparent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--motion-primary) 16%, transparent);
+    border-color: var(--skyx-line-2);
+    box-shadow: 0 0 0 3px var(--skyx-item-active-bg);
 }
 .sky-window-body :global(.sky-extension-source-form-footer) {
     display: flex;
@@ -1792,8 +1937,9 @@
     box-sizing: border-box;
     border: none;
     border-radius: 8px;
-    background: var(--motion-primary);
-    color: #FFFFFF;
+    /* 主操作「添加」：恢复主题强调色实底 + 反白字 */
+    background: var(--sky-accent, #1c86ff);
+    color: var(--sky-text-on-accent, #FFFFFF);
     font: inherit;
     font-size: 12px;
     font-weight: 600;
@@ -1877,8 +2023,8 @@
     padding: 0 7px;
     box-sizing: border-box;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--motion-primary) 14%, transparent);
-    color: color-mix(in srgb, var(--motion-primary) 88%, var(--skyx-text));
+    background: var(--skyx-badge-bg);
+    color: var(--skyx-badge-fg);
     font-size: 10.5px;
     font-weight: 600;
     line-height: 18px;
@@ -2189,7 +2335,7 @@
 }
 .sky-window-body :global(.sky-extension-sort-trigger):focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px rgba(76, 151, 255, 0.22);
+    box-shadow: 0 0 0 3px var(--skyx-item-active-bg);
 }
 .sky-window-body :global(.sky-extension-sort-trigger-open) {
     border-color: var(--skyx-line-2);
@@ -2304,7 +2450,7 @@
 }
 .sky-window-body :global(.sky-extension-sort-seg-btn):focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px rgba(76, 151, 255, 0.28);
+    box-shadow: 0 0 0 2px var(--skyx-item-active-bg);
 }
 .sky-window-body :global(.sky-extension-sort-seg-btn-active),
 .sky-window-body :global(.sky-extension-sort-seg-btn-active):hover {
@@ -2618,4 +2764,147 @@
     background: var(--skyx-item-hover-bg);
     border-color: var(--skyx-line-2);
     opacity: 1;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * 【v6】SKY Mods 三页统一皮肤（2026-12-12 · 第三轮）
+ * ---------------------------------------------------------------------------
+ * 本轮口径（用户临时规矩）：
+ *   左侧栏统一 #232428（蓝灰）、右侧内容区统一 #111111，顶栏与左侧栏同色；
+ *   选中态只靠「浅面层 + 加粗」表达，不再画左侧竖条；
+ *   三页左侧栏条目等宽（永远预留滚动条槽）；扩展库页补页头 / 排序 / 骨架屏。
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 左侧栏容器：与设置窗口同宽同距；scrollbar-gutter 保证有/无滚动条时条目等宽
+   （列表长的页面不再比别的页面窄 10px） */
+.sky-window-body [class*="library_filter-bar_"],
+.sky-window-body.sky-window-body-light [class*="library_filter-bar_"] {
+    padding: 10px 0 14px !important;
+    scrollbar-gutter: stable;
+}
+
+/* ② 选中态：去掉左侧 3px 竖条 */
+.sky-window-body :global(.sky-tag-button-active)::before,
+.sky-window-body :global(.sky-extension-my-button-active)::before,
+.sky-window-body :global(.sky-extension-experimental-button-active)::before {
+    content: none !important;
+}
+
+/* ③ 内容区：网格自身一律透明，只让窗口底色 #111 透出来；
+   内边距与页头左右 18px 对齐，底部留 20px 呼吸 */
+.sky-window-body :global(.sky-extension-grid-area),
+.sky-window-body [class*="library_library-scroll-grid_"] {
+    background: transparent !important;
+}
+.sky-window-body [class*="library_library-scroll-grid_"] {
+    padding: 12px 18px 20px !important;
+    scrollbar-gutter: stable;
+}
+
+/* ④ 页头：底部发丝线改纯色（去掉两端渐隐的渐变，符合纯色优先口径）；
+   图标统一中性灰，主列表用四宫格图标、收藏用星形图标 */
+.sky-window-body :global(.sky-extension-pagehead)::after {
+    background: var(--skyx-line) !important;
+    opacity: 1 !important;
+}
+.sky-window-body :global(.sky-extension-pagehead-icon) {
+    background-color: var(--skyx-text-3) !important;
+    opacity: 0.8 !important;
+}
+.sky-window-body :global(.sky-extension-pagehead-icon-library) {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 3.5h6.6v6.6H3.5zm10.4 0h6.6v6.6H13.9zM3.5 13.9h6.6v6.6H3.5zm10.4 0h6.6v6.6H13.9z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 3.5h6.6v6.6H3.5zm10.4 0h6.6v6.6H13.9zM3.5 13.9h6.6v6.6H3.5zm10.4 0h6.6v6.6H13.9z'/%3E%3C/svg%3E");
+}
+
+/* ⑤ 排序浮层：去掉半透明高光渐变，改成纯色面 + 发丝描边 */
+.sky-window-body :global(.sky-extension-sort-panel) {
+    background-image: none !important;
+}
+.sky-window-body :global(.sky-extension-sort-trigger-open) {
+    border-color: var(--skyx-line) !important;
+}
+
+/* ⑥ 骨架屏：数据未就绪时按当前列数铺占位卡，数据到达就地替换，
+   不再出现「三点 loading → 3 列 → 4 列」的整块跳变 */
+.sky-window-body :global(.sky-mod-skeleton) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: start;
+    width: 100%;
+    /* 与真实卡片保持同一固定尺寸：Grid 轨道在 intrinsic 行高阶段拿不到百分比宽度的
+       解析值，仅靠 aspect-ratio 会让行高算错、骨架卡纵向重叠；写死 260px 后行列稳定。 */
+    height: 260px;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: 12 / 13;
+    padding: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--skyx-card-border);
+    border-radius: 14px;
+    background: var(--skyx-card-bg);
+    overflow: hidden;
+    animation: sky-mod-skeleton-pulse 1.3s ease-in-out infinite;
+}
+.sky-window-body :global(.sky-mod-skeleton-thumb) {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 1;
+    border-radius: 13px 13px 0 0;
+    background: var(--skyx-thumb-bg);
+}
+.sky-window-body :global(.sky-mod-skeleton-line) {
+    flex: 0 0 auto;
+    width: auto;
+    height: 8px;
+    margin: 8px 14px 0;
+    border-radius: 4px;
+    background: var(--skyx-thumb-bg);
+}
+.sky-window-body :global(.sky-mod-skeleton-line-title) {
+    width: 46%;
+    height: 10px;
+    margin-top: 12px;
+}
+.sky-window-body :global(.sky-mod-skeleton-line-short) {
+    width: 34%;
+    height: 7px;
+    margin-top: 8px;
+}
+.sky-window-body :global(.sky-mod-skeleton-btn) {
+    flex: 0 0 auto;
+    width: auto;
+    height: 30px;
+    margin: auto 14px 10px;
+    border-radius: 8px;
+    background: var(--skyx-thumb-bg);
+}
+@keyframes sky-mod-skeleton-pulse {
+    0%, 100% { opacity: 0.62; }
+    50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sky-window-body :global(.sky-mod-skeleton) {
+        animation: none;
+    }
+}
+
+/* ⑦ 卡片：缩略图托盘与图标占比微调，滚动时不做透明度动画（避免整行闪动） */
+.sky-window-body :global(.sky-library-card) [class*="library-item-image"] {
+    opacity: 1;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ⑧ 分批加载（v7）——首屏 60 个，滚到底自动再铺 60 个
+   网格是 N 列，提示条跨全部列，只做一行轻文字，不抢卡片注意力
+   ═══════════════════════════════════════════════════════════════════════════ */
+.sky-window-body :global(.sky-batch-more) {
+    grid-column: 1 / -1;
+    padding: 2px 0 6px;
+    color: var(--skyx-text-3);
+    font-size: 12px;
+    letter-spacing: 0.2px;
+    text-align: center;
+    user-select: none;
 }

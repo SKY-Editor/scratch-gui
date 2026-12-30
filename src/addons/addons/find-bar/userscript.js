@@ -189,9 +189,15 @@ export default async function ({ addon, msg, console }) {
     eventKeyDown(e) {
       if (addon.self.disabled || !this.findBarOuter) return;
 
+      // SKYEditor：输入法组合输入、合成事件或部分窗口环境下，keydown 的 key 可能
+      // 是 undefined。这里是 document 捕获阶段，直接 toLowerCase 会抛 TypeError，
+      // 被全局崩溃捕获后弹出蓝屏（曾出现在 Agent 页面编辑 API 输入时）。
+      const key = typeof e.key === "string" ? e.key.toLowerCase() : "";
+      if (!key) return;
+
       let ctrlKey = e.ctrlKey || e.metaKey;
 
-      if (e.key.toLowerCase() === "f" && ctrlKey && !e.shiftKey) {
+      if (key === "f" && ctrlKey && !e.shiftKey) {
         // Ctrl + F (Override default Ctrl+F find)
         // SKYEditor：搜索栏不在独立搜索窗口内（仍被藏在侧边栏）时，
         // 改由 gui 打开独立搜索窗口，而不是聚焦一个不可见的输入框。

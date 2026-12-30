@@ -68,28 +68,15 @@ const UI_THEME_REGISTRY = [
         attribute: 'sky-editor',
         namespace: 'sky-editor-theme',
         accent: 'sky-editor',
-        gui: 'light',
+        gui: 'dark',
         inheritsBase: true,
         variables: {
-            light: {
-                '--sky-theme-surface': 'rgba(28, 134, 255, 0.05)',
-                '--sky-theme-border': 'rgba(28, 134, 255, 0.25)',
-                '--sky-accent': '#1c86ff',
-                '--sky-accent-strong': '#0f6ce0',
-                '--sky-accent-soft': 'rgba(28, 134, 255, 0.12)',
-                '--sky-text-on-accent': '#ffffff'
-                // 顶栏底色严禁在此写死：必须跟随主题色（accent），
-                // 由 applyGuiColors 下发的 --menu-bar-background 决定。
-                // （历史问题：此处曾写死 '#4083FB'，导致切换主题色时顶栏恒为蓝色）
-            },
-            dark: {
-                '--sky-theme-surface': 'rgba(28, 134, 255, 0.14)',
-                '--sky-theme-border': 'rgba(28, 134, 255, 0.45)',
-                '--sky-accent': '#3a9bff',
-                '--sky-accent-strong': '#1c86ff',
-                '--sky-accent-soft': 'rgba(58, 155, 255, 0.20)',
-                '--sky-text-on-accent': '#ffffff'
-            }
+            // 主色令牌不在这里写死：由 lib/themes/guiHelpers.js 的
+            // applyGuiColors(theme) 按当前 accent（--looks-secondary）实时派生，
+            // 这样切换任意主题色时，所有使用 --sky-accent* 的 SE 按钮/组件都会同步。
+            // 顶栏底色同样由 applyGuiColors 下发的 --menu-bar-background 决定。
+            light: {},
+            dark: {}
         },
         shells: ['sky-editor'],
         parts: [

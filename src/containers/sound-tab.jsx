@@ -41,6 +41,7 @@ import {
 
 import {setRestore} from '../reducers/restore-deletion';
 import {showStandardAlert, closeAlertWithId} from '../reducers/alerts';
+import {openSkyMods} from '../lib/sky-mods.js';
 
 class SoundTab extends React.Component {
     constructor (props) {
@@ -68,6 +69,27 @@ class SoundTab extends React.Component {
         };
     }
 
+    componentDidMount () {
+        this.applyAssetFocusRequest(null);
+    }
+    componentDidUpdate (prevProps) {
+        this.applyAssetFocusRequest(prevProps.assetFocusRequest);
+    }
+    // 文件管理资源定位请求会同步声音页选中项；声音没有 currentSound 之类的
+    // VM 状态，只能由这个请求把页内选中项同步过去。
+    applyAssetFocusRequest (previousRequest) {
+        const request = this.props.assetFocusRequest;
+        if (!request || !request.token) return;
+        if (previousRequest && previousRequest.token === request.token) return;
+        if (request.targetId && request.targetId !== this.props.editingTarget) return;
+        const target = this.props.vm && this.props.vm.editingTarget;
+        const sounds = (target && target.sprite && target.sprite.sounds) || [];
+        const index = request.assetIndex;
+        if (!Number.isInteger(index) || !sounds[index]) return;
+        if (this.state.selectedSoundIndex !== index) {
+            this.setState({selectedSoundIndex: index});
+        }
+    }
     componentWillReceiveProps (nextProps) {
         const {
             editingTarget,
@@ -227,7 +249,8 @@ class SoundTab extends React.Component {
             isRtl,
             vm,
             onNewSoundFromLibraryClick,
-            onNewSoundFromRecordingClick
+            onNewSoundFromRecordingClick,
+            onOpenInFileManager
         } = this.props;
 
         if (!vm.editingTarget) {
@@ -322,6 +345,9 @@ class SoundTab extends React.Component {
                 onDuplicateClick={this.handleDuplicateSound}
                 onExportClick={this.handleExportSound}
                 onItemClick={this.handleSelectSound}
+                onOpenInFileManager={onOpenInFileManager ?
+                    index => onOpenInFileManager('sound', index) :
+                    null}
             >
                 {sprite.sounds && sprite.sounds[this.state.selectedSoundIndex] ? (
                     isSupported ? (
@@ -357,6 +383,12 @@ class SoundTab extends React.Component {
 }
 
 SoundTab.propTypes = {
+    assetFocusRequest: PropTypes.shape({
+        targetId: PropTypes.string,
+        assetType: PropTypes.string,
+        assetIndex: PropTypes.number,
+        token: PropTypes.number
+    }),
     dispatchUpdateRestore: PropTypes.func,
     editingTarget: PropTypes.string,
     intl: intlShape,
@@ -365,6 +397,7 @@ SoundTab.propTypes = {
     onCloseImporting: PropTypes.func.isRequired,
     onNewSoundFromLibraryClick: PropTypes.func.isRequired,
     onNewSoundFromRecordingClick: PropTypes.func.isRequired,
+    onOpenInFileManager: PropTypes.func,
     onRequestCloseSoundLibrary: PropTypes.func.isRequired,
     onShowImporting: PropTypes.func.isRequired,
     soundLibraryVisible: PropTypes.bool,
@@ -414,9 +447,27 @@ const mapDispatchToProps = dispatch => ({
     onShowImporting: () => dispatch(showStandardAlert('importingAsset'))
 });
 
+const mergeProps = (stateProps, dispatchProps, ownProps) => {
+    const isSkyEditor = stateProps.uiTheme === 'sky-editor';
+    return {
+        ...ownProps,
+        ...stateProps,
+        ...dispatchProps,
+        onNewSoundFromLibraryClick: e => {
+            if (e && e.preventDefault) e.preventDefault();
+            if (isSkyEditor) {
+                openSkyMods({tab: 'assets', assetType: 'sounds'});
+                return;
+            }
+            dispatchProps.onNewSoundFromLibraryClick(e);
+        }
+    };
+};
+
 export default errorBoundaryHOC('Sound Tab')(
     injectIntl(connect(
         mapStateToProps,
-        mapDispatchToProps
+        mapDispatchToProps,
+        mergeProps
     )(SoundTab))
 );

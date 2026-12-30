@@ -28,6 +28,7 @@ const StageComponent = props => {
         micIndicator,
         question,
         stageSize,
+        threeD,
         useEditorDragStyle,
         onDeactivateColorPicker,
         onDoubleClick,
@@ -58,6 +59,7 @@ const StageComponent = props => {
                         styles.stage,
                         {[styles.fullScreen]: isFullScreen}
                     )}
+                    data-sky-stage-area="true"
                     style={{
                         height: stageDimensions.height,
                         width: stageDimensions.width,
@@ -75,6 +77,11 @@ const StageComponent = props => {
                     <Box className={styles.customOverlays}>
                         <DOMElementRenderer domElement={props.overlay} />
                     </Box>
+                    {threeD ? (
+                        <Box className={styles.threeD}>
+                            {threeD}
+                        </Box>
+                    ) : null}
                     <Box className={styles.monitorWrapper}>
                         <MonitorList
                             draggable={useEditorDragStyle}
@@ -169,6 +176,7 @@ StageComponent.propTypes = {
     onQuestionAnswered: PropTypes.func,
     question: PropTypes.string,
     stageSize: PropTypes.oneOf(Object.keys(STAGE_DISPLAY_SIZES)).isRequired,
+    threeD: PropTypes.node,
     useEditorDragStyle: PropTypes.bool
 };
 StageComponent.defaultProps = {

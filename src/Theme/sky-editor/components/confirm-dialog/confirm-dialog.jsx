@@ -1,10 +1,10 @@
 import PropTypes from 'prop-types';
 import React from 'react';
-import {FormattedMessage} from 'react-intl';
 import ThemedWindow from '../../../../components/tw-themed-window/themed-window.jsx';
 import ThemedButton from '../../../../components/tw-themed-button/themed-button.jsx';
 import Box from '../../../../components/box/box.jsx';
 import styles from './confirm-dialog.css';
+import {t as skyT} from '../../lib/i18n.js';
 
 const ConfirmDialog = props => (
     <ThemedWindow
@@ -25,21 +25,13 @@ const ConfirmDialog = props => (
                     variant="secondary"
                     onClick={props.onCancel}
                 >
-                    <FormattedMessage
-                        defaultMessage="取消"
-                        description="Cancel button of the confirm dialog"
-                        id="gui.confirmDialog.cancel"
-                    />
+                    {skyT('取消')}
                 </ThemedButton>
                 <ThemedButton
                     variant="danger"
                     onClick={props.onConfirm}
                 >
-                    <FormattedMessage
-                        defaultMessage="确认删除"
-                        description="Confirm delete button of the confirm dialog"
-                        id="gui.confirmDialog.confirm"
-                    />
+                    {skyT('确认删除')}
                 </ThemedButton>
             </Box>
         </Box>

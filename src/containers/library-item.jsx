@@ -192,12 +192,14 @@ class LibraryItem extends React.PureComponent {
                 name={this.props.name}
                 credits={this.props.credits}
                 docsURI={this.props.docsURI}
+                href={this.props.href}
                 samples={this.props.samples}
                 favorite={this.props.favorite}
                 installed={this.props.installed}
                 onEnable={this.handleEnable}
                 onFavorite={this.handleFavorite}
                 showPlayButton={this.props.showPlayButton}
+                showFallback={this.props.showFallback}
                 onBlur={this.handleBlur}
                 onClick={this.handleClick}
                 onFocus={this.handleFocus}
@@ -206,6 +208,7 @@ class LibraryItem extends React.PureComponent {
                 onMouseLeave={this.handleMouseLeave}
                 onPlay={this.handlePlay}
                 onStop={this.handleStop}
+                onPreview={this.props.onPreview}
                 sourceTag={this.props.sourceTag}
                 sourceColor={this.props.sourceColor}
                 windowed={this.props.windowed}
@@ -261,7 +264,11 @@ LibraryItem.propTypes = {
     onMouseEnter: PropTypes.func.isRequired,
     onMouseLeave: PropTypes.func.isRequired,
     onSelect: PropTypes.func.isRequired,
+    // SKY Editor R81：点击窗口化扩展卡片打开详情预览
+    onPreview: PropTypes.func,
     showPlayButton: PropTypes.bool,
+    // SKY Editor：缩略图加载失败时显示名称首字占位（原生素材库窗口化场景）
+    showFallback: PropTypes.bool,
     sourceTag: PropTypes.string,
     sourceColor: PropTypes.string,
     windowed: PropTypes.bool

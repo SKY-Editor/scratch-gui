@@ -1,0 +1,624 @@
+/*
+ * Git 仓库窗口样式（SKYEditor 主题）
+ * ---------------------------------------------------------------------------
+ * 取色原则与其它 SKY 窗口一致：
+ *   - 中性灰统一用 rgba(127,127,127,α)，自动适配明暗；
+ *   - 交互/选中色走主题令牌 --sky-accent / --sky-accent-soft；
+ *   - 圆角统一 --sky-radius / --sky-radius-sm（export 窗口同一套）。
+ * ---------------------------------------------------------------------------
+ */
+
+.window {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: var(--sky-window-body-bg, #ffffff);
+    color: rgba(30, 34, 40, 0.92);
+}
+
+:global(html[data-ui-dark='true']) .window {
+    background: #1f2228;
+    color: rgba(238, 242, 248, 0.92);
+}
+
+/* ── 头部：仓库信息 + 标签页 ───────────────────────────────────── */
+
+.header {
+    flex: none;
+    padding: 10px 16px 0;
+    border-bottom: 1px solid rgba(127, 127, 127, 0.16);
+}
+
+.repoLine {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+    font-size: 12px;
+}
+
+.repoName {
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.2px;
+}
+
+.branchTag {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--sky-accent-soft, rgba(28, 134, 255, 0.12));
+    color: var(--sky-accent-strong, #0f6ce0);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.detachedTag {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(240, 160, 40, 0.16);
+    color: #b06d00;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.opTag {
+    margin-left: auto;
+    color: rgba(127, 127, 127, 0.95);
+    font-size: 11px;
+}
+
+.tabs {
+    display: flex;
+    gap: 2px;
+    margin-top: 8px;
+}
+
+.tab {
+    position: relative;
+    padding: 8px 14px 9px;
+    border: 0;
+    background: transparent;
+    color: rgba(80, 88, 98, 0.95);
+    font-size: 12.5px;
+    font-family: inherit;
+    cursor: pointer;
+    border-radius: var(--sky-radius-sm, 6px) var(--sky-radius-sm, 6px) 0 0;
+    transition: background 120ms ease, color 120ms ease;
+}
+
+:global(html[data-ui-dark='true']) .tab {
+    color: rgba(206, 214, 224, 0.9);
+}
+
+.tab:hover {
+    background: rgba(127, 127, 127, 0.1);
+}
+
+.tabActive {
+    color: var(--sky-accent-strong, #0f6ce0);
+    font-weight: 600;
+}
+
+.tabActive::after {
+    content: '';
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--sky-accent, #1c86ff);
+}
+
+/* ── 内容滚动区 ─────────────────────────────────────────────── */
+
+.contentWrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+}
+
+.content {
+    height: 100%;
+    padding: 12px 16px 18px;
+    box-sizing: border-box;
+}
+
+.tabBody {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 100%;
+}
+
+/* ── 横幅（错误 / 提示） ─────────────────────────────────────── */
+
+.banner {
+    flex: none;
+    margin: 8px 16px 0;
+    padding: 7px 10px;
+    border-radius: var(--sky-radius-sm, 6px);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.bannerError {
+    background: rgba(220, 60, 60, 0.12);
+    color: #b3261e;
+    border: 1px solid rgba(220, 60, 60, 0.24);
+}
+
+.bannerNotice {
+    background: rgba(60, 170, 110, 0.12);
+    color: #1c7a4a;
+    border: 1px solid rgba(60, 170, 110, 0.24);
+}
+
+/* ── 分区与文件列表 ─────────────────────────────────────────── */
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sectionHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.sectionTitle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(70, 78, 88, 0.95);
+}
+
+:global(html[data-ui-dark='true']) .sectionTitle {
+    color: rgba(214, 222, 232, 0.92);
+}
+
+.count {
+    min-width: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(127, 127, 127, 0.14);
+    font-size: 10.5px;
+    line-height: 18px;
+    text-align: center;
+    font-weight: 600;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid rgba(127, 127, 127, 0.16);
+    border-radius: var(--sky-radius, 8px);
+    overflow: hidden;
+    background: rgba(127, 127, 127, 0.03);
+}
+
+.listEmpty {
+    padding: 14px 12px;
+    font-size: 12px;
+    color: rgba(127, 127, 127, 0.9);
+}
+
+.changeRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+    padding: 0 10px;
+    border-bottom: 1px solid rgba(127, 127, 127, 0.1);
+    font-size: 12px;
+}
+
+.changeRow:last-child {
+    border-bottom: 0;
+}
+
+.changeRow:hover {
+    background: rgba(127, 127, 127, 0.06);
+}
+
+.changeBadge {
+    flex: none;
+    min-width: 52px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    line-height: 17px;
+    text-align: center;
+    background: rgba(127, 127, 127, 0.12);
+    color: rgba(90, 98, 108, 0.95);
+}
+
+.changeModified { background: rgba(240, 170, 40, 0.16); color: #a06700; }
+.changeAdded    { background: rgba(60, 170, 110, 0.16); color: #1c7a4a; }
+.changeUntracked { background: rgba(127, 127, 127, 0.14); color: rgba(110, 118, 128, 0.95); }
+.changeDeleted  { background: rgba(220, 60, 60, 0.14); color: #b3261e; }
+.changeRenamed  { background: var(--sky-accent-soft, rgba(28, 134, 255, 0.14)); color: var(--sky-accent-strong, #0f6ce0); }
+
+.changePath {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+}
+
+.linkButton {
+    flex: none;
+    padding: 3px 8px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--sky-accent-strong, #0f6ce0);
+    font-size: 11.5px;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.linkButton:hover:not(:disabled) {
+    background: var(--sky-accent-soft, rgba(28, 134, 255, 0.12));
+}
+
+.linkButton:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.dangerLink {
+    color: #c0392b;
+}
+
+.dangerLink:hover:not(:disabled) {
+    background: rgba(220, 60, 60, 0.12);
+}
+
+/* ── 提交区 ─────────────────────────────────────────────────── */
+
+.commitBox {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid rgba(127, 127, 127, 0.16);
+    border-radius: var(--sky-radius, 8px);
+    background: rgba(127, 127, 127, 0.04);
+}
+
+.commitInput {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid rgba(127, 127, 127, 0.22);
+    border-radius: var(--sky-radius-sm, 6px);
+    background: rgba(255, 255, 255, 0.9);
+    color: inherit;
+    font-size: 12px;
+    font-family: inherit;
+    line-height: 1.5;
+    resize: vertical;
+    min-height: 62px;
+    outline: none;
+}
+
+:global(html[data-ui-dark='true']) .commitInput {
+    background: rgba(20, 22, 26, 0.72);
+    border-color: rgba(127, 127, 127, 0.32);
+}
+
+.commitInput:focus {
+    border-color: var(--sky-accent, #1c86ff);
+    box-shadow: 0 0 0 2px var(--sky-accent-soft, rgba(28, 134, 255, 0.12));
+}
+
+.commitActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.authorHint {
+    flex: 1 1 auto;
+    font-size: 11px;
+    color: rgba(127, 127, 127, 0.95);
+}
+
+/* ── 危险区 ─────────────────────────────────────────────────── */
+
+.dangerZone {
+    display: flex;
+    flex-direction: column;
+    margin-top: 4px;
+    border: 1px solid rgba(220, 60, 60, 0.22);
+    border-radius: var(--sky-radius, 8px);
+    overflow: hidden;
+}
+
+.dangerRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 12px;
+    background: rgba(220, 60, 60, 0.04);
+}
+
+.dangerRow + .dangerRow {
+    border-top: 1px solid rgba(220, 60, 60, 0.16);
+}
+
+.dangerTitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: #b3261e;
+}
+
+.dangerHint {
+    margin-top: 2px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: rgba(127, 127, 127, 0.95);
+}
+
+/* ── 历史 ───────────────────────────────────────────────────── */
+
+.commitRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(127, 127, 127, 0.1);
+}
+
+.commitRow:last-child {
+    border-bottom: 0;
+}
+
+.commitRow:hover {
+    background: rgba(127, 127, 127, 0.06);
+}
+
+.commitMain {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.commitSummary {
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.commitMeta {
+    display: flex;
+    gap: 10px;
+    margin-top: 3px;
+    font-size: 10.5px;
+    color: rgba(127, 127, 127, 0.95);
+}
+
+.oid {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: rgba(127, 127, 127, 0.12);
+}
+
+/* ── 分支 ───────────────────────────────────────────────────── */
+
+.branchDot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(127, 127, 127, 0.4);
+}
+
+.branchDotActive {
+    background: var(--sky-accent, #1c86ff);
+    box-shadow: 0 0 0 3px var(--sky-accent-soft, rgba(28, 134, 255, 0.12));
+}
+
+.currentTag {
+    flex: none;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--sky-accent-soft, rgba(28, 134, 255, 0.12));
+    color: var(--sky-accent-strong, #0f6ce0);
+    font-size: 10.5px;
+}
+
+.inlineForm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 30px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    border: 1px solid rgba(127, 127, 127, 0.22);
+    border-radius: var(--sky-radius-sm, 6px);
+    background: rgba(255, 255, 255, 0.9);
+    color: inherit;
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+}
+
+:global(html[data-ui-dark='true']) .input {
+    background: rgba(20, 22, 26, 0.72);
+    border-color: rgba(127, 127, 127, 0.32);
+}
+
+.input:focus {
+    border-color: var(--sky-accent, #1c86ff);
+    box-shadow: 0 0 0 2px var(--sky-accent-soft, rgba(28, 134, 255, 0.12));
+}
+
+.inputNarrow {
+    flex: 0 0 96px;
+    min-width: 96px;
+}
+
+.remoteActions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.hint {
+    font-size: 11px;
+    line-height: 1.5;
+    color: rgba(127, 127, 127, 0.95);
+}
+
+/* ── 差异 ───────────────────────────────────────────────────── */
+
+.filePicker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.fileChip {
+    max-width: 100%;
+    padding: 3px 8px;
+    border: 1px solid rgba(127, 127, 127, 0.2);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fileChip:hover {
+    background: rgba(127, 127, 127, 0.1);
+}
+
+.fileChipActive {
+    border-color: var(--sky-accent, #1c86ff);
+    background: var(--sky-accent-soft, rgba(28, 134, 255, 0.12));
+    color: var(--sky-accent-strong, #0f6ce0);
+}
+
+.diffPanel {
+    border: 1px solid rgba(127, 127, 127, 0.16);
+    border-radius: var(--sky-radius, 8px);
+    overflow: hidden;
+    background: rgba(127, 127, 127, 0.03);
+}
+
+.diffBody {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.55;
+}
+
+.diffHunkHeader {
+    padding: 4px 10px;
+    background: rgba(127, 127, 127, 0.1);
+    color: rgba(110, 118, 128, 0.95);
+    font-size: 10.5px;
+}
+
+.diffLine {
+    display: flex;
+    gap: 8px;
+    padding: 0 10px;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.diffAdd {
+    background: rgba(60, 170, 110, 0.12);
+}
+
+.diffRemove {
+    background: rgba(220, 60, 60, 0.1);
+}
+
+.diffSign {
+    flex: none;
+    width: 10px;
+    color: rgba(127, 127, 127, 0.9);
+    user-select: none;
+}
+
+.diffText {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* ── 空仓库 / 说明 ──────────────────────────────────────────── */
+
+.emptyState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 320px;
+    text-align: center;
+    padding: 24px;
+}
+
+.emptyTitle {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.emptyHint {
+    max-width: 460px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: rgba(127, 127, 127, 0.95);
+}
+
+.emptyActions {
+    display: flex;
+    gap: 8px;
+    margin: 6px 0;
+}
+
+.aboutBlock {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 620px;
+}
+
+.aboutTitle {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.aboutText {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.65;
+    color: rgba(90, 98, 108, 0.98);
+}
+
+:global(html[data-ui-dark='true']) .aboutText {
+    color: rgba(206, 214, 224, 0.88);
+}

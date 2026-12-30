@@ -21,6 +21,7 @@ const TargetPane = ({
     checkedItems,
     editingTarget,
     fileInputRef,
+    backdropFileInput,
     hoveredTarget,
     spriteLibraryVisible,
     onActivateBlocksTab,
@@ -31,6 +32,7 @@ const TargetPane = ({
     onChangeSpriteVisibility,
     onChangeSpriteX,
     onChangeSpriteY,
+    onChangeSpriteZ,
     onCheckToggle,
     onDeleteChecked,
     onDeleteSprite,
@@ -38,8 +40,17 @@ const TargetPane = ({
     onDuplicateSprite,
     onExportSprite,
     onFileUploadClick,
+    onBackdropFileUploadClick,
+    onBackdropUpload,
+    onHdSpriteUpload,
+    onHdBackdropUpload,
     onNewSpriteClick,
+    onNew3dSpriteClick,
+    onNewBackdropClick,
+    onOpenInFileManager,
+    onStageDrag,
     onPaintSpriteClick,
+    onPaintBackdropClick,
     onRequestCloseSpriteLibrary,
     onSelectSprite,
     onSpriteUpload,
@@ -48,6 +59,7 @@ const TargetPane = ({
     stage,
     stageSize,
     sprites,
+    spritePaneStyle,
     vm,
     ...componentProps
 }) => (
@@ -63,8 +75,11 @@ const TargetPane = ({
             hoveredTarget={hoveredTarget}
             raised={raiseSprites}
             selectedId={editingTarget}
+            backdropFileInput={backdropFileInput}
             spriteFileInput={fileInputRef}
+            spritePaneStyle={spritePaneStyle}
             sprites={sprites}
+            stage={stage}
             stageSize={stageSize}
             onChangeSpriteDirection={onChangeSpriteDirection}
             onChangeSpriteName={onChangeSpriteName}
@@ -73,6 +88,7 @@ const TargetPane = ({
             onChangeSpriteVisibility={onChangeSpriteVisibility}
             onChangeSpriteX={onChangeSpriteX}
             onChangeSpriteY={onChangeSpriteY}
+            onChangeSpriteZ={onChangeSpriteZ}
             onCheckToggle={onCheckToggle}
             onDeleteChecked={onDeleteChecked}
             onDeleteSprite={onDeleteSprite}
@@ -80,33 +96,51 @@ const TargetPane = ({
             onDuplicateSprite={onDuplicateSprite}
             onExportSprite={onExportSprite}
             onFileUploadClick={onFileUploadClick}
+            onBackdropFileUploadClick={onBackdropFileUploadClick}
+            onBackdropUpload={onBackdropUpload}
+            onHdSpriteUpload={onHdSpriteUpload}
+            onHdBackdropUpload={onHdBackdropUpload}
             onNewSpriteClick={onNewSpriteClick}
+            onNew3dSpriteClick={onNew3dSpriteClick}
+            onNewBackdropClick={onNewBackdropClick}
+            onOpenInFileManager={onOpenInFileManager}
+            onStageDrag={onStageDrag}
             onPaintSpriteClick={onPaintSpriteClick}
+            onPaintBackdropClick={onPaintBackdropClick}
             onSelectSprite={onSelectSprite}
             onSpriteUpload={onSpriteUpload}
             onSurpriseSpriteClick={onSurpriseSpriteClick}
         />
-        <div className={styles.stageSelectorWrapper}>
-            {stage.id && <StageSelector
-                asset={
-                    stage.costume &&
-                    stage.costume.asset
-                }
-                backdropCount={stage.costumeCount}
-                id={stage.id}
-                selected={stage.id === editingTarget}
-                onSelect={onSelectSprite}
-            />}
-            <div>
-                {spriteLibraryVisible ? (
-                    <SpriteLibrary
-                        vm={vm}
-                        onActivateBlocksTab={onActivateBlocksTab}
-                        onRequestClose={onRequestCloseSpriteLibrary}
+        {spritePaneStyle === 'se' ? null : (
+            <div className={styles.stageSelectorWrapper}>
+                {stage.id && (
+                    <StageSelector
+                        asset={stage.costume && stage.costume.asset}
+                        backdropCount={stage.costumeCount}
+                        data-sky-drop-target={stage.id}
+                        id={stage.id}
+                        selected={stage.id === editingTarget}
+                        onSelect={onSelectSprite}
                     />
-                ) : null}
+                )}
+                <div>
+                    {spriteLibraryVisible ? (
+                        <SpriteLibrary
+                            vm={vm}
+                            onActivateBlocksTab={onActivateBlocksTab}
+                            onRequestClose={onRequestCloseSpriteLibrary}
+                        />
+                    ) : null}
+                </div>
             </div>
-        </div>
+        )}
+        {spritePaneStyle === 'se' && spriteLibraryVisible ? (
+            <SpriteLibrary
+                vm={vm}
+                onActivateBlocksTab={onActivateBlocksTab}
+                onRequestClose={onRequestCloseSpriteLibrary}
+            />
+        ) : null}
     </div>
 );
 
@@ -138,6 +172,7 @@ TargetPane.propTypes = {
     checkedItems: PropTypes.object,
     editingTarget: PropTypes.string,
     extensionLibraryVisible: PropTypes.bool,
+    backdropFileInput: PropTypes.func,
     fileInputRef: PropTypes.func,
     hoveredTarget: PropTypes.shape({
         hoveredSprite: PropTypes.string,
@@ -151,6 +186,7 @@ TargetPane.propTypes = {
     onChangeSpriteVisibility: PropTypes.func,
     onChangeSpriteX: PropTypes.func,
     onChangeSpriteY: PropTypes.func,
+    onChangeSpriteZ: PropTypes.func,
     onCheckToggle: PropTypes.func,
     onDeleteChecked: PropTypes.func,
     onDeleteSprite: PropTypes.func,
@@ -158,8 +194,17 @@ TargetPane.propTypes = {
     onDuplicateSprite: PropTypes.func,
     onExportSprite: PropTypes.func,
     onFileUploadClick: PropTypes.func,
+    onBackdropFileUploadClick: PropTypes.func,
+    onBackdropUpload: PropTypes.func,
+    onHdSpriteUpload: PropTypes.func,
+    onHdBackdropUpload: PropTypes.func,
     onNewSpriteClick: PropTypes.func,
+    onNew3dSpriteClick: PropTypes.func,
+    onNewBackdropClick: PropTypes.func,
+    onOpenInFileManager: PropTypes.func,
+    onStageDrag: PropTypes.func,
     onPaintSpriteClick: PropTypes.func,
+    onPaintBackdropClick: PropTypes.func,
     onRequestCloseExtensionLibrary: PropTypes.func,
     onRequestCloseSpriteLibrary: PropTypes.func,
     onSelectSprite: PropTypes.func,
@@ -167,6 +212,7 @@ TargetPane.propTypes = {
     onSurpriseSpriteClick: PropTypes.func,
     raiseSprites: PropTypes.bool,
     spriteLibraryVisible: PropTypes.bool,
+    spritePaneStyle: PropTypes.string,
     sprites: PropTypes.objectOf(spriteShape),
     stage: spriteShape,
     stageSize: PropTypes.oneOf(Object.keys(STAGE_DISPLAY_SIZES)).isRequired,

@@ -2,12 +2,13 @@ export default async function ({ addon, console, msg }) {
   const vm = addon.tab.traps.vm;
 
   // SKY Editor：SKY 主题下变量标签改由 gui.jsx 原生渲染（内容型 Tab，位于
-  // 代码/造型/声音/远程协作之后，索引统一为 4，横向/竖向一致）；插件不再注入
+  // 代码/造型/声音之后，索引统一为 3，横向/竖向一致）；插件不再注入
   // 自己的变量 <li> 标签，仅负责向原生变量面板容器注入 .sa-var-manager 内容。
   // 非 SKY 主题保持 Scratch Addons 原逻辑（变量标签为第 4 个 tab，索引 3）。
-  // 所有索引判断统一走 varTabIndex()，避免与 Remote Coop（SKY 下索引 3）串扰。
+  // 原「远程协作」标签已改为独立窗口，标签列里不再占位，因此 SKY 下索引由 4 变 3；
+  // 所有索引判断统一走 varTabIndex()。
   const isSkyTheme = () => addon.tab.redux.state?.scratchGui?.uiTheme === "sky-editor";
-  const varTabIndex = () => (isSkyTheme() ? 4 : 3);
+  const varTabIndex = () => 3;
 
   let localVariables = [];
   let globalVariables = [];

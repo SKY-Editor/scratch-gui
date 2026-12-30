@@ -104,12 +104,12 @@ class ProjectDataWindow extends React.Component {
                         className="blp-list-item"
                     >
                         <span><strong>{t.name || '(unnamed)'}</strong>
-                            <span style={{color: '#8a97a5', marginLeft: 6}}>{t.isStage ? '舞台' : '角色'}</span>
+                            <span style={{color: '#8a97a5', marginLeft: 6}}>{t.isStage ? '背景板' : '角色'}</span>
                         </span>
                         <span>{t.variables ? Object.keys(t.variables).length : 0} 个变量</span>
                     </div>
                 ))}
-                {(!targetList || targetList.length === 0) && <div className="blp-empty">{'空工程'}</div>}
+                {(!targetList || targetList.length === 0) && <div className="blp-empty">{'空项目'}</div>}
             </div>
         );
     }
@@ -118,7 +118,7 @@ class ProjectDataWindow extends React.Component {
         const {targetList} = this.props;
         const lines = [];
         (targetList || []).forEach(t => {
-            lines.push(`【${t.name || '(unnamed)'}】${t.isStage ? '舞台' : '角色'}`);
+            lines.push(`【${t.name || '(unnamed)'}】${t.isStage ? '背景板' : '角色'}`);
             const blocks = (t.blocks && typeof t.blocks.getBlocks === 'function') ? t.blocks.getBlocks() : [];
             const opcodes = blocks.map(b => (b && b.opcode) || '').filter(Boolean);
             const grouped = opcodes.reduce((acc, o) => {
@@ -129,7 +129,7 @@ class ProjectDataWindow extends React.Component {
         });
         return (
             <pre style={{background: '#f9f9f9', borderRadius: 6, padding: 8, fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all'}}>
-                {lines.join('\n') || '空工程'}
+                {lines.join('\n') || '空项目'}
             </pre>
         );
     }
@@ -159,7 +159,7 @@ class ProjectDataWindow extends React.Component {
 
     renderSize () {
         return (
-            <div className="blp-note">{'大小分析需统计资源（造型/声音）体积。当前为界面预览， 工程 JSON 长度可在 Git 窗口「差异」页查看。'}</div>
+            <div className="blp-note">{'大小分析需统计资源（造型/声音）体积。当前为界面预览， 项目 JSON 长度可在 Git 窗口「差异」页查看。'}</div>
         );
     }
 

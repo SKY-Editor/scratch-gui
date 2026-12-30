@@ -7,10 +7,45 @@
     user-select: none;
 }
 
+.framerate-button {
+    flex-shrink: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    font: inherit;
+    line-height: 1;
+    appearance: none;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+}
+
 .framerate-label {
     font-size: 0.625rem;
     font-weight: bold;
     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
     color: $control-primary;
     white-space: nowrap;
+}
+
+/* SKYEditor：FPS 文字使用主题强调色，并作为可点击入口（打开调试器性能页） */
+:global(html.sky-editor-theme) .framerate-button {
+    color: var(--sky-accent, #1c86ff);
+}
+
+:global(html.sky-editor-theme) .framerate-button:hover {
+    background-color: var(--sky-accent-soft, rgba(28, 134, 255, 0.12));
+}
+
+:global(html.sky-editor-theme) .framerate-button:active {
+    background-color: var(--sky-accent-soft, rgba(28, 134, 255, 0.2));
+}
+
+:global(html.sky-editor-theme) .framerate-button:focus-visible {
+    outline: 2px solid var(--sky-accent, #1c86ff);
+    outline-offset: 1px;
+}
+
+:global(html.sky-editor-theme) .framerate-button .framerate-label {
+    color: var(--sky-accent, #1c86ff);
 }

@@ -2,7 +2,7 @@ import React, {memo} from 'react';
 import {injectIntl} from 'react-intl';
 import styles from './music-player.css';
 import {mpMessage} from './i18n';
-import {MusicIcon, HeartIcon, PlusIcon, GearIcon, FolderIcon, HomeIcon, UserIcon} from './icons.jsx';
+import {MusicIcon, HeartIcon, PlusIcon, GearIcon, FolderIcon, HomeIcon, UserIcon, RefreshIcon} from './icons.jsx';
 import {SOURCE_BUILTIN, SOURCE_FAVORITES, SOURCE_HOME} from './utils';
 
 // 左侧导航栏（220px）：全界面唯一侧边栏，两个分组 + 底部「管理」「设置」两枚入口（v7）。
@@ -18,6 +18,9 @@ const Sidebar = memo(function Sidebar ({
     intl,
     activeId,
     customSources,
+    netSources,
+    netLoading,
+    netHint,
     onSelect,
     onOpenSettings,
     onOpenManage,
@@ -27,7 +30,9 @@ const Sidebar = memo(function Sidebar ({
     manageActive,
     account,
     myActive,
-    onOpenMy
+    onOpenMy,
+    onRefresh,
+    refreshing
 }) {
     const t = (key, values) => mpMessage(intl, key, values);
 
@@ -35,6 +40,10 @@ const Sidebar = memo(function Sidebar ({
     // 弹窗（v9）不再占用主内容区：myActive 只表示账号按钮自身的激活态，
     // 不能再并入 paneActive 把导航高亮压掉，否则弹窗打开时左侧「主页」会变成无选中项。
     const paneActive = settingsActive || manageActive;
+    // 网络歌单（v17）：当前登录账号在网易云上的歌单，单独成组展示。
+    // 列表为空时用一行灰字占位（未登录 / 加载中 / 账号下确实没有歌单三种情况共用）。
+    const netList = netSources || [];
+    const netEmptyText = netLoading ? '正在同步…' : (netHint || '登录后同步歌单');
     const navItemClass = id =>
         (!paneActive && activeId === id
             ? `${styles.navItem} ${styles.navItemActive}`
@@ -42,6 +51,32 @@ const Sidebar = memo(function Sidebar ({
 
     return (
         <div className={styles.sidebar}>
+            {/* SKY: 侧栏品牌头，文案复用既有 windowTitle 键（不新增 i18n 键） */}
+            <div className={styles.sidebarBrand}>
+                <span className={styles.sidebarBrandMark} aria-hidden="true">
+                    <MusicIcon size={15} />
+                </span>
+                <span className={styles.sidebarBrandText}>{t('windowTitle')}</span>
+                <button
+                    className={refreshing
+                        ? `${styles.sidebarRefreshBtn} ${styles.sidebarRefreshSpinning}`
+                        : styles.sidebarRefreshBtn}
+                    type="button"
+                    onClick={e => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (onRefresh) onRefresh();
+                    }}
+                    onMouseDown={e => e.stopPropagation()}
+                    onPointerDown={e => e.stopPropagation()}
+                    disabled={!!refreshing}
+                    aria-busy={!!refreshing}
+                    aria-label={refreshing ? '刷新中…' : '刷新'}
+                    title={refreshing ? '刷新中…' : '刷新'}
+                >
+                    <RefreshIcon size={14} />
+                </button>
+            </div>
             <div className={styles.sidebarNav}>
                 {/* 主页：网易云首页视图，固定排在侧栏最上方（内置曲库分组之上） */}
                 <div
@@ -90,10 +125,42 @@ const Sidebar = memo(function Sidebar ({
                         <div
                             key={s.id}
                             className={navItemClass(s.id)}
+                            data-music-player-context="sidebar-playlist"
                             onClick={() => onSelect(s.id)}
                             onContextMenu={event => {
                                 if (!onPlaylistContextMenu) return;
+                                // 独占事件：不让 contextmenu 继续冒泡到编辑器全局监听（角色菜单）
                                 event.preventDefault();
+                                event.stopPropagation();
+                                onPlaylistContextMenu(event, s);
+                            }}
+                            title={s.name}
+                        >
+                            <MusicIcon size={15} />
+                            <span>{s.name}</span>
+                        </div>
+                    ))}
+                </div>
+                {/* 分组三：网络（v17）—— 当前登录账号在网易云的歌单镜像。
+                    只读：重命名 / 删除 / 改头图全部禁用，右键仍弹菜单但两项置灰（由上层构建）。 */}
+                <div className={styles.navGroup}>
+                    <div className={styles.navGroupHead}>
+                        <span className={styles.navGroupTitle}>网络</span>
+                        {netLoading ? <span className={styles.navGroupBadge}>同步中</span> : null}
+                    </div>
+                    {netList.length === 0 ? (
+                        <div className={styles.navGroupEmpty}>{netEmptyText}</div>
+                    ) : netList.map(s => (
+                        <div
+                            key={s.id}
+                            className={navItemClass(s.id)}
+                            data-music-player-context="sidebar-net-playlist"
+                            onClick={() => onSelect(s.id)}
+                            onContextMenu={event => {
+                                if (!onPlaylistContextMenu) return;
+                                // 独占事件：网络歌单右键同样不向编辑器冒泡
+                                event.preventDefault();
+                                event.stopPropagation();
                                 onPlaylistContextMenu(event, s);
                             }}
                             title={s.name}

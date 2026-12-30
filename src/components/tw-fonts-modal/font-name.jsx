@@ -45,11 +45,6 @@ class FontName extends React.Component {
 
     setInputRef (input) {
         this.input = input;
-
-        // can't use autoFocus because handleFocus relies on the ref existing already
-        if (input) {
-            input.focus();
-        }
     }
 
     handleChange (e) {

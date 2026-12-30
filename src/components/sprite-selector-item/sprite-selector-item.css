@@ -164,3 +164,418 @@
 :global(html.sky-editor-theme) .check-button {
     border-radius: var(--sky-radius-sm);
 }
+
+/* --- SKYEditor 版角色行（设置 → 布局 → 角色区设置 → SKYEditor 版） ---
+   行是横向 flex：缩略图 / 名称 / x、y、大小、方向、可见性。
+   行底色与字段底色由 sprite-selector.css 的 .se-sprite-selector 变量下发。 */
+:global(html.sky-editor-theme) .se-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    border: var(--sky-stroke-width) solid transparent;
+    border-radius: 6px;
+    background: var(--se-row-bg, transparent);
+    color: inherit;
+    text-align: left;
+    transition: background-color 100ms ease, border-color 100ms ease;
+}
+
+:global(html.sky-editor-theme) .se-row:hover {
+    border-color: transparent;
+    background: var(--se-row-hover-bg, $ui-black-transparent);
+}
+
+:global(html.sky-editor-theme) .se-row.is-selected {
+    border-color: var(--se-row-selected-border, var(--sky-stroke));
+    background: var(--se-row-selected-bg, $ui-black-transparent);
+    box-shadow: none;
+}
+
+:global(html.sky-editor-theme) .se-row .sprite-image-outer {
+    position: relative;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--se-thumb-bg, $ui-white);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+    outline: 1px solid var(--se-border);
+    outline-offset: -1px;
+    transform: translateZ(0);
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .se-row .sprite-image-outer {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+:global(html.sky-editor-theme) .se-row .sprite-image-inner {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+:global(html.sky-editor-theme) .se-row .sprite-image {
+    max-width: 22px;
+    max-height: 22px;
+    user-select: none;
+    pointer-events: none;
+}
+
+:global(html.sky-editor-theme) .se-row .sprite-info {
+    flex: 1 1 60px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent !important;
+    color: inherit !important;
+    text-align: left;
+}
+
+:global(html.sky-editor-theme) .se-row .sprite-name {
+    overflow: hidden;
+    color: var(--se-text);
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:global(html.sky-editor-theme) .se-row .sprite-right-content {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    min-width: 0;
+    margin-left: auto;
+}
+
+:global(html.sky-editor-theme) .se-row .delete-button,
+:global(html.sky-editor-theme) .se-row .check-button {
+    display: none;
+}
+
+/* --- 造型页卡片式变体（Selector variant="modern"） --- */
+.modern {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 6px 8px;
+    border-width: 1px;
+    border-color: $ui-black-transparent;
+    border-radius: 10px;
+    background: $ui-white;
+    text-align: left;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+/* 缩略图变成左侧圆角小方块，留白更均匀 */
+.modern .sprite-image-outer {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: $ui-tertiary;
+    overflow: hidden;
+}
+
+.modern .sprite-image {
+    max-width: 32px;
+    max-height: 32px;
+}
+
+.modern .sprite-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+    border-radius: 0;
+    text-align: left;
+    line-height: 1.2;
+}
+
+.modern .sprite-name {
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.modern .sprite-details {
+    margin-top: 2px;
+    font-size: 0.625rem;
+    opacity: 0.55;
+}
+
+.modern .number {
+    top: 12px;
+    font-size: 0.5625rem;
+    font-weight: 600;
+    opacity: 0.45;
+}
+
+[dir="ltr"] .modern .number {
+    left: 12px;
+}
+
+[dir="rtl"] .modern .number {
+    right: 12px;
+}
+
+.modern:hover {
+    border: 1px solid $looks-secondary;
+    background: $ui-white;
+    box-shadow: 0 2px 8px rgba(15, 35, 70, 0.1);
+}
+
+.modern.is-selected {
+    border: 1px solid $looks-secondary;
+    box-shadow: 0 0 0 2px $looks-transparent;
+    background: $ui-white;
+}
+
+.modern.is-selected .sprite-info {
+    background: transparent;
+    color: $text-primary;
+}
+
+/* 勾选框平时收起来，悬停或选中时出现，减少视觉噪音 */
+.modern .check-button {
+    top: 6px;
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    border-color: transparent;
+    background: transparent;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+[dir="ltr"] .modern .check-button {
+    right: 6px;
+}
+
+[dir="rtl"] .modern .check-button {
+    left: 6px;
+}
+
+.modern:hover .check-button,
+.modern.is-selected .check-button,
+.modern .check-button:focus-within {
+    opacity: 1;
+}
+
+.modern .check-button input {
+    width: 14px;
+    height: 14px;
+}
+
+.modern .delete-button {
+    top: auto;
+    bottom: 4px;
+    transform: scale(0.78);
+}
+
+[dir="ltr"] .modern .delete-button {
+    right: 4px;
+}
+
+[dir="rtl"] .modern .delete-button {
+    left: 4px;
+}
+
+:global(html.sky-editor-theme) .modern {
+    border-radius: 10px;
+}
+
+:global(html.sky-editor-theme) .modern .sprite-info {
+    border-radius: 0;
+}
+
+/* 窄屏（画布区变小）时只留缩略图，名称与尺寸隐藏 */
+@media only screen and (max-width: $full-size-paint) {
+    .modern {
+        justify-content: center;
+        padding: 6px;
+    }
+
+    .modern .sprite-info {
+        display: none;
+    }
+
+    .modern .number {
+        display: none;
+    }
+}
+
+/* --- SKYEditor 版造型行（设置 → 布局 → 造型区设置 → SKYEditor 版） ---
+   与文件管理器的文件行同步：36px 行高、22px 缩略图、6px 圆角、
+   名称 12.5px、尺寸 10px 等宽字。颜色由 selector.css 的 .wrapper-se 下发。 */
+:global(html.sky-editor-theme) .se-costume {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: var(--se-row-bg, transparent);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 100ms ease, border-color 100ms ease;
+}
+
+:global(html.sky-editor-theme) .se-costume:hover {
+    border-color: transparent;
+    background: var(--se-row-hover-bg, $ui-black-transparent);
+}
+
+:global(html.sky-editor-theme) .se-costume.is-selected {
+    border-color: var(--se-row-selected-border, var(--sky-stroke));
+    background: var(--se-row-selected-bg, $ui-black-transparent);
+    box-shadow: none;
+}
+
+:global(html.sky-editor-theme) .se-costume .sprite-image-outer {
+    position: relative;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--se-thumb-bg, $ui-white);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+    outline: 1px solid var(--se-border);
+    outline-offset: -1px;
+    transform: translateZ(0);
+}
+
+:global(html.sky-editor-theme[data-ui-dark='true']) .se-costume .sprite-image-outer {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+:global(html.sky-editor-theme) .se-costume .sprite-image-inner {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+:global(html.sky-editor-theme) .se-costume .sprite-image {
+    max-width: 18px;
+    max-height: 18px;
+    user-select: none;
+    pointer-events: none;
+}
+
+:global(html.sky-editor-theme) .se-costume .sprite-info {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 18px 0 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent !important;
+    color: inherit !important;
+    text-align: left;
+}
+
+:global(html.sky-editor-theme) .se-costume .sprite-name {
+    overflow: hidden;
+    color: var(--se-text);
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:global(html.sky-editor-theme) .se-costume .sprite-details {
+    margin-top: 1px;
+    overflow: hidden;
+    color: var(--se-text-3);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:global(html.sky-editor-theme) .se-costume .number {
+    top: 4px;
+    left: 10px;
+    z-index: 2;
+    padding: 0 2px;
+    border-radius: 2px;
+    background: var(--se-panel-bg);
+    color: var(--se-text-2);
+    font-size: 8px;
+    font-weight: 600;
+    line-height: 1.2;
+    opacity: 0.9;
+}
+
+:global([dir='rtl']) .se-costume .number {
+    right: 10px;
+    left: auto;
+}
+:global(html.sky-editor-theme) .se-costume .check-button {
+    top: 7px;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border-color: transparent;
+    background: transparent;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+:global([dir='ltr']) .se-costume .check-button {
+    right: 7px;
+}
+
+:global([dir='rtl']) .se-costume .check-button {
+    left: 7px;
+}
+
+:global(html.sky-editor-theme) .se-costume:hover .check-button,
+:global(html.sky-editor-theme) .se-costume.is-selected .check-button,
+:global(html.sky-editor-theme) .se-costume .check-button:focus-within {
+    opacity: 1;
+}
+
+:global(html.sky-editor-theme) .se-costume .check-button input {
+    width: 13px;
+    height: 13px;
+}
+
+:global(html.sky-editor-theme) .se-costume .delete-button {
+    display: none;
+}
+
+@media only screen and (max-width: $full-size-paint) {
+    :global(html.sky-editor-theme) .se-costume .sprite-details {
+        display: none;
+    }
+
+    :global(html.sky-editor-theme) .se-costume .sprite-info {
+        padding-right: 16px;
+    }
+}

@@ -47,6 +47,51 @@ export default async function ({ addon, console }) {
     el.dispatchEvent(new Event("change", { bubbles: true }));
   };
 
+  /**
+   * SKYEditor 的角色区使用 seFileInput，不再沿用 TurboWarp 的
+   * action-menu_file-input 类名；这里按 accept 找到真正能接收角色包的文件框。
+   * @param {HTMLElement} el 拖放落点
+   * @param {string} hdFilter 高清上传插件的类名过滤
+   * @returns {HTMLInputElement|null} 可写入的文件输入框
+   */
+  const findFileInput = (el, hdFilter) => {
+    const actionMenuInput = el.querySelector('input[class*="action-menu_file-input"]' + hdFilter);
+    if (actionMenuInput) return actionMenuInput;
+
+    const candidates = Array.from(el.querySelectorAll('input[type="file"]'));
+    if (!candidates.length) return null;
+
+    // 高清上传开启时优先用它自己的输入框；否则优先普通角色输入框。
+    if (!hdFilter) {
+        const hdInput = candidates.find(input => input.classList.contains("sa-better-img-uploads-input"));
+        if (hdInput) return hdInput;
+    }
+    return candidates.find(input => (input.getAttribute("accept") || "").includes(".sprite3")) || candidates[0];
+  };
+
+  /**
+   * 拖放没有对应 file input 时给出可检索的错误码，不能静默或让 null 继续赋值。
+   * @param {HTMLElement} el 拖放落点
+   * @returns {void}
+   */
+  const reportDropInputMissing = (el) => {
+    const message = "拖放导入目标缺失：当前区域找不到可用的文件输入框";
+    const error = new Error(message);
+    if (window.SKYEditorDiagnostics && typeof window.SKYEditorDiagnostics.reportCode === "function") {
+      window.SKYEditorDiagnostics.reportCode({
+        code: "SKY-EXT-0004",
+        error,
+        action: "拖放导入",
+        module: "extension",
+        details: {
+          className: el && el.className
+        }
+      });
+    } else {
+      console.error("[SKY-EXT-0004] " + message);
+    }
+  };
+
   const globalHandleDragOver = (e) => {
     if (addon.self.disabled) return;
 
@@ -63,9 +108,18 @@ export default async function ({ addon, console }) {
     ) {
       callback = (files) => {
         const hdFilter = addon.settings.get("use-hd-upload") ? "" : ":not(.sa-better-img-uploads-input)";
-        const fileInput = el.querySelector('input[class*="action-menu_file-input"]' + hdFilter);
-        fileInput.files = files;
-        fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+        const fileInput = findFileInput(el, hdFilter);
+        if (!fileInput) {
+          reportDropInputMissing(el);
+          return;
+        }
+        try {
+          fileInput.files = files;
+          fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+        } catch (error) {
+          reportDropInputMissing(el);
+          console.error("[SKY-EXT-0004] 写入文件输入框失败", error);
+        }
       };
     } else if ((el = e.target.closest('div[class*="monitor_list-monitor"]'))) {
       callback = (files) => {

@@ -52,6 +52,13 @@ const TRANSPARENT_THRESHOLD = 0.05;
 
 // 记录每个图标上一次施加的滤镜，避免无变化时反复写 style 触发重排
 const appliedFilter = new WeakMap();
+// 缓存每个图标已经解析过的背景色：页面切换会重建大量 DOM，但顶栏等区域的
+// 图标背景并没有变化；没有缓存时每个图标都会调一次 getComputedStyle，
+// 第一下就会强制整窗样式重算（实测能卡几十毫秒）。
+let backdropCache = new WeakMap();
+const clearBackdropCache = () => {
+    backdropCache = new WeakMap();
+};
 
 const isBitmapSource = src => {
     if (!src) return false;
@@ -109,7 +116,15 @@ const shouldHandle = img => {
 };
 
 const applyToImage = img => {
-    const backdrop = resolveBackdropColor(img.parentElement || img);
+    const parent = img.parentElement || img;
+    const cached = backdropCache.get(img);
+    let backdrop;
+    if (cached && cached.parent === parent) {
+        backdrop = cached.backdrop;
+    } else {
+        backdrop = resolveBackdropColor(parent);
+        backdropCache.set(img, {parent, backdrop});
+    }
     const filter = isDarkColor(backdrop) ? FILTER_WHITE : FILTER_BLACK;
     if (appliedFilter.get(img) === filter) return;
     appliedFilter.set(img, filter);
@@ -143,11 +158,16 @@ const runRefresh = () => {
 
 let scheduled = false;
 const scheduleRefresh = () => {
+    // 窗口拖动/缩放期间每帧都会改宿主 style 并触发 observer；此时扫描图标里的
+    // getComputedStyle 会强制整窗样式重算，拖拽直接掉帧。缩放不改背景明暗，
+    // 直接跳过这一轮的图标刷新，后续正常 DOM/主题变化仍会触发刷新。
+    if (typeof window !== 'undefined' && window.__skyWindowResizing) return;
     if (scheduled) return;
     scheduled = true;
     const raf = window.requestAnimationFrame || (cb => window.setTimeout(cb, 16));
     raf(() => {
         scheduled = false;
+        if (typeof window !== 'undefined' && window.__skyWindowResizing) return;
         runRefresh();
     });
 };
@@ -156,6 +176,7 @@ const scheduleRefresh = () => {
  * 立即刷新图标明暗（供外部在配色 / 主题变化后主动触发）
  */
 export const refreshAdaptiveIcons = () => {
+    clearBackdropCache();
     scheduleRefresh();
 };
 
@@ -174,7 +195,24 @@ export const initAdaptiveIcons = () => {
 
     scheduleRefresh();
 
-    const observer = new MutationObserver(scheduleRefresh);
+    const observer = new MutationObserver(records => {
+        // 只关心可能改变图标本身或其背景的范围：自适应根内部、浮层、自适应图标自身。
+        // 窗口拖拽/缩放每帧都在改窗口宿主、缩放热区、滚动条 thumb 的 style，
+        // 这些几何变化不会改变图标背景，过滤掉可避免强制整窗样式重算。
+        for (let i = 0; i < records.length; i++) {
+            const record = records[i];
+            if (record.type === 'childList') {
+                scheduleRefresh();
+                return;
+            }
+            const target = record.target;
+            if (target && target.nodeType === 1 && target.closest &&
+                target.closest(`[${ADAPTIVE_ICON_ROOT_ATTR}], [data-sky-popover], [${ADAPTIVE_ICON_ATTR}]`)) {
+                scheduleRefresh();
+                return;
+            }
+        }
+    });
     observer.observe(document.body, {
         childList: true,
         subtree: true,
@@ -182,7 +220,11 @@ export const initAdaptiveIcons = () => {
         attributeFilter: ['src', 'class', 'style']
     });
 
-    window.addEventListener('resize', scheduleRefresh);
+    const handleResize = () => {
+        clearBackdropCache();
+        scheduleRefresh();
+    };
+    window.addEventListener('resize', handleResize);
     window.addEventListener('scroll', scheduleRefresh, true);
     // 窗口配色 / 标签栏主题变化都会改变背景明暗，需要重新判定
     const COLOR_EVENTS = [
@@ -191,14 +233,18 @@ export const initAdaptiveIcons = () => {
         'sky:menubar-theme-change',
         'sky:theme-change'
     ];
-    COLOR_EVENTS.forEach(name => window.addEventListener(name, scheduleRefresh));
+    const handleColorEvent = () => {
+        clearBackdropCache();
+        scheduleRefresh();
+    };
+    COLOR_EVENTS.forEach(name => window.addEventListener(name, handleColorEvent));
 
     return () => {
         initialized = false;
         observer.disconnect();
-        window.removeEventListener('resize', scheduleRefresh);
+        window.removeEventListener('resize', handleResize);
         window.removeEventListener('scroll', scheduleRefresh, true);
-        COLOR_EVENTS.forEach(name => window.removeEventListener(name, scheduleRefresh));
+        COLOR_EVENTS.forEach(name => window.removeEventListener(name, handleColorEvent));
     };
 };
 

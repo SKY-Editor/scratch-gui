@@ -1,3 +1,10 @@
+import {
+  SKY_FOLDER_MODE_EVENT,
+  SKY_FOLDER_MODE_NATIVE,
+  detectSkyFolderMode,
+  persistSkyFolderMode
+} from "../../../lib/sky-folder-mode.js";
+
 const DIVIDER = "//";
 
 /**
@@ -38,6 +45,46 @@ const setFolderOfName = (name, folder) => {
   return basename;
 };
 
+// SKYEditor 临时设置：关闭时沿用 TurboWarp 的「文件夹名//资源名」；
+// 开启后资源名保持原样，归属写入 target.skyFolder / costume.skyFolder / sound.skyFolder。
+let folderStorageMode = detectSkyFolderMode();
+const isNativeFolderMode = () => folderStorageMode === SKY_FOLDER_MODE_NATIVE;
+const setFolderStorageMode = (mode) => {
+  folderStorageMode = mode === SKY_FOLDER_MODE_NATIVE ? SKY_FOLDER_MODE_NATIVE : "name";
+};
+// 设置页可能在没有打开项目的首页被切换，此时角色区插件还没初始化。
+// 先把模式同步到内存态，等插件初始化/项目加载时就会按新设置迁移。
+if (typeof window !== "undefined") {
+  window.addEventListener(SKY_FOLDER_MODE_EVENT, (event) => {
+    const nextMode = event && event.detail && event.detail.mode;
+    if (nextMode) setFolderStorageMode(nextMode);
+  });
+}
+const getFolderOfTarget = (target) => {
+  if (!target) return null;
+  if (isNativeFolderMode() && typeof target.skyFolder === "string" && target.skyFolder) {
+    return target.skyFolder;
+  }
+  const name = typeof target.getName === "function" ? target.getName() :
+    (target.sprite && target.sprite.name);
+  return getFolderFromName(name || "");
+};
+const getFolderOfAsset = (asset) => {
+  if (!asset) return null;
+  if (isNativeFolderMode() && typeof asset.skyFolder === "string" && asset.skyFolder) {
+    return asset.skyFolder;
+  }
+  return getFolderFromName(asset.name || "");
+};
+const getFolderOfVMItem = (item) => {
+  if (!item) return null;
+  if (isNativeFolderMode() && typeof item.skyFolder === "string" && item.skyFolder) {
+    return item.skyFolder;
+  }
+  const name = typeof item.getName === "function" ? item.getName() : item.name;
+  return getFolderFromName(name || "");
+};
+
 const isValidFolderName = (name) => {
   return !name.includes(DIVIDER) && !name.endsWith("/");
 };
@@ -47,6 +94,39 @@ const ensureNotReserved = (name) => {
   if (name === "") return "2";
   if (RESERVED_NAMES.includes(name)) return `${name}2`;
   return name;
+};
+
+// 文件夹插件直接改的是 React 内部组件；SKYEditor 的角色卡会随版本变化。
+// 结构对不上时只跳过增强并记一条可回查的错误，绝不能再把 Promise 打成未处理拒绝。
+const reportFoldersIssue = (action, error, code = "SKY-EXT-0003") => {
+  const issue = error instanceof Error ? error : new Error(String(error || action));
+  try {
+    if (
+      typeof window !== "undefined" &&
+      window.SKYEditorDiagnostics &&
+      typeof window.SKYEditorDiagnostics.reportCode === "function"
+    ) {
+      window.SKYEditorDiagnostics.reportCode({
+        code,
+        error: issue,
+        action: `folders: ${action}`,
+        source: "addon",
+        module: "extension",
+        dedupeKey: `folders:${code}:${action}`,
+        once: true,
+        silent: true,
+      });
+    }
+  } catch (reportError) {
+    // 诊断系统自身不可用时退回控制台，不能影响插件主流程。
+  }
+  try {
+    if (typeof console !== "undefined") {
+      console.warn(`[folders] ${action}，已跳过文件夹增强`, issue);
+    }
+  } catch (logError) {
+    // ignore
+  }
 };
 
 let currentSpriteFolder = null;
@@ -62,12 +142,17 @@ let currentAssetFolder = null;
  * @param {{name: string}} asset a sound or costume asset
  */
 export const addDefaultAssetFolderIfMissing = (asset) => {
-  if (asset && currentAssetFolder !== null && typeof getFolderFromName(asset.name) !== "string") {
+  if (!asset || currentAssetFolder === null) return;
+  if (typeof getFolderOfAsset(asset) === "string") return;
+  if (isNativeFolderMode()) {
+    asset.skyFolder = currentAssetFolder;
+  } else {
     asset.name = setFolderOfName(asset.name, currentAssetFolder);
   }
 };
 
 export default async function ({ addon, console, msg }) {
+  try {
   // The basic premise of how this addon works is relative simple.
   // scratch-gui renders the sprite selectors and asset selectors in a hierarchy like this:
   // <SelectorHOC>
@@ -97,16 +182,56 @@ export default async function ({ addon, console, msg }) {
   let currentSpriteItems;
   let currentAssetItems;
 
+  // SKYEditor 的 SE 角色区/造型区会直接通过 window.SKYEditorFolders 调用这些能力。
+  // 保存最近一次渲染的 SortableHOC 实例，用于在文件夹创建/重命名后同步展开状态。
+  let spriteSortableHOCInstance = null;
+  let assetSortableHOCInstance = null;
+
   const getSortableHOCFromElement = (el) => {
     const nearestSpriteSelector = el.closest("[class*='sprite-selector_sprite-selector']");
-    if (nearestSpriteSelector) {
+    if (nearestSpriteSelector && nearestSpriteSelector[reactInternalKey]) {
       return nearestSpriteSelector[reactInternalKey].child.sibling.child.stateNode;
     }
     const nearestAssetPanelWrapper = el.closest('[class*="asset-panel_wrapper"]');
-    if (nearestAssetPanelWrapper) {
+    if (nearestAssetPanelWrapper && nearestAssetPanelWrapper[reactInternalKey]) {
       return nearestAssetPanelWrapper[reactInternalKey].child.child.stateNode;
     }
-    throw new Error("cannot find SortableHOC");
+    return null;
+  };
+
+  // 不再依赖 child.child.child 这种固定层级：3D 角色卡内部结构比 2D 多，
+  // 而且项目刚载入时子节点可能还没挂完。直接在角色卡的 fiber 子树里找实例。
+  const getSpriteSelectorItemFromElement = (el) => {
+    const key = Object.keys(el).find((i) =>
+      i.startsWith(REACT_INTERNAL_PREFIX) || i.startsWith("__reactFiber$")
+    );
+    if (!key) return null;
+    const visited = new Set();
+    const stack = [el[key]];
+    while (stack.length) {
+      const fiber = stack.pop();
+      if (!fiber || visited.has(fiber)) continue;
+      visited.add(fiber);
+      const instance = fiber.stateNode;
+      if (instance && typeof instance === "object") {
+        const proto = instance.constructor && instance.constructor.prototype;
+        if (
+          instance.props &&
+          (typeof instance.props.asset === "object" ||
+            instance.props.asset === null ||
+            typeof instance.props.asset === "undefined") &&
+          typeof instance.props.dragType === "string" &&
+          proto &&
+          typeof proto.handleClick === "function" &&
+          typeof proto.handleExport === "function"
+        ) {
+          return instance;
+        }
+      }
+      if (fiber.child) stack.push(fiber.child);
+      if (fiber.sibling) stack.push(fiber.sibling);
+    }
+    return null;
   };
 
   const getBackpackFromElement = (el) => {
@@ -210,8 +335,7 @@ export default async function ({ addon, console, msg }) {
     const folders = Object.create(null);
     const result = [];
     for (const item of items) {
-      const name = item.getName ? item.getName() : item.name;
-      const folder = getFolderFromName(name);
+      const folder = getFolderOfVMItem(item);
       if (typeof folder === "string") {
         if (!folders[folder]) {
           folders[folder] = [];
@@ -256,6 +380,10 @@ export default async function ({ addon, console, msg }) {
   };
 
   const verifySortableHOC = (sortableHOCInstance) => {
+    if (!sortableHOCInstance) {
+      reportFoldersIssue("未找到角色/素材排序容器", new Error("Can not comprehend SortableHOC"));
+      return false;
+    }
     const SortableHOC = sortableHOCInstance.constructor;
     if (
       Array.isArray(sortableHOCInstance.props.items) &&
@@ -268,40 +396,67 @@ export default async function ({ addon, console, msg }) {
       typeof SortableHOC.prototype.handleRemoveSortable === "function" &&
       typeof SortableHOC.prototype.setRef === "function"
     )
-      return;
-    throw new Error("Can not comprehend SortableHOC");
+      return true;
+    reportFoldersIssue("角色/素材排序容器结构不兼容", new Error("Can not comprehend SortableHOC"));
+    return false;
   };
 
   const verifySpriteSelectorItem = (spriteSelectorItemInstance) => {
-    const SpriteSelectorItem = spriteSelectorItemInstance.constructor;
-    if (
-      typeof spriteSelectorItemInstance.props.asset === "object" &&
-      typeof spriteSelectorItemInstance.props.name === "string" &&
-      typeof spriteSelectorItemInstance.props.dragType === "string" &&
-      typeof SpriteSelectorItem.prototype.handleClick === "function" &&
-      typeof SpriteSelectorItem.prototype.setRef === "function" &&
-      typeof SpriteSelectorItem.prototype.handleDrag === "function" &&
-      typeof SpriteSelectorItem.prototype.handleDragEnd === "function" &&
-      typeof SpriteSelectorItem.prototype.handleDelete === "function" &&
-      typeof SpriteSelectorItem.prototype.handleDuplicate === "function" &&
-      typeof SpriteSelectorItem.prototype.handleExport === "function"
-    )
-      return;
-    throw new Error("Can not comprehend SpriteSelectorItem");
+    const reasons = [];
+    if (!spriteSelectorItemInstance || !spriteSelectorItemInstance.props) {
+      reasons.push("没有角色卡实例或 props");
+    } else {
+      const props = spriteSelectorItemInstance.props;
+      if (
+        typeof props.asset !== "object" &&
+        props.asset !== null &&
+        typeof props.asset !== "undefined"
+      ) {
+        reasons.push("asset 类型异常");
+      }
+      if (typeof props.dragType !== "string") {
+        reasons.push("dragType 不是字符串");
+      }
+    }
+    const SpriteSelectorItem = spriteSelectorItemInstance && spriteSelectorItemInstance.constructor;
+    const proto = SpriteSelectorItem && SpriteSelectorItem.prototype;
+    if (!proto) {
+      reasons.push("没有组件原型");
+    } else {
+      ["handleClick", "setRef", "handleDrag", "handleDragEnd", "handleDuplicate", "handleExport"]
+        .forEach((method) => {
+          if (typeof proto[method] !== "function") reasons.push(`缺少 ${method}`);
+        });
+      if (
+        typeof proto.handleDelete !== "function" &&
+        typeof proto.handleDeleteButtonClick !== "function"
+      ) {
+        reasons.push("缺少删除处理方法");
+      }
+    }
+    if (reasons.length === 0) return true;
+    reportFoldersIssue(
+      `角色卡结构不兼容：${reasons.join("、")}`,
+      new Error("Can not comprehend SpriteSelectorItem")
+    );
+    return false;
   };
 
-  const verifyVM = (vm) => {
-    const target = vm.runtime.targets[0];
+  const verifyVM = (vmInstance) => {
+    const target = vmInstance && vmInstance.runtime && vmInstance.runtime.targets[0];
     if (
-      typeof vm.installTargets === "function" &&
-      typeof vm.reorderTarget === "function" &&
+      vmInstance &&
+      target &&
+      typeof vmInstance.installTargets === "function" &&
+      typeof vmInstance.reorderTarget === "function" &&
       typeof target.reorderCostume === "function" &&
       typeof target.reorderSound === "function" &&
       typeof target.addCostume === "function" &&
       typeof target.addSound === "function"
     )
-      return;
-    throw new Error("Can not comprehend VM");
+      return true;
+    reportFoldersIssue("虚拟机接口结构不兼容", new Error("Can not comprehend VM"));
+    return false;
   };
 
   const verifyBackpack = (backpackInstance) => {
@@ -352,6 +507,39 @@ export default async function ({ addon, console, msg }) {
       this.cache.clear();
     }
   }
+
+  // 文件列表传给 SortableHOC 的条目不是 VM 对象本身：
+  // 角色条目用 id 指回 target，造型/声音条目用 dragPayload 指回资源。
+  const getGuiItemFolder = (item, itemType) => {
+    if (!item) return null;
+    const rawName = typeof item.getName === "function" ? item.getName() : item.name;
+    if (!isNativeFolderMode()) {
+      return getFolderFromName(typeof rawName === "string" ? rawName : "");
+    }
+    if (itemType === TYPE_SPRITES) {
+      const targetId = item.id;
+      if (targetId !== null && targetId !== undefined &&
+          (typeof targetId === "number" || typeof targetId === "string")) {
+        const target = vm && vm.runtime && vm.runtime.getTargetById(targetId);
+        if (target) {
+          if (typeof target.skyFolder === "string" && target.skyFolder) {
+            return target.skyFolder;
+          }
+          const name = typeof target.getName === "function" ? target.getName() :
+            (target.sprite && target.sprite.name);
+          return getFolderFromName(name || "");
+        }
+      }
+      return null;
+    }
+    const asset = item.dragPayload || item;
+    if (asset && typeof asset.skyFolder === "string" && asset.skyFolder) {
+      return asset.skyFolder;
+    }
+    const name = asset && typeof asset.name === "string" ? asset.name :
+      (typeof rawName === "string" ? rawName : "");
+    return getFolderFromName(name);
+  };
 
   const patchSortableHOC = (SortableHOC, type) => {
     // SortableHOC should be: https://github.com/scratchfoundation/scratch-gui/blob/29d9851778febe4e69fa5111bf7559160611e366/src/lib/sortable-hoc.jsx#L8
@@ -411,6 +599,53 @@ export default async function ({ addon, console, msg }) {
       return id;
     };
 
+    // 空文件夹没有真实子项，单独造一个和普通文件夹同构的条目。
+    // 这样 Scratch 卡片和 SE 文件管理器行都能用同一套渲染逻辑。
+    const createEmptyFolderItem = (folderName, isOpen) => {
+      const reactKey = `&__empty_${folderName}`;
+      const itemUniqueId = `empty&${isOpen}&${folderName}`;
+      let folderItem;
+      let folderData;
+      if (folderItemCache.has(itemUniqueId)) {
+        folderItem = folderItemCache.get(itemUniqueId);
+        folderData = folderItem.name;
+      } else {
+        folderItem = {
+          id: {
+            toString() {
+              return reactKey;
+            },
+          },
+        };
+        folderData = {
+          toString() {
+            return reactKey;
+          },
+        };
+        folderItemCache.set(itemUniqueId, folderItem);
+      }
+
+      folderData.folder = folderName;
+      folderData.folderOpen = isOpen;
+      folderItem.items = [];
+      folderItem.name = folderData;
+
+      if (type === TYPE_SPRITES) {
+        if (!folderItem.costume) folderItem.costume = {};
+        // Scratch 风格会拿这个 asset 当卡片预览；SE 风格会忽略 asset。
+        folderItem.costume.asset = openFolderAsset;
+        if (!folderItem.id) folderItem.id = {};
+        folderItem.id.sa_folder_items = [];
+        folderItem.id.toString = () => reactKey;
+      } else {
+        folderItem.asset = openFolderAsset;
+        if (!folderItem.dragPayload) folderItem.dragPayload = {};
+        folderItem.dragPayload.sa_folder_items = [];
+      }
+
+      return folderItem;
+    };
+
     const processItems = (openFolders, props) => {
       const processItem = (item) => {
         const itemId = item.name;
@@ -430,7 +665,7 @@ export default async function ({ addon, console, msg }) {
           itemCache.set(itemId, newItem);
         }
 
-        const itemFolderName = getFolderFromName(item.name);
+        const itemFolderName = getGuiItemFolder(item, type);
 
         Object.assign(newItem, item);
         itemData.realName = item.name;
@@ -457,7 +692,7 @@ export default async function ({ addon, console, msg }) {
       let i = 0;
       while (i < props.items.length) {
         const item = props.items[i];
-        const folderName = getFolderFromName(item.name);
+        const folderName = getGuiItemFolder(item, type);
 
         if (folderName === null) {
           items.push(processItem(item).newItem);
@@ -473,7 +708,7 @@ export default async function ({ addon, console, msg }) {
           while (i < props.items.length) {
             const childItem = props.items[i];
             const processedItem = processItem(childItem);
-            if (getFolderFromName(childItem.name) !== folderName) {
+            if (getGuiItemFolder(childItem, type) !== folderName) {
               break;
             }
             folderItems.push(processedItem.newItem);
@@ -567,6 +802,19 @@ export default async function ({ addon, console, msg }) {
         i++;
       }
 
+      // 文件夹清单里的空文件夹没有真实子项，补在列表末尾。
+      // 非空文件夹仍由真实资源生成，避免重复。
+      const registryScope = type === TYPE_SPRITES ? "SPRITE" : props.dragType;
+      if (registryScope) {
+        syncFolderRegistryFromItems(registryScope, props.items);
+        const seenFolders = new Set(folderOccurrences.keys());
+        for (const folderName of readFolderRegistry(registryScope)) {
+          if (seenFolders.has(folderName)) continue;
+          const isOpen = openFolders.indexOf(folderName) !== -1;
+          items.push(createEmptyFolderItem(folderName, isOpen));
+        }
+      }
+
       itemCache.endTick();
       folderItemCache.endTick();
       folderAssetCache.endTick();
@@ -592,7 +840,7 @@ export default async function ({ addon, console, msg }) {
       const folders = [];
       const selectedItem = getSelectedItem(this);
       if (selectedItem && !selectedItem.isStage) {
-        const folder = getFolderFromName(selectedItem.name);
+        const folder = getGuiItemFolder(selectedItem, type);
         folders.push(folder);
         if (type === TYPE_SPRITES) {
           currentSpriteFolder = folder;
@@ -609,7 +857,7 @@ export default async function ({ addon, console, msg }) {
       // Do part of componentDidUpdate on mount as well
       const selectedItem = getSelectedItem(this);
       if (selectedItem) {
-        const folder = getFolderFromName(selectedItem.name);
+        const folder = getGuiItemFolder(selectedItem, type);
         if (type === TYPE_SPRITES) {
           currentSpriteFolder = folder;
         } else if (type === TYPE_ASSETS) {
@@ -622,7 +870,7 @@ export default async function ({ addon, console, msg }) {
     SortableHOC.prototype.componentDidUpdate = function (prevProps, prevState) {
       const selectedItem = getSelectedItem(this);
       if (selectedItem) {
-        const folder = getFolderFromName(selectedItem.name);
+        const folder = getGuiItemFolder(selectedItem, type);
         const currentFolder = this.state.folders.includes(folder) ? folder : null;
         if (type === TYPE_SPRITES) {
           currentSpriteFolder = currentFolder;
@@ -660,8 +908,10 @@ export default async function ({ addon, console, msg }) {
 
       if (type === TYPE_SPRITES) {
         currentSpriteItems = this.props.items;
+        spriteSortableHOCInstance = this;
       } else if (type === TYPE_ASSETS) {
         currentAssetItems = this.props.items;
+        assetSortableHOCInstance = this;
       }
       const result = originalSortableHOCRender.call(this);
       this.props = originalProps;
@@ -670,20 +920,33 @@ export default async function ({ addon, console, msg }) {
   };
 
   const getAllFolders = (component) => {
-    const result = new Set();
+    const scope = component.props.dragType;
+    const result = new Set(readFolderRegistry(scope));
     let items;
-    if (component.props.dragType === "SPRITE") {
+    if (scope === "SPRITE") {
       items = currentSpriteItems;
     } else {
       items = currentAssetItems;
     }
-    for (const item of items) {
-      const data = getItemData(item);
-      if (typeof data.folder === "string") {
-        result.add(data.folder);
+    if (Array.isArray(items)) {
+      for (const item of items) {
+        const data = getItemData(item);
+        if (data && typeof data.folder === "string") {
+          result.add(data.folder);
+        }
       }
     }
     return Array.from(result);
+  };
+
+  // 新建文件夹的默认名不跟随当前角色；已有同名时按“新建文件夹 2/3...”避让。
+  const getNewFolderDefaultName = (component) => {
+    const existing = new Set(getAllFolders(component));
+    const base = "新建文件夹";
+    if (!existing.has(base)) return base;
+    let index = 2;
+    while (existing.has(`${base} ${index}`)) index++;
+    return `${base} ${index}`;
   };
 
   const isFolderOpen = (component, folder) => {
@@ -708,73 +971,501 @@ export default async function ({ addon, console, msg }) {
     });
   };
 
+  const isSeVariant = (component) => (
+    component &&
+    (component.props.variant === "se" || component.props.variant === "se-costume")
+  );
+
+  const showFolderAlert = (message, title) => {
+    addon.tab.confirm(
+      title || msg("name-prompt-title"),
+      message,
+      { useEditorClasses: true, skyDialog: true }
+    );
+  };
+
+  const getSortableHOCForScope = (scope) => (
+    String(scope).toUpperCase() === "SPRITE" ? spriteSortableHOCInstance : assetSortableHOCInstance
+  );
+
+  // SKYEditor: 文件夹清单（含没有任何资源的空文件夹）。
+  // folders 插件原生只把文件夹编码在资源名里，空文件夹没有资源可挂靠，
+  // 所以把清单额外存到 target.skyFolders，随 sb3 一起保存。
+  const FOLDER_REGISTRY_KEYS = {
+    SPRITE: "sprites",
+    COSTUME: "costumes",
+    SOUND: "sounds"
+  };
+
+  const normalizeFolderNames = (names) => {
+    if (!Array.isArray(names)) return [];
+    const result = [];
+    const seen = new Set();
+    for (const name of names) {
+      if (typeof name !== "string") continue;
+      const trimmed = name.trim();
+      if (!trimmed || !isValidFolderName(trimmed) || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      result.push(trimmed);
+    }
+    return result;
+  };
+
+  const getFolderRegistryOwner = (scope) => {
+    const normalized = String(scope || "").toUpperCase();
+    if (normalized === "SPRITE") {
+      return vm && vm.runtime ? vm.runtime.getTargetForStage() : null;
+    }
+    return vm ? vm.editingTarget : null;
+  };
+
+  const readFolderRegistry = (scope, owner) => {
+    const key = FOLDER_REGISTRY_KEYS[String(scope || "").toUpperCase()];
+    const resolvedOwner = owner || getFolderRegistryOwner(scope);
+    if (!key || !resolvedOwner || !resolvedOwner.skyFolders ||
+        !Array.isArray(resolvedOwner.skyFolders[key])) {
+      return [];
+    }
+    return normalizeFolderNames(resolvedOwner.skyFolders[key]);
+  };
+
+  const writeFolderRegistry = (scope, names, owner) => {
+    const key = FOLDER_REGISTRY_KEYS[String(scope || "").toUpperCase()];
+    const resolvedOwner = owner || getFolderRegistryOwner(scope);
+    if (!key || !resolvedOwner) return false;
+    const normalized = normalizeFolderNames(names);
+    if (!resolvedOwner.skyFolders || typeof resolvedOwner.skyFolders !== "object" ||
+        Array.isArray(resolvedOwner.skyFolders)) {
+      resolvedOwner.skyFolders = {};
+    }
+    if (normalized.length) {
+      resolvedOwner.skyFolders[key] = normalized;
+    } else {
+      delete resolvedOwner.skyFolders[key];
+    }
+    if (!Object.keys(resolvedOwner.skyFolders).length) {
+      delete resolvedOwner.skyFolders;
+    }
+    return true;
+  };
+
+  const addFolderToRegistry = (scope, folder, owner) => {
+    if (typeof folder !== "string" || !folder) return false;
+    const current = readFolderRegistry(scope, owner);
+    if (current.includes(folder)) return false;
+    return writeFolderRegistry(scope, [...current, folder], owner);
+  };
+
+  const removeFolderFromRegistry = (scope, folder, owner) => {
+    if (typeof folder !== "string" || !folder) return false;
+    const current = readFolderRegistry(scope, owner);
+    if (!current.includes(folder)) return false;
+    return writeFolderRegistry(scope, current.filter(name => name !== folder), owner);
+  };
+
+  const renameFolderInRegistry = (scope, oldName, newName, owner) => {
+    const current = readFolderRegistry(scope, owner);
+    const next = current.filter(name => name !== oldName);
+    if (newName && !next.includes(newName)) next.push(newName);
+    return writeFolderRegistry(scope, next, owner);
+  };
+
+  // 从真实资源名里补齐文件夹清单。这样老项目/插件直接改名产生的文件夹
+  // 也会被登记，之后即使最后一个子资源被删除，文件夹也能保留。
+  const syncFolderRegistryFromItems = (scope, items, owner) => {
+    const key = FOLDER_REGISTRY_KEYS[String(scope || "").toUpperCase()];
+    if (!key || !Array.isArray(items)) return readFolderRegistry(scope, owner);
+    const current = readFolderRegistry(scope, owner);
+    const known = new Set(current);
+    let changed = false;
+    for (const item of items) {
+      if (!item) continue;
+      const rawName = typeof item.getName === "function" ? item.getName() : item.name;
+      // props.items 里的条目可能已经被插件包装成 name 对象（folder / realName），
+      // 也可能仍是 VM 的字符串名称；两种都要能补登记，老项目才不会丢文件夹。
+      let folder = null;
+      if (isNativeFolderMode()) {
+        folder = getGuiItemFolder(
+          item,
+          String(scope).toUpperCase() === "SPRITE" ? TYPE_SPRITES : TYPE_ASSETS
+        );
+      } else if (typeof rawName === "string") {
+        folder = getFolderFromName(rawName);
+      } else if (rawName && typeof rawName === "object") {
+        if (typeof rawName.folder === "string") {
+          folder = rawName.folder;
+        } else if (typeof rawName.realName === "string") {
+          folder = getFolderFromName(rawName.realName);
+        }
+      }
+      if (folder && isValidFolderName(folder) && !known.has(folder)) {
+        known.add(folder);
+        changed = true;
+      }
+    }
+    if (changed) writeFolderRegistry(scope, Array.from(known), owner);
+    return Array.from(known);
+  };
+
+  const refreshFolderPane = (scope) => {
+    const instance = getSortableHOCForScope(scope);
+    if (instance) instance.forceUpdate();
+    if (vm) vm.emitTargetsUpdate();
+  };
+
+  const setFolderOpenOnInstance = (instance, folder, open) => {
+    if (!instance) return;
+    instance.setState((prevState) => {
+      let folders = (prevState && prevState.folders) || [];
+      folders = folders.filter((i) => i !== folder);
+      if (open) folders = [...folders, folder];
+      return { folders };
+    });
+  };
+
+  const isFolderOpenOnInstance = (instance, folder) => {
+    const folders = (instance && instance.state && instance.state.folders) || [];
+    return folders.includes(folder);
+  };
+
+  const renameItemsInFolder = (dragType, oldName, newName) => {
+    if (dragType === "SPRITE") {
+      for (const target of vm.runtime.targets) {
+        if (target.isOriginal && getFolderOfTarget(target) === oldName) {
+          if (isNativeFolderMode()) {
+            if (newName) {
+              target.skyFolder = newName;
+            } else {
+              delete target.skyFolder;
+            }
+          } else {
+            vm.renameSprite(target.id, ensureNotReserved(setFolderOfName(target.getName(), newName)));
+          }
+        }
+      }
+      if (isNativeFolderMode()) {
+        fixTargetOrder();
+        vm.emitTargetsUpdate();
+      } else {
+        vm.emitWorkspaceUpdate();
+        fixTargetOrder();
+      }
+    } else if (dragType === "COSTUME" && vm.editingTarget) {
+      const costumes = vm.editingTarget.sprite.costumes;
+      for (let i = 0; i < costumes.length; i++) {
+        const costume = costumes[i];
+        if (getFolderOfAsset(costume) === oldName) {
+          if (isNativeFolderMode()) {
+            if (newName) {
+              costume.skyFolder = newName;
+            } else {
+              delete costume.skyFolder;
+            }
+          } else {
+            vm.renameCostume(i, setFolderOfName(costume.name, newName));
+          }
+        }
+      }
+      if (isNativeFolderMode()) vm.emitTargetsUpdate();
+      fixCostumeOrder();
+    } else if (dragType === "SOUND" && vm.editingTarget) {
+      const sounds = vm.editingTarget.sprite.sounds;
+      for (let i = 0; i < sounds.length; i++) {
+        const sound = sounds[i];
+        if (getFolderOfAsset(sound) === oldName) {
+          if (isNativeFolderMode()) {
+            if (newName) {
+              sound.skyFolder = newName;
+            } else {
+              delete sound.skyFolder;
+            }
+          } else {
+            vm.renameSound(i, setFolderOfName(sound.name, newName));
+          }
+        }
+      }
+      if (isNativeFolderMode()) vm.emitTargetsUpdate();
+      fixSoundOrder();
+    }
+  };
+
+  const renameFolderInScope = (scope, oldName, newName) => {
+    if (typeof oldName !== "string" || !oldName) return false;
+    if (newName !== null &&
+        (typeof newName !== "string" || !newName || !isValidFolderName(newName))) {
+      return false;
+    }
+    const normalizedScope = String(scope).toUpperCase();
+    const instance = getSortableHOCForScope(normalizedScope);
+    const wasOpen = isFolderOpenOnInstance(instance, oldName);
+    setFolderOpenOnInstance(instance, oldName, false);
+    renameItemsInFolder(normalizedScope, oldName, newName);
+    // 空文件夹没有子项，renameItemsInFolder 不会碰它，需要单独更新清单。
+    renameFolderInRegistry(normalizedScope, oldName, newName);
+    if (wasOpen && newName) setFolderOpenOnInstance(instance, newName, true);
+    refreshFolderPane(normalizedScope);
+    return true;
+  };
+
+  const removeFolderInScope = (scope, folder) => {
+    if (typeof folder !== "string" || !folder) return false;
+    const normalizedScope = String(scope).toUpperCase();
+    const instance = getSortableHOCForScope(normalizedScope);
+    setFolderOpenOnInstance(instance, folder, false);
+    renameItemsInFolder(normalizedScope, folder, null);
+    removeFolderFromRegistry(normalizedScope, folder);
+    refreshFolderPane(normalizedScope);
+    return true;
+  };
+
+  const createFolderInScope = ({ scope, targetId, targetIndex, name }) => {
+    const normalizedScope = String(scope || "").toUpperCase();
+    const folderName = String(name || "").trim();
+    if (!folderName || !isValidFolderName(folderName)) return false;
+    const instance = getSortableHOCForScope(normalizedScope);
+
+    if (normalizedScope === "SPRITE") {
+      // targetId 为空代表建立一个空文件夹（不移动任何角色）。
+      if (targetId) {
+        const target = vm.runtime.getTargetById(targetId);
+        if (!target) return false;
+        if (!target.isStage) {
+          if (isNativeFolderMode()) {
+            target.skyFolder = folderName;
+            fixTargetOrder();
+            vm.emitWorkspaceUpdate();
+          } else {
+            vm.renameSprite(target.id, ensureNotReserved(setFolderOfName(target.getName(), folderName)));
+            fixTargetOrder();
+            vm.emitWorkspaceUpdate();
+          }
+        }
+      }
+      addFolderToRegistry(normalizedScope, folderName);
+      setFolderOpenOnInstance(instance, folderName, true);
+      refreshFolderPane(normalizedScope);
+      return true;
+    }
+
+    if (!vm.editingTarget) return false;
+    if (normalizedScope === "COSTUME") {
+      // 只有明确传入了目标资源索引才移动资源；否则就是新建空文件夹。
+      if (Number.isInteger(targetIndex)) {
+        const costumes = vm.editingTarget.sprite.costumes;
+        const costume = costumes[targetIndex];
+        if (!costume) return false;
+        if (isNativeFolderMode()) {
+          costume.skyFolder = folderName;
+        } else {
+          vm.renameCostume(targetIndex, setFolderOfName(costume.name, folderName));
+        }
+        fixCostumeOrder();
+      }
+      addFolderToRegistry(normalizedScope, folderName);
+      setFolderOpenOnInstance(instance, folderName, true);
+      refreshFolderPane(normalizedScope);
+      return true;
+    }
+    if (normalizedScope === "SOUND") {
+      if (Number.isInteger(targetIndex)) {
+        const sounds = vm.editingTarget.sprite.sounds;
+        const sound = sounds[targetIndex];
+        if (!sound) return false;
+        if (isNativeFolderMode()) {
+          sound.skyFolder = folderName;
+        } else {
+          vm.renameSound(targetIndex, setFolderOfName(sound.name, folderName));
+        }
+        fixSoundOrder();
+      }
+      addFolderToRegistry(normalizedScope, folderName);
+      setFolderOpenOnInstance(instance, folderName, true);
+      refreshFolderPane(normalizedScope);
+      return true;
+    }
+    return false;
+  };
+
+  // 把指定角色/造型/声音移入文件夹或移出文件夹（folder 为空则移出）。
+  // 供 SE 角色区 React 右键菜单和传统菜单共用，和 createFolderInScope 保持一致的数据流。
+  const setItemFolderInScope = ({ scope, targetId, targetIndex, folder }) => {
+    const normalizedScope = String(scope || "").toUpperCase();
+    const normalizedFolder = folder === null || folder === undefined ? "" : String(folder).trim();
+    if (normalizedFolder && !isValidFolderName(normalizedFolder)) return false;
+
+    if (normalizedScope === "SPRITE") {
+      if (!targetId) return false;
+      const target = vm.runtime.getTargetById(targetId);
+      if (!target || target.isStage) return false;
+      if (normalizedFolder) addFolderToRegistry(normalizedScope, normalizedFolder);
+      if (isNativeFolderMode()) {
+        if (normalizedFolder) {
+          target.skyFolder = normalizedFolder;
+        } else {
+          delete target.skyFolder;
+        }
+      } else {
+        vm.renameSprite(target.id, ensureNotReserved(setFolderOfName(target.getName(), normalizedFolder || null)));
+      }
+      fixTargetOrder();
+      vm.emitWorkspaceUpdate();
+      refreshFolderPane(normalizedScope);
+      return true;
+    }
+
+    if (!vm.editingTarget) return false;
+    if (normalizedScope === "COSTUME") {
+      if (!Number.isInteger(targetIndex)) return false;
+      const costumes = vm.editingTarget.sprite.costumes;
+      const costume = costumes[targetIndex];
+      if (!costume) return false;
+      if (normalizedFolder) addFolderToRegistry(normalizedScope, normalizedFolder);
+      if (isNativeFolderMode()) {
+        if (normalizedFolder) {
+          costume.skyFolder = normalizedFolder;
+        } else {
+          delete costume.skyFolder;
+        }
+      } else {
+        vm.renameCostume(targetIndex, setFolderOfName(costume.name, normalizedFolder || null));
+      }
+      fixCostumeOrder();
+      refreshFolderPane(normalizedScope);
+      return true;
+    }
+    if (normalizedScope === "SOUND") {
+      if (!Number.isInteger(targetIndex)) return false;
+      const sounds = vm.editingTarget.sprite.sounds;
+      const sound = sounds[targetIndex];
+      if (!sound) return false;
+      if (normalizedFolder) addFolderToRegistry(normalizedScope, normalizedFolder);
+      if (isNativeFolderMode()) {
+        if (normalizedFolder) {
+          sound.skyFolder = normalizedFolder;
+        } else {
+          delete sound.skyFolder;
+        }
+      } else {
+        vm.renameSound(targetIndex, setFolderOfName(sound.name, normalizedFolder || null));
+      }
+      fixSoundOrder();
+      refreshFolderPane(normalizedScope);
+      return true;
+    }
+    return false;
+  };
+
+  window.SKYEditorFolders = {
+    createFolder: (options) => {
+      try {
+        return createFolderInScope(options || {});
+      } catch (error) {
+        console.warn("SKYEditor folders: createFolder failed", error);
+        return false;
+      }
+    },
+    setItemFolder: (options) => {
+      try {
+        return setItemFolderInScope(options || {});
+      } catch (error) {
+        console.warn("SKYEditor folders: setItemFolder failed", error);
+        return false;
+      }
+    },
+    renameFolder: ({ scope, oldName, newName } = {}) => {
+      try {
+        return renameFolderInScope(scope, oldName, newName);
+      } catch (error) {
+        console.warn("SKYEditor folders: renameFolder failed", error);
+        return false;
+      }
+    },
+    removeFolder: ({ scope, folder } = {}) => {
+      try {
+        return removeFolderInScope(scope, folder);
+      } catch (error) {
+        console.warn("SKYEditor folders: removeFolder failed", error);
+        return false;
+      }
+    },
+    setFolderOpen: ({ scope, folder, open } = {}) => {
+      setFolderOpenOnInstance(getSortableHOCForScope(scope), folder, !!open);
+      return true;
+    },
+    getFolders: (options = {}) => {
+      const scope = typeof options === "string" ? options : options.scope;
+      try {
+        return readFolderRegistry(scope);
+      } catch (error) {
+        console.warn("SKYEditor folders: getFolders failed", error);
+        return [];
+      }
+    },
+    getStorageMode: () => folderStorageMode,
+    setStorageMode: (mode) => {
+      setFolderStorageMode(mode);
+      persistSkyFolderMode(folderStorageMode);
+      normalizeFolderStorage("bridge");
+      return folderStorageMode;
+    }
+  };
+  window.dispatchEvent(new CustomEvent("sky-folder-bridge-ready"));
+
   await addon.tab.scratchClassReady();
   addon.tab.createEditorContextMenu((ctxType, ctx) => {
     if (ctxType !== "sprite" && ctxType !== "costume" && ctxType !== "sound") return;
     const component = ctx.target[addon.tab.traps.getInternalKey(ctx.target)].return.return.return.stateNode;
     const data = getItemData(component.props);
     if (!data) return;
+    const seVariant = isSeVariant(component);
+    ctx.target.removeAttribute("sa-folders-se");
+    if (seVariant && component.props.dragType === "SPRITE") {
+      // SE 角色区角色/文件夹行的右键菜单已由 React 端统一接管，
+      // 不允许 folders 插件再往 React 菜单 DOM 尾部注入重复项。
+      ctx.target.setAttribute("sa-folders-se", "true");
+      ctx.target.setAttribute(
+        "sa-folders-context-type",
+        typeof data.folder === "string" ? "folder" : "asset"
+      );
+      return [];
+    }
     if (typeof data.folder === "string") {
       ctx.target.setAttribute("sa-folders-context-type", "folder");
+      if (seVariant) {
+        // SE 角色区/造型区由 React 行内菜单接管重命名和删除，
+        // 不让插件继续注入“重命名文件夹/移除文件夹”菜单。
+        ctx.target.setAttribute("sa-folders-se", "true");
+        return [];
+      }
 
       const renameItems = (newName) => {
-        const isOpen = isFolderOpen(component, data.folder);
-        setFolderOpen(component, data.folder, false);
-        if (isOpen && typeof newName === "string") {
-          setFolderOpen(component, newName, true);
-        }
-        if (component.props.dragType === "SPRITE") {
-          for (const target of vm.runtime.targets) {
-            if (target.isOriginal) {
-              if (getFolderFromName(target.getName()) === data.folder) {
-                vm.renameSprite(target.id, ensureNotReserved(setFolderOfName(target.getName(), newName)));
-              }
-            }
-          }
-          vm.emitWorkspaceUpdate();
-          fixTargetOrder();
-        } else if (component.props.dragType === "COSTUME") {
-          for (let i = 0; i < vm.editingTarget.sprite.costumes.length; i++) {
-            const costume = vm.editingTarget.sprite.costumes[i];
-            if (getFolderFromName(costume.name) === data.folder) {
-              vm.renameCostume(i, setFolderOfName(costume.name, newName));
-            }
-          }
-          fixCostumeOrder();
-        } else if (component.props.dragType === "SOUND") {
-          for (let i = 0; i < vm.editingTarget.sprite.sounds.length; i++) {
-            const sound = vm.editingTarget.sprite.sounds[i];
-            if (getFolderFromName(sound.name) === data.folder) {
-              vm.renameSound(i, setFolderOfName(sound.name, newName));
-            }
-          }
-          fixSoundOrder();
-        }
+        renameFolderInScope(component.props.dragType, data.folder, newName);
       };
       const renameFolder = async () => {
         let newName = await addon.tab.prompt(
           msg("rename-folder-prompt-title"),
           msg("rename-folder-prompt"),
           data.folder,
-          { useEditorClasses: true }
+          { useEditorClasses: true, skyDialog: true }
         );
         // Prompt cancelled, do not rename
         if (newName === null) {
           return;
         }
-        if (!isValidFolderName(newName)) {
-          alert(msg("name-not-allowed"));
+        // Empty name removes the folder, matching the upstream addon.
+        if (!newName) {
+          renameItems(null);
           return;
         }
-        // Empty name will remove the folder
-        if (!newName) {
-          newName = null;
+        if (!isValidFolderName(newName)) {
+          showFolderAlert(msg("name-not-allowed"), msg("rename-folder-prompt-title"));
+          return;
         }
         renameItems(newName);
       };
 
       const removeFolder = () => {
-        renameItems(null);
+        removeFolderInScope(component.props.dragType, data.folder);
       };
       return [
         {
@@ -796,40 +1487,68 @@ export default async function ({ addon, console, msg }) {
       ctx.target.setAttribute("sa-folders-context-type", "asset");
       const setFolder = (folder) => {
         if (component.props.dragType === "SPRITE") {
-          const target = vm.runtime.getTargetById(component.props.id);
-          vm.renameSprite(component.props.id, ensureNotReserved(setFolderOfName(target.getName(), folder)));
-          fixTargetOrder();
-          vm.emitWorkspaceUpdate();
+          setItemFolderInScope({
+            scope: "SPRITE",
+            targetId: component.props.id,
+            folder
+          });
         } else if (component.props.dragType === "COSTUME") {
           const data = getItemData(component.props);
-          const index = data.realIndex;
-          const asset = vm.editingTarget.sprite.costumes[index];
-          vm.renameCostume(vm.editingTarget.sprite.costumes.indexOf(asset), setFolderOfName(asset.name, folder));
-          fixCostumeOrder();
+          setItemFolderInScope({
+            scope: "COSTUME",
+            targetIndex: data.realIndex,
+            folder
+          });
         } else if (component.props.dragType === "SOUND") {
           const data = getItemData(component.props);
-          const index = data.realIndex;
-          const asset = vm.editingTarget.sprite.sounds[index];
-          vm.renameSound(vm.editingTarget.sprite.sounds.indexOf(asset), setFolderOfName(asset.name, folder));
-          fixSoundOrder();
+          setItemFolderInScope({
+            scope: "SOUND",
+            targetIndex: data.realIndex,
+            folder
+          });
         }
       };
 
       const createFolder = async () => {
+        if (seVariant) {
+          window.dispatchEvent(new CustomEvent("sky-folder-create-request", {
+            detail: {
+              scope: component.props.dragType,
+              targetId: component.props.id,
+              targetIndex: data.realIndex
+            }
+          }));
+          return;
+        }
         const name = await addon.tab.prompt(
           msg("name-prompt-title"),
           msg("name-prompt"),
-          getNameWithoutFolder(data.realName),
-          { useEditorClasses: true }
+          getNewFolderDefaultName(component),
+          { useEditorClasses: true, skyDialog: true }
         );
         if (name === null) {
           return;
         }
-        if (!isValidFolderName(name)) {
-          alert(msg("name-not-allowed"));
+        const trimmedName = String(name || "").trim();
+        if (!trimmedName || !isValidFolderName(trimmedName)) {
+          showFolderAlert(msg("name-not-allowed"));
           return;
         }
-        setFolder(name);
+        // 从角色右键菜单创建文件夹时自动把该角色移入新文件夹；
+        // 造型/声音等其它 scope 仍创建空文件夹，由桥接内部登记并展开文件夹。
+        const folderBridge = window.SKYEditorFolders;
+        if (folderBridge && typeof folderBridge.createFolder === "function") {
+          const created = folderBridge.createFolder({
+            scope: component.props.dragType,
+            targetId: component.props.dragType === "SPRITE" ? component.props.id : undefined,
+            name: trimmedName
+          });
+          if (!created) {
+            showFolderAlert(msg("name-not-allowed"));
+          }
+          return;
+        }
+        setFolder(trimmedName);
       };
       const base = [
         {
@@ -954,17 +1673,30 @@ export default async function ({ addon, console, msg }) {
         }
         if (typeof itemData.folder === "string") {
           this.props.name = itemData.folder;
-          if (itemData.folderOpen) {
-            this.props.details = msg("open-folder");
+          if (this.props.variant === "se" || this.props.variant === "se-costume") {
+            // SE 文件夹行由 React 侧提供图标、缩进、计数和行内重命名，
+            // 这里只保留文件夹语义，不再套随机 pastel 背景。
+            this.props.details = null;
+            this.props.selected = false;
+            this.props.number = null;
+            this.props.className = `${this.props.className || ""} sa-folders-folder sa-folders-se`;
           } else {
-            this.props.details = msg("closed-folder");
+            if (itemData.folderOpen) {
+              this.props.details = msg("open-folder");
+            } else {
+              this.props.details = msg("closed-folder");
+            }
+            this.props.selected = false;
+            this.props.number = null;
+            this.props.className = `${this.props.className || ""} ${getFolderColorClass(itemData.folder)} sa-folders-folder`;
           }
-          this.props.selected = false;
-          this.props.number = null;
-          this.props.className += ` ${getFolderColorClass(itemData.folder)} sa-folders-folder`;
         }
         if (typeof itemData.inFolder === "string") {
-          this.props.className += ` ${getFolderColorClass(itemData.inFolder)}`;
+          if (this.props.variant === "se" || this.props.variant === "se-costume") {
+            this.props.className = `${this.props.className || ""} sa-folders-child`;
+          } else {
+            this.props.className = `${this.props.className || ""} ${getFolderColorClass(itemData.inFolder)}`;
+          }
         }
 
         const result = originalRender.call(this);
@@ -974,6 +1706,104 @@ export default async function ({ addon, console, msg }) {
       }
       return originalRender.call(this);
     };
+  };
+
+  let normalizingFolderStorage = false;
+  // 统一的保存方式迁移：旧项目 → 原生元数据，或原生项目 → 重命名形式。
+  // 只在项目载入、切换标签页、用户切换设置时执行；避免每次列表刷新都改名。
+  const normalizeFolderStorage = (reason = "manual") => {
+    if (!vm || !vm.runtime || normalizingFolderStorage) return;
+    normalizingFolderStorage = true;
+    try {
+      const native = isNativeFolderMode();
+      const spriteFolders = new Set(readFolderRegistry("SPRITE"));
+      const originals = vm.runtime.targets.filter(target => target && target.isOriginal);
+      for (const target of originals) {
+        if (!target.isStage) {
+          const oldName = target.getName();
+          const folder = (typeof target.skyFolder === "string" && target.skyFolder) ||
+            getFolderFromName(oldName);
+          const base = getNameWithoutFolder(oldName);
+          if (native) {
+            if (folder) {
+              target.skyFolder = folder;
+              spriteFolders.add(folder);
+            } else {
+              delete target.skyFolder;
+            }
+            if (base && base !== oldName) {
+              vm.renameSprite(target.id, ensureNotReserved(base));
+            }
+          } else {
+            const desired = folder ? setFolderOfName(base, folder) : base;
+            if (desired && desired !== oldName) {
+              vm.renameSprite(target.id, ensureNotReserved(desired));
+            }
+            delete target.skyFolder;
+            if (folder) spriteFolders.add(folder);
+          }
+        }
+
+        for (const scope of ["COSTUME", "SOUND"]) {
+          const key = scope === "COSTUME" ? "costumes" : "sounds";
+          const assets = target.sprite && target.sprite[key];
+          if (!Array.isArray(assets)) continue;
+          const assetFolders = new Set(readFolderRegistry(scope, target));
+          const renameAsset = (index, name) => {
+            if (scope === "COSTUME") {
+              target.renameCostume(index, name);
+            } else {
+              target.renameSound(index, name);
+            }
+          };
+          for (let i = 0; i < assets.length; i++) {
+            const asset = assets[i];
+            if (!asset) continue;
+            const folder = (typeof asset.skyFolder === "string" && asset.skyFolder) ||
+              getFolderFromName(asset.name);
+            const base = getNameWithoutFolder(asset.name);
+            if (native) {
+              if (folder) {
+                asset.skyFolder = folder;
+                assetFolders.add(folder);
+              } else {
+                delete asset.skyFolder;
+              }
+              if (base && base !== asset.name) {
+                renameAsset(i, base);
+              }
+            } else {
+              const desired = folder ? setFolderOfName(base, folder) : base;
+              if (desired && desired !== asset.name) {
+                renameAsset(i, desired);
+              }
+              delete asset.skyFolder;
+              if (folder) assetFolders.add(folder);
+            }
+          }
+          writeFolderRegistry(scope, Array.from(assetFolders), target);
+        }
+        // 每个角色自己的造型/声音顺序都要整理；只处理 editingTarget 会让
+        // 没在编辑中的角色在下次选中时文件夹分组错位。
+        fixCostumeOrder(target);
+        fixSoundOrder(target);
+      }
+      writeFolderRegistry("SPRITE", Array.from(spriteFolders));
+      fixTargetOrder();
+      if (vm.editingTarget) {
+        fixCostumeOrder();
+        fixSoundOrder();
+      }
+      vm.emitTargetsUpdate();
+      vm.emitWorkspaceUpdate();
+      refreshFolderPane("SPRITE");
+      refreshFolderPane("COSTUME");
+      refreshFolderPane("SOUND");
+    } catch (error) {
+      reportFoldersIssue(`文件夹保存方式迁移失败（${reason}）`, error, "SKY-EXT-0002");
+    } finally {
+      normalizingFolderStorage = false;
+    }
   };
 
   const patchVM = () => {
@@ -987,7 +1817,11 @@ export default async function ({ addon, console, msg }) {
         if (Array.isArray(targets) && !wholeProject) {
           for (const target of targets) {
             if (target.sprite) {
-              target.sprite.name = setFolderOfName(target.sprite.name, currentSpriteFolder);
+              if (isNativeFolderMode()) {
+                target.skyFolder = currentSpriteFolder;
+              } else {
+                target.sprite.name = setFolderOfName(target.sprite.name, currentSpriteFolder);
+              }
             }
           }
         }
@@ -1023,7 +1857,7 @@ export default async function ({ addon, console, msg }) {
     };
 
     const abstractReorder = (
-      { guiItems, getAll, set, rename, getVMItemFromGUIItem, zeroIndexed, onFolderChanged },
+      { guiItems, getAll, set, rename, setFolder, getVMItemFromGUIItem, zeroIndexed, onFolderChanged },
       itemIndex,
       newIndex
     ) => {
@@ -1035,7 +1869,6 @@ export default async function ({ addon, console, msg }) {
       }
 
       let assets = getAll();
-      const originalAssets = getAll();
 
       const targetItem = guiItems[itemIndex - (zeroIndexed ? 0 : 1)];
       const itemAtNewIndex = guiItems[newIndex - (zeroIndexed ? 0 : 1)];
@@ -1062,7 +1895,36 @@ export default async function ({ addon, console, msg }) {
       assets = assets.filter((i) => !reorderingAssets.includes(i));
 
       let realNewIndex;
-      if (newIndex === (zeroIndexed ? 0 : 1)) {
+      if (typeof itemAtNewIndexData.folder === "string") {
+        if (typeof targetItemData.folder === "string" ||
+            (targetItemData.inFolder === itemAtNewIndexData.folder && newIndex >= itemIndex)) {
+          // 文件夹不能拖进文件夹；已在目标文件夹内时，只有向上拖到标题才视为移出。
+          return false;
+        }
+        const folderItems = Array.isArray(itemAtNewIndex.items) ? itemAtNewIndex.items : [];
+        if (newIndex < itemIndex) {
+          // 从文件夹下方往上拖到文件夹标题：放到文件夹前面（相当于移出文件夹）。
+          let firstAsset = null;
+          for (const folderItem of folderItems) {
+            firstAsset = getVMItemFromGUIItem(folderItem, assets);
+            if (firstAsset) break;
+          }
+          realNewIndex = firstAsset ? assets.indexOf(firstAsset) : assets.length;
+        } else {
+          // 从上方拖进文件夹：放到文件夹内最后一个真实资源后面。
+          // 空文件夹没有子项时直接放到列表末尾，让拖入操作仍然有效。
+          newFolder = itemAtNewIndexData.folder;
+          let lastIndex = -1;
+          for (let i = folderItems.length - 1; i >= 0; i--) {
+            const folderAsset = getVMItemFromGUIItem(folderItems[i], assets);
+            if (folderAsset) {
+              lastIndex = assets.indexOf(folderAsset);
+              break;
+            }
+          }
+          realNewIndex = lastIndex === -1 ? assets.length : lastIndex + 1;
+        }
+      } else if (newIndex === (zeroIndexed ? 0 : 1)) {
         realNewIndex = zeroIndexed ? 0 : 1;
       } else if (newIndex === guiItems.length - (zeroIndexed ? 1 : 0)) {
         realNewIndex = assets.length;
@@ -1076,40 +1938,6 @@ export default async function ({ addon, console, msg }) {
         realNewIndex = assets.indexOf(newAsset);
         if (newIndex > itemIndex) {
           realNewIndex++;
-        }
-      } else if (typeof itemAtNewIndexData.folder === "string") {
-        let item;
-        let offset = 0;
-        if (newIndex < itemIndex) {
-          // A B [C D E] F G
-          //    ^----------*
-          // A B C [D] E F G
-          //      ^--------*
-          item = itemAtNewIndex.items[0];
-        } else if (itemAtNewIndexData.folderOpen) {
-          // A B [C D E] F G
-          //   *---^
-          item = itemAtNewIndex.items[0];
-          newFolder = itemAtNewIndexData.folder;
-        } else {
-          // A B [C] D E F G
-          //   *----^
-          item = itemAtNewIndex.items[itemAtNewIndex.items.length - 1];
-          offset = 1;
-        }
-        let newAsset = getVMItemFromGUIItem(item, assets);
-        if (newAsset) {
-          realNewIndex = assets.indexOf(newAsset) + offset;
-        } else {
-          // Edge case: Dragging the first item of a list on top of the folder item
-          // A B [C D E] F G
-          //    ^---*
-          newAsset = getVMItemFromGUIItem(item, originalAssets);
-          if (!newAsset) {
-            console.warn("should never happen");
-            return false;
-          }
-          realNewIndex = originalAssets.indexOf(newAsset) + offset;
         }
       } else {
         console.warn("should never happen");
@@ -1132,8 +1960,12 @@ export default async function ({ addon, console, msg }) {
       // If the folder has changed, update item names to match.
       if (typeof targetItemData.folder !== "string" && targetItemData.inFolder !== newFolder) {
         for (const asset of reorderingAssets) {
-          const name = asset.getName ? asset.getName() : asset.name;
-          rename(asset, setFolderOfName(name, newFolder));
+          if (typeof setFolder === "function") {
+            setFolder(asset, newFolder);
+          } else {
+            const name = asset.getName ? asset.getName() : asset.name;
+            rename(asset, setFolderOfName(name, newFolder));
+          }
         }
         if (onFolderChanged) {
           onFolderChanged();
@@ -1156,6 +1988,13 @@ export default async function ({ addon, console, msg }) {
           rename: (item, name) => {
             this.renameSprite(item.id, ensureNotReserved(name));
           },
+          setFolder: isNativeFolderMode() ? (item, folder) => {
+            if (folder) {
+              item.skyFolder = folder;
+            } else {
+              delete item.skyFolder;
+            }
+          } : undefined,
           getVMItemFromGUIItem: (item, targets) => {
             return targets.find((i) => i.id === item.id);
           },
@@ -1182,9 +2021,19 @@ export default async function ({ addon, console, msg }) {
           rename: (item, name) => {
             this.renameCostume(this.sprite.costumes.indexOf(item), name);
           },
+          setFolder: isNativeFolderMode() ? (item, folder) => {
+            if (folder) {
+              item.skyFolder = folder;
+            } else {
+              delete item.skyFolder;
+            }
+          } : undefined,
           getVMItemFromGUIItem: (item, costumes) => {
             const itemData = getItemData(item);
             return costumes.find((c) => c.name === itemData.realName);
+          },
+          onFolderChanged: () => {
+            refreshFolderPane("COSTUME");
           },
           guiItems: currentAssetItems,
           zeroIndexed: true,
@@ -1206,9 +2055,19 @@ export default async function ({ addon, console, msg }) {
           rename: (item, name) => {
             this.renameSound(this.sprite.sounds.indexOf(item), name);
           },
+          setFolder: isNativeFolderMode() ? (item, folder) => {
+            if (folder) {
+              item.skyFolder = folder;
+            } else {
+              delete item.skyFolder;
+            }
+          } : undefined,
           getVMItemFromGUIItem: (item, sounds) => {
             const itemData = getItemData(item);
             return sounds.find((c) => c.name === itemData.realName);
+          },
+          onFolderChanged: () => {
+            refreshFolderPane("SOUND");
           },
           guiItems: currentAssetItems,
           zeroIndexed: true,
@@ -1272,7 +2131,7 @@ export default async function ({ addon, console, msg }) {
       const dragInfo = args[0];
       const folderItems = dragInfo && dragInfo.payload && dragInfo.payload.sa_folder_items;
       if (Array.isArray(folderItems)) {
-        addon.tab.confirm("", msg("confirm-backpack-folder"), { useEditorClasses: true }).then((result) => {
+        addon.tab.confirm("", msg("confirm-backpack-folder"), { useEditorClasses: true, skyDialog: true }).then((result) => {
           if (!result) return;
           this.sa_queuedItems = folderItems;
           this.sa_loadNextItem();
@@ -1291,14 +2150,19 @@ export default async function ({ addon, console, msg }) {
         return;
       }
       setTimeout(() => {
-        const backpackContainer = document.querySelector("[class^='backpack_backpack-list_']");
-        if (!backpackContainer) {
-          return;
+        try {
+          const backpackContainer = document.querySelector("[class^='backpack_backpack-list_']");
+          if (!backpackContainer) {
+            return;
+          }
+          document.removeEventListener("click", clickListener);
+          const backpackInstance = getBackpackFromElement(backpackContainer);
+          verifyBackpack(backpackInstance);
+          patchBackpack(backpackInstance);
+        } catch (error) {
+          // 背包初始化失败同样只跳过增强，不能让 setTimeout 里的异常变成未处理错误。
+          reportFoldersIssue("背包插件初始化失败", error);
         }
-        document.removeEventListener("click", clickListener);
-        const backpackInstance = getBackpackFromElement(backpackContainer);
-        verifyBackpack(backpackInstance);
-        patchBackpack(backpackInstance);
       });
     };
     document.addEventListener("click", clickListener, true);
@@ -1306,20 +2170,50 @@ export default async function ({ addon, console, msg }) {
 
   // Sprite list
   {
+    // 3D 项目会先挂出角色卡外壳、再挂内部条目；实例改用 fiber 子树查找并重试，
+    // 避免结构没挂完时被校验判成“看不懂”并让编辑器报错。
+    await new Promise(resolve => setTimeout(resolve, 300));
     const spriteSelectorItemElement = await addon.tab.waitForElement("[class^='sprite-selector_sprite-wrapper']", {
       reduxCondition: (state) => !state.scratchGui.mode.isPlayerOnly,
     });
     vm = addon.tab.traps.vm;
     reactInternalKey = Object.keys(spriteSelectorItemElement).find((i) => i.startsWith(REACT_INTERNAL_PREFIX));
     const sortableHOCInstance = getSortableHOCFromElement(spriteSelectorItemElement);
-    const spriteSelectorItemInstance = spriteSelectorItemElement[reactInternalKey].child.child.child.stateNode;
-    verifySortableHOC(sortableHOCInstance);
-    verifySpriteSelectorItem(spriteSelectorItemInstance);
-    verifyVM(vm);
+    let spriteSelectorItemInstance = getSpriteSelectorItemFromElement(spriteSelectorItemElement);
+    for (let i = 0; i < 20 && !spriteSelectorItemInstance; i++) {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      spriteSelectorItemInstance = getSpriteSelectorItemFromElement(spriteSelectorItemElement);
+    }
+    if (!spriteSelectorItemInstance) {
+      // 找不到角色卡实例时宁可不启用文件夹增强，也不能把整个编辑器打成崩溃页。
+      console.warn("folders: 未找到角色卡实例，已跳过角色列表文件夹增强");
+      return;
+    }
+    if (!verifySortableHOC(sortableHOCInstance)) return;
+    if (!verifySpriteSelectorItem(spriteSelectorItemInstance)) return;
+    if (!verifyVM(vm)) return;
     patchSortableHOC(sortableHOCInstance.constructor, TYPE_SPRITES);
     patchSpriteSelectorItem(spriteSelectorItemInstance.constructor);
     sortableHOCInstance.saInitialSetup();
     patchVM();
+
+    // 设置页切换保存方式时，当前已打开的项目立即迁移；标签页切换后由 PROJECT_LOADED 再迁移。
+    if (!window.__skyFolderStorageModeListener) {
+      window.__skyFolderStorageModeListener = (event) => {
+        const nextMode = event && event.detail && event.detail.mode;
+        if (!nextMode) return;
+        setFolderStorageMode(nextMode);
+        normalizeFolderStorage("setting");
+      };
+      window.addEventListener(SKY_FOLDER_MODE_EVENT, window.__skyFolderStorageModeListener);
+    }
+    if (vm.runtime && typeof vm.runtime.on === "function") {
+      vm.runtime.on("PROJECT_LOADED", () => {
+        // 等 targets 与 editingTarget 完成装载后再迁移，避免在加载中改名。
+        setTimeout(() => normalizeFolderStorage("project-load"), 0);
+      });
+    }
+    normalizeFolderStorage("startup");
   }
 
   // Costume and sound list
@@ -1328,8 +2222,12 @@ export default async function ({ addon, console, msg }) {
       reduxCondition: (state) => state.scratchGui.editorTab.activeTabIndex !== 0 && !state.scratchGui.mode.isPlayerOnly,
     });
     const sortableHOCInstance = getSortableHOCFromElement(selectorListItem);
-    verifySortableHOC(sortableHOCInstance);
+    if (!verifySortableHOC(sortableHOCInstance)) return;
     patchSortableHOC(sortableHOCInstance.constructor, TYPE_ASSETS);
     sortableHOCInstance.saInitialSetup();
+  }
+  } catch (error) {
+    // 任何未预料的插件异常都在这里截停：记录 SKY-EXT-0001，不再冒泡成 SKY-UNKNOWN-0001。
+    reportFoldersIssue("插件初始化失败", error, "SKY-EXT-0001");
   }
 }

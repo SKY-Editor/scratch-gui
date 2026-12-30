@@ -1,0 +1,658 @@
+/**
+ * EditorLayout 样式
+ * 四个编辑区域统一为中性色卡片窗口：相同圆角/描边/标题栏；
+ * 颜色全部走 SKYEditor 主题令牌（深浅色自动适配），不使用渐变和花哨装饰。
+ */
+
+/* 根容器：占满 editor-wrapper 剩余空间；Dock 留白在这里统一处理 */
+.root {
+    display: flex;
+    flex: 1 1 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    padding: 6px 6px 6px 0;
+}
+
+.rootWithDock {
+    padding-left: 68px;
+}
+
+/* 布局画布：所有面板/分隔条/浮层绝对定位的坐标系 */
+.canvas {
+    position: relative;
+    flex: 1 1 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* 积木栏折叠/展开期间：窗口与分隔条与 hide-flyout 同节奏过渡，
+   积木栏左缘不动、右缘收拢，右侧代码区等窗口同步拉长；结束后恢复即时布局。 */
+.canvasPaletteAnimating .panel:not(.panelFloating) {
+    transition: left 0.3s ease, width 0.3s ease,
+        box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.canvasPaletteAnimating .splitter {
+    transition: left 0.3s ease, top 0.3s ease, width 0.3s ease, height 0.3s ease,
+        background-color 0.14s ease;
+    pointer-events: none;
+}
+
+.canvasPaletteAnimating .tabOverlay {
+    transition: left 0.3s ease, width 0.3s ease;
+}
+
+/* 动画期间让代码区画布直接跟随窗口 100% 宽度，避免 Blockly 逐帧 resize
+   造成的滞后/越界；网格底板同步铺满，动画结束一次性重排恢复正常度量。 */
+.canvasPaletteAnimating .panel_workspace :global(.blocklySvg) {
+    width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+}
+
+.canvasPaletteAnimating .panel_workspace :global(.blocklyMainBackground) {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.canvasPaletteAnimating .panel_workspace :global(.blocklyScrollbarHorizontal),
+.canvasPaletteAnimating .panel_workspace :global(.blocklyScrollbarVertical),
+.canvasPaletteAnimating .panel_workspace :global(.blocklyZoom) {
+    visibility: hidden;
+}
+
+/* ── 面板外壳 ────────────────────────────────────────────────────── */
+.panel {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    background: var(--sky-blocks-category-bg);
+    border: 1px solid var(--sky-stroke);
+    border-radius: var(--sky-radius);
+    overflow: hidden;
+    pointer-events: auto;
+    transition: box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.panelFloating {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.panelDragging {
+    opacity: 0.55;
+}
+
+/* 代码区面板：必须 overflow visible，否则 Blockly drag surface 与越界积木被裁掉 */
+.panel_workspace {
+    overflow: visible;
+}
+
+.panel_workspace .panelHeader {
+    position: relative;
+    z-index: 6;
+    border-radius: calc(var(--sky-radius) - 1px) calc(var(--sky-radius) - 1px) 0 0;
+}
+
+.panel_workspace .panelBody {
+    overflow: visible;
+    border-radius: 0 0 calc(var(--sky-radius) - 1px) calc(var(--sky-radius) - 1px);
+}
+
+/* ── 标题栏 ──────────────────────────────────────────────────────── */
+.panelHeader {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 0 0 30px;
+    height: 30px;
+    padding: 0 6px 0 10px;
+    box-sizing: border-box;
+    background: var(--sky-blocks-category-bg);
+    border-bottom: 1px solid var(--sky-stroke);
+    color: var(--sky-blocks-toolbox-text);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+.panelHeader:active {
+    cursor: grabbing;
+}
+
+.panel_palette .panelHeader {
+    transition: padding 0.3s ease, gap 0.3s ease;
+}
+
+.panel_palette .panelTitle {
+    max-width: 400px;
+    transition: max-width 0.3s ease, opacity 0.18s ease;
+}
+
+.panelIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+    opacity: 0.78;
+}
+
+.panelIcon svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.panelIcon svg path[fill="currentColor"] {
+    fill: currentColor;
+    stroke: none;
+}
+
+.panelTitle {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.panelAction {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: var(--sky-radius-sm);
+    background: transparent;
+    color: inherit;
+    opacity: 0.72;
+    cursor: pointer;
+}
+
+.panelAction:hover {
+    opacity: 1;
+    background: rgba(128, 128, 128, 0.14);
+}
+
+.panelAction:active {
+    background: rgba(128, 128, 128, 0.22);
+}
+
+.panelAction svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.panelBody {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--sky-blocks-category-bg);
+}
+
+/* 浮动窗口缩放手柄 */
+.resizeHandle {
+    position: absolute;
+    right: 1px;
+    bottom: 1px;
+    width: 14px;
+    height: 14px;
+    z-index: 70;
+    cursor: nwse-resize;
+    touch-action: none;
+}
+
+.resizeHandle::after {
+    content: "";
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 6px;
+    height: 6px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    border-bottom-right-radius: 2px;
+    color: var(--sky-blocks-toolbox-text);
+    opacity: 0.42;
+}
+
+/* ── 积木栏面板：Blockly 分类栏 + Flyout 托管层 ──────────────────── */
+.panel_palette .panelBody {
+    background: var(--sky-blocks-flyout);
+    /* 把分类栏/滚动条/扩展按钮的 z-index 关在积木栏窗口内部，
+       避免扩展按钮压过浮动的预览窗口 */
+    isolation: isolate;
+}
+
+[data-sky-layout-palette-host="true"] {
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    --sky-work-inset: 0px !important;
+    background: var(--sky-blocks-flyout) !important;
+    overflow: hidden !important;
+    box-sizing: border-box;
+}
+
+/* 分类栏：去掉原独立卡片圆角与四边描边，改为窗口内左侧竖栏 */
+.panel_palette [data-sky-layout-palette-host] :global(.blocklyToolboxDiv) {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 60px !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: var(--sky-blocks-category-bg) !important;
+    border: none !important;
+    border-right: 1px solid var(--sky-stroke) !important;
+    border-radius: 0 !important;
+    z-index: 40 !important;
+}
+
+.panel_palette [data-sky-layout-palette-host] :global(.blocklyToolboxDiv)::before,
+.panel_palette [data-sky-layout-palette-host] :global(.blocklyToolboxDiv)::after {
+    display: none !important;
+    content: none !important;
+}
+
+.panel_palette [data-sky-layout-palette-host] :global(.scratchCategoryMenu) {
+    background: var(--sky-blocks-category-bg) !important;
+}
+
+/* Flyout 由窗口外框负责圆角与描边，这里去掉独立外轮廓与背景路径 */
+.panel_palette [data-sky-layout-palette-host] :global(.skyFlyoutOutline) {
+    display: none !important;
+}
+
+.panel_palette [data-sky-layout-palette-host] :global(.blocklyFlyoutBackground) {
+    fill: transparent !important;
+}
+
+.panel_palette [data-sky-layout-palette-host] :global(.blocklyFlyout) {
+    border: none !important;
+    border-right: none !important;
+    left: 0 !important;
+    top: 0 !important;
+    margin-left: 0 !important;
+    z-index: 20 !important;
+}
+
+/* 折叠态沿用 hide-flyout 的 .sa-flyoutClose 类与 blocks.css 的滑出动画；
+   窗口列宽由 EditorLayout 同步收窄到分类窄栏宽度，展开时恢复。 */
+.panel_palette [data-sky-layout-palette-host] :global(.sa-flyout-border-1),
+.panel_palette [data-sky-layout-palette-host] :global(.sa-flyout-border-2) {
+    display: none !important;
+}
+
+.panel_palette [data-sky-layout-palette-host] :global(.blocklyFlyoutScrollbar) {
+    z-index: 30 !important;
+    /* 窗口化后滚动条已经落在积木栏窗口内部并留有安全边距，
+       不能再用旧布局的上下 12px 裁切：那会把滚到顶部/底部的滑块
+       切掉一截（只剩半个圆角）。完整显示滑块，轨道本体仍是透明的。 */
+    clip-path: none !important;
+}
+
+/* 积木栏折叠后的窄栏形态：标题栏只保留图标，作为拖拽把手 */
+.panelPaletteCollapsed .panelHeader {
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+}
+
+.panelPaletteCollapsed .panelTitle {
+    max-width: 0;
+    opacity: 0;
+}
+
+/* 添加扩展按钮：贴在积木栏窗口左下角 */
+.paletteExtras {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 60px;
+    height: 52px;
+    z-index: 100;
+    pointer-events: none;
+}
+
+.paletteExtras > * {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 60px !important;
+    height: 52px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    border: none !important;
+    border-top: 1px solid var(--sky-stroke) !important;
+    border-right: 1px solid var(--sky-stroke) !important;
+    border-radius: 0 !important;
+    pointer-events: auto;
+}
+
+.paletteExtras > *::before,
+.paletteExtras > *::after {
+    display: none !important;
+    content: none !important;
+}
+
+/* ── 代码区面板：接管原 Blockly 主工作区，去掉旧的左右分栏卡片内缩 ── */
+.workspaceHost {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* 保留的 .blocks-wrapper 包裹层撑满代码区窗口 */
+.workspaceHost > :global([class*="gui_blocks-wrapper_"]) {
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0;
+    min-height: 0;
+    flex-grow: 0;
+}
+
+/* 原主题的「分类栏底部渐隐」伪元素挂在 blocks-wrapper 上，
+   窗口化后 blocks-wrapper 在代码区，禁用避免代码区左侧多出遮罩 */
+.workspaceHost > :global([class*="gui_blocks-wrapper_"])::after {
+    display: none !important;
+    content: none !important;
+}
+
+/* hide-flyout addon 的折叠悬停占位层：积木栏窗口常驻展开，不需要它 */
+.workspaceHost :global(.sa-flyout-placeHolder) {
+    display: none !important;
+}
+
+.panel_workspace {
+    --sky-work-inset: 0px !important;
+}
+
+.panel_workspace :global([class*="blocks_blocks_"]) {
+    position: relative;
+    width: 100% !important;
+    height: 100% !important;
+    --sky-work-inset: 0px !important;
+}
+
+/* 主工作区 injectionDiv：贴满窗口 body，不再有 6px 内缩和左侧留白 */
+.panel_workspace :global([class*="blocks_blocks_"]) :global(.injectionDiv) {
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    clip-path: none !important;
+    background: transparent !important;
+    transition: none !important;
+}
+
+.panel_workspace :global([class*="blocks_blocks_"]) :global(.injectionDiv)::before,
+.panel_workspace :global([class*="blocks_blocks_"]) :global(.injectionDiv)::after {
+    display: none !important;
+    content: none !important;
+}
+
+/* 主 SVG：只给底部两角裁圆角，保持拖动积木的 drag surface 不被裁切 */
+.panel_workspace :global([class*="blocks_blocks_"]) :global(.blocklySvg) {
+    clip-path: inset(0 round 0 0 calc(var(--sky-radius) - 1px) calc(var(--sky-radius) - 1px)) !important;
+    transition: none !important;
+}
+
+/* 拖动积木时：
+   - blocks.css 会把 .blocks 抬到 z-index:60，并把 injectionDiv 裁成右侧多边形
+     （它假定 injectionDiv 左侧包含积木栏；窗口化后代码区窗口独立，左侧就是
+     积木栏/其他窗口，抬高层会遮住浮动预览窗口，多边形会把拖出代码区左边
+     界的积木直接裁掉）。
+   - 这里撤销整个 .blocks 的层叠上下文，让 Blockly 拖拽层自己的 z-index:1000
+     直接参与根层叠（高于浮动窗口 50、背包 45、面板头部 6）；同时放开
+     injectionDiv 的裁剪，拖动中的积木可以完整盖在其他窗口上方。 */
+.panel_workspace :global([class*="blocks_blocks_"]:has(.blocklyDragging)) {
+    z-index: auto !important;
+}
+
+.panel_workspace :global([class*="blocks_blocks_"]:has(.blocklyDragging)) :global(.injectionDiv) {
+    clip-path: none !important;
+}
+
+.panel_workspace :global([class*="blocks_blocks_"]) :global(.skyFlyoutOutline) {
+    display: none !important;
+}
+
+/* 水印挂在代码区窗口右下角（保持原 .watermark 相对定位语义） */
+.workspaceExtras {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+}
+
+/* ── 预览区面板 ──────────────────────────────────────────────────── */
+.panel_stage .panelBody {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    box-sizing: border-box;
+    background: var(--sky-blocks-category-bg);
+    overflow: hidden;
+}
+
+.previewFit {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.previewFitInner {
+    flex: 0 0 auto;
+    transform-origin: center center;
+}
+
+/* 窗口化后舞台卡片外观由面板统一提供：去掉舞台自身的外框描边/底色 */
+.panel_stage :global([class*="stage-wrapper_stage-wrapper_"]) {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+}
+
+.panel_stage :global([class*="stage-menu-wrapper"]) {
+    background: transparent !important;
+}
+
+.panel_stage :global([class*="stage_stage_"]) {
+    border-radius: var(--sky-radius-sm) !important;
+}
+
+.panel_stage :global([class*="stage_green-flag-overlay-wrapper"]) {
+    border-radius: var(--sky-radius-sm) !important;
+}
+
+/* ── 角色区面板 ──────────────────────────────────────────────────── */
+.spritesHost {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+.spritesHost > * {
+    width: 100%;
+    height: 100%;
+    padding-top: 0 !important;
+    box-sizing: border-box;
+}
+
+.spritesHost :global([class*="sprite-selector_sprite-selector_"]),
+.spritesHost :global([class*="stage-selector_stage-selector_"]) {
+    min-height: 0;
+}
+
+/* ── 非代码标签页浮层（造型/声音/变量/项目代码） ─────────────────── */
+.tabOverlay {
+    position: absolute;
+    z-index: 40;
+    box-sizing: border-box;
+    background: var(--sky-blocks-category-bg);
+    border: 1px solid var(--sky-stroke);
+    border-radius: var(--sky-radius);
+    overflow: hidden;
+}
+
+.tabOverlay > * {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.tabOverlay > :global([class*="gui_tabs_"]) {
+    display: flex !important;
+    flex-direction: column;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0;
+}
+
+.tabOverlay :global([class*="gui_tab-panel_"]) {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+/* ── 分隔条 ──────────────────────────────────────────────────────── */
+.splitter {
+    position: absolute;
+    z-index: 35;
+    touch-action: none;
+    outline: none;
+    border-radius: 2px;
+    transition: background-color 0.14s ease;
+}
+
+.splitter::after {
+    content: "";
+    position: absolute;
+}
+
+.splitterVertical {
+    cursor: col-resize;
+}
+
+.splitterVertical::after {
+    inset: 0 -3px;
+}
+
+.splitterHorizontal {
+    cursor: row-resize;
+}
+
+.splitterHorizontal::after {
+    inset: -3px 0;
+}
+
+.splitter:hover,
+.splitter:focus-visible,
+:global(body.sky-layout-resizing-col) .splitterVertical,
+:global(body.sky-layout-resizing-row) .splitterHorizontal {
+    background: rgba(128, 128, 128, 0.22);
+}
+
+:global(body.sky-layout-resizing-col),
+:global(body.sky-layout-resizing-col) * {
+    cursor: col-resize !important;
+    user-select: none !important;
+}
+
+:global(body.sky-layout-resizing-row),
+:global(body.sky-layout-resizing-row) * {
+    cursor: row-resize !important;
+    user-select: none !important;
+}
+
+:global(body.sky-layout-dragging-window),
+:global(body.sky-layout-dragging-window) * {
+    cursor: grabbing !important;
+    user-select: none !important;
+}
+
+:global(body.sky-layout-resizing-window),
+:global(body.sky-layout-resizing-window) * {
+    cursor: nwse-resize !important;
+    user-select: none !important;
+}
+
+/* ── 拖拽重排落点预览 ────────────────────────────────────────────── */
+.dropPreview {
+    position: absolute;
+    z-index: 80;
+    pointer-events: none;
+    box-sizing: border-box;
+    border: 2px solid #4083fb;
+    border-radius: calc(var(--sky-radius) - 2px);
+    background: rgba(64, 131, 251, 0.10);
+}
+
+.dropPreviewFloat {
+    border-style: dashed;
+    background: rgba(64, 131, 251, 0.06);
+}
+
+/* ── 书包栏（保留原底部可展开栏，挂在窗口化布局上） ─────────────── */
+.backpackSlot {
+    position: absolute;
+    z-index: 45;
+}
+
+.backpackSlot :global([class*="backpack_backpack-container_"]) {
+    width: 100% !important;
+    margin: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    box-sizing: border-box;
+}

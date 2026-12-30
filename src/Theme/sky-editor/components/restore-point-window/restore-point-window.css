@@ -1,0 +1,1143 @@
+/*
+ * 还原点窗口样式（SKYEditor 主题）
+ * ---------------------------------------------------------------------------
+ * 视觉口径与「文件管理」「SKY Mods」一致：纯色中性底、主题变量、
+ * 扁平操作、细滚动条。
+ *
+ * R95 重新梳理信息层级：
+ *   - 顶部：身份区（作品名 + 摘要）+ 刷新 / 立即创建；
+ *   - 自动保存控制条：独立圆角面板，提示文案带图标，分开启用 / 关闭状态；
+ *   - 列表：卡片式版本行，主信息与操作按钮分组明确，操作常显且可读；
+ *   - 空 / 加载 / 错误态、确认弹窗、下载格式浮层统一圆角与间距尺度。
+ * 浅色 / 深色由 --rp-* 令牌驱动，不写死白底黑字。
+ */
+
+.window,
+.formatMenuLayer {
+    --rp-surface: #f5f6f8;
+    --rp-surface-hover: #edeff3;
+    --rp-border: rgba(15, 18, 24, 0.09);
+    --rp-border-strong: rgba(15, 18, 24, 0.16);
+    --rp-text: #1c2026;
+    --rp-text-secondary: #5f6673;
+    --rp-text-tertiary: #8b929e;
+    --rp-accent: var(--sky-accent, #1c86ff);
+    --rp-accent-strong: var(--sky-accent-strong, #0f6ce0);
+    --rp-accent-soft: var(--sky-accent-soft, rgba(28, 134, 255, 0.1));
+    --rp-on-accent: var(--sky-text-on-accent, #ffffff);
+    --rp-primary-hover: var(--sky-accent-strong, #0f6ce0);
+    --rp-danger: #cf3f3f;
+    --rp-danger-strong: #b83434;
+    --rp-danger-soft: rgba(207, 63, 63, 0.1);
+    --rp-warning: #a86900;
+}
+
+:global(html[data-ui-dark='true']) .window,
+:global(html[data-ui-dark='true']) .formatMenuLayer {
+    --rp-surface: #23262d;
+    --rp-surface-hover: #2b2f38;
+    --rp-border: rgba(255, 255, 255, 0.08);
+    --rp-border-strong: rgba(255, 255, 255, 0.17);
+    --rp-text: #eef1f6;
+    --rp-text-secondary: #a7aebc;
+    --rp-text-tertiary: #747c8a;
+    --rp-accent: var(--sky-accent, #4c8dff);
+    --rp-accent-strong: var(--sky-accent, #4c8dff);
+    --rp-accent-soft: rgba(76, 141, 255, 0.16);
+    --rp-primary-hover: var(--sky-accent-strong, #2f7ef0);
+    --rp-danger: #ff7b72;
+    --rp-danger-strong: #d6554d;
+    --rp-danger-soft: rgba(255, 123, 114, 0.13);
+    --rp-warning: #e5a84b;
+}
+
+.window {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+
+    background: var(--ui-modal-background, #ffffff);
+    color: var(--rp-text);
+    font-family: inherit;
+    font-size: 13px;
+}
+
+/* ── 头部：图标 + 作品名/摘要 + 刷新/创建 ─────────────────────── */
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex: none;
+
+    padding: 18px 20px 14px;
+}
+
+.headerIdentity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.headerIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+
+    border-radius: 12px;
+    background: var(--rp-accent-soft);
+    color: var(--rp-accent);
+}
+
+.headerText {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.projectName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--rp-text);
+}
+
+.headerMeta {
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--rp-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.headerActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+/* ── 通用按钮 ─────────────────────────────────────────────────── */
+
+.primaryButton,
+.secondaryButton,
+.dangerButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 8px;
+
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+.primaryButton {
+    border: 1px solid transparent;
+    background: var(--rp-accent);
+    color: var(--rp-on-accent);
+}
+
+.primaryButton:hover:not(:disabled) {
+    background: var(--rp-primary-hover);
+    color: var(--rp-on-accent);
+}
+
+.secondaryButton {
+    border: 1px solid var(--rp-border-strong);
+    background: transparent;
+    color: var(--rp-text);
+}
+
+.secondaryButton:hover:not(:disabled) {
+    background: var(--rp-surface-hover);
+}
+
+.dangerButton {
+    border: 1px solid transparent;
+    background: var(--rp-danger-strong);
+    color: #ffffff;
+}
+
+.dangerButton:hover:not(:disabled) {
+    background: #a52e2e;
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled,
+.dangerButton:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.iconButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+
+    padding: 0;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+
+    background: var(--rp-surface);
+    color: var(--rp-text-secondary);
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.iconButton:hover:not(:disabled) {
+    background: var(--rp-surface-hover);
+    border-color: var(--rp-border-strong);
+    color: var(--rp-text);
+}
+
+.iconButton:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.iconButton:focus-visible,
+.primaryButton:focus-visible,
+.secondaryButton:focus-visible,
+.dangerButton:focus-visible,
+.actionButton:focus-visible,
+.deleteButton:focus-visible,
+.dangerTextButton:focus-visible,
+.formatItem:focus-visible,
+.intervalTrigger:focus-visible {
+    outline: 2px solid var(--rp-accent);
+    outline-offset: 1px;
+}
+
+.spinning {
+    animation: restoreSpin 0.9s linear infinite;
+}
+
+@keyframes restoreSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* ── 自动保存控制条 ───────────────────────────────────────────── */
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: none;
+
+    margin: 0 20px 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 10px;
+    background: var(--rp-surface);
+}
+
+.autosaveControl {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.toolbarLabel {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--rp-text);
+    white-space: nowrap;
+}
+
+.selectWrap {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    width: 136px;
+}
+
+.intervalTrigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    width: 100%;
+    height: 30px;
+    padding: 0 9px 0 11px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--rp-border-strong);
+    border-radius: 8px;
+    background: var(--ui-modal-background, #ffffff);
+    color: var(--rp-text);
+
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.intervalTrigger:hover {
+    border-color: var(--rp-accent);
+}
+
+.intervalTriggerOpen {
+    border-color: var(--rp-accent);
+}
+
+.intervalValue {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.selectChevron {
+    flex-shrink: 0;
+    opacity: 0.55;
+    pointer-events: none;
+    transition: transform 0.16s ease, opacity 0.14s ease, color 0.14s ease;
+}
+
+.selectChevronOpen {
+    opacity: 1;
+    color: var(--rp-accent);
+    transform: rotate(180deg);
+}
+
+.intervalMenu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    z-index: 30;
+
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 5px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--rp-border-strong);
+    border-radius: 11px;
+    background: var(--ui-modal-background, #ffffff);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26), 0 2px 6px rgba(0, 0, 0, 0.1);
+    transform-origin: top center;
+    animation: restoreIntervalIn 0.14s ease-out;
+}
+
+@keyframes restoreIntervalIn {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scaleY(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scaleY(1);
+    }
+}
+
+.intervalOption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    width: 100%;
+    height: 30px;
+    padding: 0 8px;
+    box-sizing: border-box;
+
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--rp-text-secondary);
+
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.intervalOptionActive {
+    background: var(--rp-surface-hover);
+    color: var(--rp-text);
+}
+
+.intervalOptionSelected {
+    color: var(--rp-text);
+    font-weight: 600;
+}
+
+.intervalOptionLabel {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.intervalOptionCheck {
+    flex-shrink: 0;
+    color: var(--rp-accent);
+}
+
+.intervalOption:focus-visible {
+    outline: none;
+}
+
+.toolbarNote {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--rp-text-secondary);
+}
+
+.toolbarNote > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.toolbarNote > svg {
+    flex-shrink: 0;
+    opacity: 0.7;
+}
+
+.toolbarNoteWarn {
+    color: var(--rp-warning);
+}
+
+.toolbarNoteWarn > svg {
+    opacity: 1;
+}
+
+/* ── 列表头 ───────────────────────────────────────────────────── */
+
+.listHeader {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+
+    padding: 0 20px 8px;
+}
+
+.listTitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--rp-text-secondary);
+}
+
+.listCount {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 7px;
+    box-sizing: border-box;
+
+    border-radius: 999px;
+    background: var(--rp-surface);
+    color: var(--rp-text-tertiary);
+
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.listScroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 0 12px 12px;
+
+    scrollbar-width: thin;
+    scrollbar-color: var(--rp-border-strong) transparent;
+}
+
+.listScroll::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.listScroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.listScroll::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 6px;
+    background-color: var(--rp-border-strong);
+    background-clip: padding-box;
+}
+
+.listScroll::-webkit-scrollbar-thumb:hover {
+    background-color: var(--rp-text-tertiary);
+    background-clip: padding-box;
+}
+
+/* ── 版本行（卡片式） ─────────────────────────────────────────── */
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    margin-bottom: 6px;
+    padding: 9px 10px 9px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 10px;
+    background: var(--rp-surface);
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.row:last-child {
+    margin-bottom: 0;
+}
+
+.row:hover,
+.row:focus-within {
+    background: var(--rp-surface-hover);
+    border-color: var(--rp-border-strong);
+}
+
+.rowIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+
+    border-radius: 9px;
+}
+
+.rowIconAuto {
+    border: 1px solid var(--rp-border);
+    background: var(--ui-modal-background, #ffffff);
+    color: var(--rp-text-secondary);
+}
+
+.rowIconManual {
+    background: var(--rp-accent-soft);
+    color: var(--rp-accent);
+}
+
+.rowMain {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.rowTitleLine {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.rowTitle {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--rp-text);
+}
+
+.badgeAuto,
+.badgeManual {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    height: 19px;
+    padding: 0 7px;
+    box-sizing: border-box;
+    border-radius: 999px;
+
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.badgeAuto {
+    border: 1px solid var(--rp-border);
+    background: var(--ui-modal-background, #ffffff);
+    color: var(--rp-text-secondary);
+}
+
+.badgeManual {
+    background: var(--rp-accent-soft);
+    color: var(--rp-accent-strong);
+}
+
+.badgeKind {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    height: 19px;
+    padding: 0 7px;
+    box-sizing: border-box;
+    border: 1px solid var(--rp-border);
+    border-radius: 999px;
+
+    background: var(--rp-surface);
+    color: var(--rp-text-tertiary);
+
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.rowMeta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+
+    margin-top: 3px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--rp-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.metaDot {
+    color: var(--rp-text-tertiary);
+}
+
+.metaSize {
+    font-variant-numeric: tabular-nums;
+}
+
+.rowActions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.actionButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+
+    height: 28px;
+    padding: 0 9px;
+    box-sizing: border-box;
+    border: 1px solid var(--rp-border);
+    border-radius: 7px;
+
+    background: var(--ui-modal-background, #ffffff);
+    color: var(--rp-text-secondary);
+
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.actionButton:hover:not(:disabled) {
+    background: var(--rp-accent-soft);
+    border-color: transparent;
+    color: var(--rp-accent-strong);
+}
+
+.actionButton:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.restoreButton {
+    color: var(--rp-text);
+}
+
+.restoreButton:hover:not(:disabled) {
+    background: var(--rp-accent-soft);
+    border-color: transparent;
+    color: var(--rp-accent-strong);
+}
+
+.restoreButton.restoreButtonBlocked,
+.restoreButton.restoreButtonBlocked:hover:not(:disabled) {
+    background: var(--ui-modal-background, #ffffff);
+    border-color: var(--rp-border);
+    color: var(--rp-text-tertiary);
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.downloadCaret {
+    opacity: 0.6;
+    transition: transform 0.14s ease;
+}
+
+.downloadCaretOpen {
+    transform: rotate(180deg);
+}
+
+.deleteButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 7px;
+
+    background: transparent;
+    color: var(--rp-text-tertiary);
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.deleteButton:hover {
+    background: var(--rp-danger-soft);
+    color: var(--rp-danger);
+}
+
+/* ── 加载 / 空 / 错误 ─────────────────────────────────────────── */
+
+.state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    min-height: 250px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 32px 24px;
+    text-align: center;
+}
+
+.stateIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 6px;
+
+    border: 1px solid var(--rp-border);
+    border-radius: 16px;
+    background: var(--rp-surface);
+    color: var(--rp-text-tertiary);
+}
+
+.stateIconError {
+    border-color: transparent;
+    background: var(--rp-danger-soft);
+    color: var(--rp-danger);
+}
+
+.stateTitle {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--rp-text);
+}
+
+.stateDetail {
+    max-width: 360px;
+    margin-bottom: 6px;
+
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--rp-text-secondary);
+    word-break: break-word;
+}
+
+/* ── 底栏 ─────────────────────────────────────────────────────── */
+
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex: none;
+
+    padding: 10px 20px;
+    border-top: 1px solid var(--rp-border);
+
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--rp-text-tertiary);
+}
+
+.footerText {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--rp-text-tertiary);
+}
+
+.footerText > svg {
+    flex-shrink: 0;
+    opacity: 0.75;
+}
+
+.footerMessage {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.footerNotice {
+    color: var(--rp-accent-strong);
+    font-weight: 500;
+}
+
+.footerError {
+    color: var(--rp-danger);
+}
+
+.dangerTextButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+
+    height: 28px;
+    padding: 0 9px;
+    box-sizing: border-box;
+    border: 1px solid var(--rp-border);
+    border-radius: 7px;
+
+    background: transparent;
+    color: var(--rp-danger);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.dangerTextButton:hover:not(:disabled) {
+    background: var(--rp-danger-soft);
+    border-color: transparent;
+}
+
+.dangerTextButton:disabled {
+    opacity: 0.38;
+    cursor: default;
+}
+
+/* ── 窗口内确认弹窗 ───────────────────────────────────────────── */
+
+.confirmOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+
+    background: rgba(12, 15, 20, 0.42);
+    backdrop-filter: blur(2px);
+}
+
+:global(html[data-ui-dark='true']) .confirmOverlay {
+    background: rgba(0, 0, 0, 0.56);
+}
+
+.confirmCard {
+    width: 400px;
+    max-width: 100%;
+    padding: 20px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--rp-border-strong);
+    border-radius: 14px;
+    background: var(--ui-modal-background, #ffffff);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+    color: var(--rp-text);
+    animation: restoreConfirmIn 0.16s ease-out;
+}
+
+@keyframes restoreConfirmIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.confirmTop {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-bottom: 10px;
+}
+
+.confirmIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 10px;
+}
+
+.confirmIconDanger {
+    background: var(--rp-danger-soft);
+    color: var(--rp-danger);
+}
+
+.confirmIconAccent {
+    background: var(--rp-accent-soft);
+    color: var(--rp-accent-strong);
+}
+
+.confirmTitle {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--rp-text);
+}
+
+.confirmMessage {
+    margin: 0 0 18px 47px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--rp-text-secondary);
+    word-break: break-word;
+}
+
+.confirmActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* ── 下载格式浮层（Portal 到 body，不被列表滚动区裁切） ───────── */
+
+.formatMenuLayer {
+    position: fixed;
+    z-index: 1000;
+    width: 312px;
+    pointer-events: auto;
+}
+
+.formatMenu {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 6px;
+
+    border: 1px solid var(--rp-border-strong);
+    border-radius: 12px;
+    background: var(--ui-modal-background, #ffffff);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+
+    color: var(--rp-text);
+    user-select: none;
+    animation: restoreMenuIn 0.14s ease-out;
+}
+
+@keyframes restoreMenuIn {
+    from {
+        opacity: 0;
+        transform: translateY(-3px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.formatMenuHeader {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+
+    margin-bottom: 4px;
+    padding: 7px 8px 9px;
+    border-bottom: 1px solid var(--rp-border);
+}
+
+.formatMenuHeaderRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+}
+
+.formatMenuScope {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 10px;
+    line-height: 1.35;
+    color: var(--rp-text-tertiary);
+}
+
+.formatMenuTitle {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--rp-text-secondary);
+    white-space: nowrap;
+}
+
+.formatMenuTarget {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 10.5px;
+    color: var(--rp-text-tertiary);
+}
+
+.formatItem {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+
+    padding: 8px;
+    border: none;
+    border-radius: 8px;
+
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.1s ease;
+}
+
+.formatItem + .formatItem {
+    margin-top: 2px;
+}
+
+.formatItem:hover {
+    background: var(--rp-surface-hover);
+}
+
+.formatBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 26px;
+    flex-shrink: 0;
+
+    border: 1px solid var(--rp-border);
+    border-radius: 7px;
+    background: var(--rp-surface);
+    color: var(--rp-text-secondary);
+
+    font-family: 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+}
+
+.formatText {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.formatTitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--rp-text);
+}
+
+.formatDesc {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--rp-text-tertiary);
+}
+
+.recommendTag {
+    flex-shrink: 0;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--rp-accent-soft);
+    color: var(--rp-accent-strong);
+
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 17px;
+}

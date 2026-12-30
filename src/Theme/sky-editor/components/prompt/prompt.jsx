@@ -68,7 +68,6 @@ const PromptComponent = props => (
             </Box>
             <Box>
                 <input
-                    autoFocus
                     className={styles.variableNameTextInput}
                     defaultValue={props.defaultValue}
                     name={props.label}

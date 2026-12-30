@@ -1,0 +1,92 @@
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.28);
+}
+
+.dialog {
+    width: min(360px, calc(100vw - 48px));
+    padding: 20px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--sky-stroke, rgba(0, 0, 0, 0.12));
+    border-radius: var(--sky-radius, 12px);
+    background: var(--ui-modal-background, #ffffff);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+    color: var(--text-primary, #1e2024);
+    font-family: inherit;
+}
+
+.title {
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.35;
+}
+
+.message {
+    margin-top: 8px;
+    color: var(--text-secondary, #6b6f77);
+    font-size: 12.5px;
+    line-height: 1.6;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+.secondaryButton,
+.dangerButton,
+.primaryButton {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 7px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 0.12s ease, opacity 0.12s ease;
+}
+
+.secondaryButton {
+    border: 1px solid var(--sky-stroke, rgba(0, 0, 0, 0.12));
+    background: transparent;
+    color: var(--text-primary, #1e2024);
+}
+
+.secondaryButton:hover {
+    background: var(--ui-black-transparent, rgba(0, 0, 0, 0.06));
+}
+
+.dangerButton {
+    border: 1px solid #d93a3a;
+    background: #d93a3a;
+    color: #ffffff;
+}
+
+.dangerButton:hover {
+    filter: brightness(1.06);
+}
+
+.primaryButton {
+    border: 1px solid var(--text-primary, #1e2024);
+    background: var(--text-primary, #1e2024);
+    color: var(--ui-modal-background, #ffffff);
+}
+
+.primaryButton:hover {
+    opacity: 0.86;
+}
+
+.secondaryButton:focus-visible,
+.dangerButton:focus-visible,
+.primaryButton:focus-visible {
+    outline: 2px solid var(--text-primary, #1e2024);
+    outline-offset: 2px;
+}

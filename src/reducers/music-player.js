@@ -22,6 +22,8 @@ const REMOVE_TRACK = 'scratch-gui/music-player/REMOVE_TRACK';
 const MOVE_TRACK = 'scratch-gui/music-player/MOVE_TRACK';
 const UPDATE_TRACK = 'scratch-gui/music-player/UPDATE_TRACK';
 const UPDATE_TRACK_COVER = 'scratch-gui/music-player/UPDATE_TRACK_COVER';
+// 自建歌单头图（HERO 大封面）：与曲目封面分开存放，歌单内没有曲目时也能显示
+const UPDATE_SOURCE_COVER = 'scratch-gui/music-player/UPDATE_SOURCE_COVER';
 const TOGGLE_FAVORITE = 'scratch-gui/music-player/TOGGLE_FAVORITE';
 const RESTORE = 'scratch-gui/music-player/RESTORE';
 const RESET = 'scratch-gui/music-player/RESET';
@@ -60,6 +62,8 @@ const sanitizeSource = function (s) {
         id: s.id,
         name: s.name,
         builtin: false,
+        // 歌单头图（用户自选的 dataURL）；无则 undefined，渲染层回退首曲封面 / 渐变占位
+        cover: typeof s.cover === 'string' && s.cover ? s.cover : undefined,
         tracks: Array.isArray(s.tracks)
             ? s.tracks.map(sanitizeTrack).filter(t => t !== null)
             : []
@@ -125,6 +129,14 @@ const reducer = function (state, action) {
         return Object.assign({}, state, {
             customSources: state.customSources.map(s =>
                 s.id === action.id ? Object.assign({}, s, {name: action.name}) : s)
+        });
+    case UPDATE_SOURCE_COVER:
+        // 改歌单头图：cover 为 null 表示恢复默认（回退首曲封面 / 渐变占位）
+        return Object.assign({}, state, {
+            customSources: state.customSources.map(s =>
+                s.id === action.sourceId ?
+                    Object.assign({}, s, {cover: action.cover || undefined}) :
+                    s)
         });
     case REMOVE_SOURCE:
         return Object.assign({}, state, {
@@ -302,6 +314,9 @@ const updateTrackInSource = function (sourceId, index, track) {
 const updateTrackCover = function (sourceId, index, cover) {
     return {type: UPDATE_TRACK_COVER, sourceId, index, cover};
 };
+const updateSourceCover = function (sourceId, cover) {
+    return {type: UPDATE_SOURCE_COVER, sourceId, cover};
+};
 const toggleFavorite = function (track, sourceId) {
     return {type: TOGGLE_FAVORITE, track, sourceId};
 };
@@ -330,6 +345,7 @@ export {
     moveTrackInSource,
     updateTrackInSource,
     updateTrackCover,
+    updateSourceCover,
     toggleFavorite,
     restoreMusicPlayer,
     resetMusicPlayer

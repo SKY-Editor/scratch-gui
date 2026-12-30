@@ -1,637 +1,545 @@
 /**
- * AccountTab —— 设置窗口页面（account-tab.jsx）。
- * 2026-11-18 刀7 自 settings-window.jsx 拆出；由 SettingsWindow 壳按 tab 渲染，
- * intl / 页面级 props 由壳透传，接口与拆分前一致。
+ * AccountTab —— 设置窗口 · 账号页（account-tab.jsx）。
+ *
+ * 2026-12 统一账号改造：
+ *   - 本页不再内嵌登录表单，「登录」只是一个功能按钮，点击后打开全编辑器共用的
+ *     创客次元登录窗口（components/account/ctspace-login-modal.jsx）；
+ *   - 其它任何功能要用创客次元账号，统一走 accounts.requireLogin('ctspace')，
+ *     已登录直接拿凭证，未登录自动弹同一个窗口；
+ *   - 已登录时展示创客次元个人主页：头图、头像框、头像、ID（昵称/用户名）与简介；
+ *     头图和头像框直接读取创客次元 /api/deco/catalog 与账号资料里的 deco 配置；
+ *     下方是「绑定其他账号」按钮，点击展开第三方账号绑定列表。
+ *
+ * 登录态来自 skyeditor-account 的 accounts（localStorage `skyeditor:accounts:v1`），
+ * 通过 subscribe 与本页保持同步。
  */
-import React, {useState, useEffect, useRef, useCallback} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {FormattedMessage, intlShape} from 'react-intl';
-import PropTypes from 'prop-types';
 import classNames from 'classnames';
+
 import styles from '../../../../components/menu-bar/settings-menu.css';
+import accountStyles from '../../../../components/account/account-modal.css';
+import accountTabStyles from './account-tab.css';
 import {messages} from './settings-messages';
-import {apiClient, sessionManager, solvePow} from '../../../../../../skyeditor-account/src/index.js';
-import {setSkyEditorCloud, clearSkyEditorCloud} from '../../../../lib/sky-editor-cloud.js';
+import {
+    accounts,
+    apiClient,
+    clearProfileMediaCache,
+    ensureProfileMediaCache,
+    getCachedDecoCatalog,
+    syncProfileMedia,
+    syncProfileMediaCatalog
+} from '../../../../../../skyeditor-account/src/index.js';
+import {clearSkyEditorCloud} from '../../../../lib/sky-editor-cloud.js';
+import notificationCenter from '../../../../lib/sky-notification-center.js';
 import settingsIcon from '../../../../components/menu-bar/icon--settings.svg';
+// 绑定列表用各家真实品牌图标，不再用名字首字兜底
+import ctspaceLogo from '../ctspace-window/ctspace-logo.png';
+import pdriveLogo from '../ctspace-window/pointerdrive-logo.png';
+import pointereLogo from '../../../../components/account/pointere-logo.png';
+import neteaseLogo from '../../../../components/account/netease-logo.png';
 
+const PRIMARY_PROVIDER_ID = 'ctspace';
+const CTSPACE_ORIGIN = 'https://forum.ctspace.xyz';
+const CUSTOM_BANNER_RE = /^\/uploads\/banners\/[0-9a-f-]{36}\.webp$/i;
+const HEX_COLOR_RE = /^#[0-9a-f]{3,8}$/i;
 
-/**
- * 账号设置页
- *
- * 形态 A（未登录）：
- *   - 大标题「登录SKYEditor」+ 圆角方框登录入口
- *   - 点击入口后可选两种登录方式：
- *     a. SKY Studio 扫码登录 —— 「未完成」占位
- *     b. 创客次元账号登录 —— 用户名/密码/图形验证码 表单（验证码来自 /captcha，PoW 自动求解）
- * 形态 B（已登录）：圆形头像 + ID(username) + 个人简介(bio/signature)，退出登录按钮
- *
- * 登录态由 skyeditor-account 的 sessionManager 统一管理（localStorage 持久化），
- * 登录成功后把 token/用户/云服务常量/云项目接口挂到 window.__SKYEDITOR_CLOUD__ 供云变量接入复用。
- * @returns {JSX.Element} 账号设置页内容
- */
-const AccountTab = ({
-    intl
-}) => {
-    const [snapshot, setSnapshot] = useState(sessionManager.getSnapshot());
-    // 未登录页的导航阶段：landing(登录入口) | choose(选择方式) | sky(扫码占位) | ctspace(账号表单) | register(注册表单)
-    const [stage, setStage] = useState('landing');
-    const [notice, setNotice] = useState('');
-    const [errorText, setErrorText] = useState('');
+/** provider id → 品牌图标（192×192，白底/透明底圆角） */
+const PROVIDER_LOGOS = {
+    ctspace: ctspaceLogo,
+    pointere: pointereLogo,
+    pdrive: pdriveLogo,
+    netease: neteaseLogo
+};
 
-    // 创客次元登录表单
-    const [username, setUsername] = useState('');
-    const [password, setPassword] = useState('');
-    const [captchaAnswer, setCaptchaAnswer] = useState('');
+const getProfileDeco = user => {
+    const deco = user && user.deco && typeof user.deco === 'object' ? user.deco : {};
+    const pickString = (first, second) => (
+        typeof first === 'string' && first ? first :
+            (typeof second === 'string' && second ? second : '')
+    );
+    return {
+        avatarFrame: pickString(user && user.avatarFrame, deco.avatarFrame),
+        bannerKind: pickString(deco.bannerKind, user && user.bannerKind),
+        bannerRef: pickString(deco.bannerRef, user && user.bannerRef)
+    };
+};
 
-    // 注册表单
-    const [email, setEmail] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
+// 与创客次元前端一致：frames[].ring 是一组十六进制颜色，用 conic-gradient 画头像框
+const getFrameBackground = frame => {
+    if (!frame || !Array.isArray(frame.ring) || frame.ring.length < 2) return '';
+    const valid = frame.ring.every(color => typeof color === 'string' && HEX_COLOR_RE.test(color));
+    if (!valid) return '';
+    return `conic-gradient(from 0deg, ${frame.ring.join(', ')}, ${frame.ring[0]})`;
+};
 
-    // 图形验证码 / PoW
-    const [captchaDataUrl, setCaptchaDataUrl] = useState('');
-    const [captchaToken, setCaptchaToken] = useState('');
-    const [captchaPowNonce, setCaptchaPowNonce] = useState('');
-    const [captchaLoading, setCaptchaLoading] = useState(false);
-    const [captchaError, setCaptchaError] = useState(false);
-    // 验证码图片已显示后，后台仍在并行求解 PoW（difficulty 较大时可能耗时数秒）
-    const [powSolving, setPowSolving] = useState(false);
-    const captchaReqRef = useRef(0);
-    const [submitting, setSubmitting] = useState(false);
+// 与创客次元前端一致：preset 使用 bannerPresets[].css；自定义/商城横幅使用 /uploads/banners/*.webp
+const getBannerStyle = (bannerKind, bannerRef, catalog) => {
+    if (bannerKind === 'preset' && catalog && Array.isArray(catalog.bannerPresets)) {
+        const presets = catalog.bannerPresets;
+        const preset = presets.find(item => item && item.key === bannerRef) ||
+            presets.find(item => item && item.key === 'star');
+        if (preset && typeof preset.css === 'string' && preset.css.trim()) {
+            return {background: preset.css};
+        }
+    }
+    if (typeof bannerRef === 'string' && CUSTOM_BANNER_RE.test(bannerRef)) {
+        return {backgroundImage: `url("${CTSPACE_ORIGIN}${bannerRef}")`};
+    }
+    return null;
+};
 
+const AccountTab = ({intl}) => {
+    const [, forceRender] = useState(0);
+    const [busyId, setBusyId] = useState('');
     const [avatarBroken, setAvatarBroken] = useState(false);
-    const mountedRef = useRef(true);
+    const [bindingsOpen, setBindingsOpen] = useState(false);
 
-    useEffect(() => {
-        mountedRef.current = true;
-        const unsubscribe = sessionManager.subscribe(next => {
-            if (mountedRef.current) setSnapshot(next);
-        });
-        return () => {
-            mountedRef.current = false;
-            unsubscribe();
-        };
-    }, []);
+    const primaryAccount = accounts.getAccount(PRIMARY_PROVIDER_ID);
+    const loggedIn = accounts.isLoggedIn(PRIMARY_PROVIDER_ID);
+    const primaryProfile = (primaryAccount && primaryAccount.profile) || null;
+    const [decoCatalog, setDecoCatalog] = useState(() => (
+        loggedIn ? getCachedDecoCatalog(PRIMARY_PROVIDER_ID) : null
+    ));
+    // 头像 / 头图配置默认从本地缓存渲染，避免每次打开账号页都等待云端返回。
+    // ensureProfileMediaCache 在缓存缺失或切换账号时用账号中心本地资料补建快照。
+    const mediaCache = loggedIn ? ensureProfileMediaCache(PRIMARY_PROVIDER_ID, primaryProfile) : null;
+    const user = (mediaCache && mediaCache.profile) || primaryProfile || null;
+    const username = user && typeof user.username === 'string' ? user.username : '';
+    const avatarUrl = user && typeof user.avatar === 'string' ? user.avatar : '';
+    const bindableProviders = accounts.listBindableProviders();
+    // 提示文案统一带账号名（创客次元 / PointerEditor / 网易云音乐），
+    // 免得用户分不清是哪一家账号的结果。
+    const primaryProvider = accounts.getProvider(PRIMARY_PROVIDER_ID);
+    const primaryName = (primaryProvider && primaryProvider.name) || '';
 
-    const loggedIn = Boolean(snapshot && snapshot.loggedIn);
-    const user = (snapshot && snapshot.user) || null;
-
-    // 获取验证码：图片立即显示，PoW（口令）在后台并行求解，用户无需等待
-    const loadCaptcha = useCallback(async () => {
-        const reqId = ++captchaReqRef.current;
-        setCaptchaLoading(true);
-        setCaptchaError(false);
-        setCaptchaDataUrl('');
-        setCaptchaToken('');
-        setCaptchaPowNonce('');
-        setPowSolving(false);
-        try {
-            const cap = await apiClient.getCaptcha();
-            // 只接受最新一次请求的结果，防止刷新后旧响应回填 state
-            if (!mountedRef.current || captchaReqRef.current !== reqId) return;
-            setCaptchaToken(cap.token);
-            // 先展示验证码图片，不等待 PoW
-            setCaptchaDataUrl(cap.imageDataUrl);
-            setCaptchaLoading(false);
-            // 后台并行求解 PoW（失败也不阻断图片显示）
-            setPowSolving(true);
-            try {
-                const nonce = await solvePow(cap.pow.challenge, cap.pow.difficulty);
-                if (!mountedRef.current || captchaReqRef.current !== reqId) return;
-                setCaptchaPowNonce(nonce);
-            } catch (e) {
-                if (mountedRef.current && captchaReqRef.current === reqId) {
-                    // PoW 失败（如非 Secure Context 下 crypto.subtle 不可用）：口令留空，按钮禁用并提示
-                    setCaptchaPowNonce('');
-                }
-            } finally {
-                if (mountedRef.current && captchaReqRef.current === reqId) {
-                    setPowSolving(false);
-                }
-            }
-        } catch (e) {
-            if (mountedRef.current && captchaReqRef.current === reqId) {
-                setCaptchaError(true);
-                setCaptchaLoading(false);
-            }
+    // 账号中心任何变化（登录 / 登出 / 绑定）都同步刷新本页
+    useEffect(() => accounts.subscribe(() => {
+        if (!accounts.isLoggedIn(PRIMARY_PROVIDER_ID)) {
+            clearProfileMediaCache(PRIMARY_PROVIDER_ID);
+            setDecoCatalog(null);
         }
-    }, []);
+        forceRender(n => n + 1);
+    }), []);
 
-    // 进入创客次元登录/注册表单时初始化验证码
+    // 打开账号页时向云端做条件校验（If-None-Match / If-Modified-Since）：
+    // 云端未修改（304）时沿用本地缓存的头像 / 头图 / 简介；
+    // 只有检测到云端资料确实修改（200 且内容变化）才更新本地缓存并刷新页面。
     useEffect(() => {
-        if ((stage === 'ctspace' || stage === 'register') && !loggedIn) {
-            setNotice('');
-            setErrorText('');
-            setUsername('');
-            setPassword('');
-            setCaptchaAnswer('');
-            if (stage === 'register') {
-                setEmail('');
-                setConfirmPassword('');
-            }
-            setAvatarBroken(false);
-            loadCaptcha();
-        }
-    }, [stage, loggedIn, loadCaptcha]);
-
-    // 把完整用户资料与云接入桥统一写入登录态（登录/注册成功后共用）
-    const finalizeLogin = useCallback((token, usernameValue) => {
-        // 拉取完整资料：优先公开资料（可能含头像/简介），失败回退 /auth/me
-        let profile = null;
-        return apiClient.getUserByUsername(usernameValue)
-            .catch(() => null)
-            .then(found => {
-                profile = found || null;
-                return apiClient.getMe().catch(() => null);
+        if (!loggedIn || !apiClient.getToken()) return;
+        let cancelled = false;
+        Promise.resolve(syncProfileMedia({
+            api: apiClient,
+            center: accounts,
+            accountId: PRIMARY_PROVIDER_ID
+        }))
+            .then(result => {
+                if (cancelled || !result) return;
+                if (result.changed) forceRender(n => n + 1);
             })
-            .then(me => {
-                const mergedUser = {
-                    username: usernameValue,
-                    ...(profile || {}),
-                    ...(me || {})
-                };
-                // token + 用户资料已由 sessionManager 持久化到 localStorage
-                sessionManager.setSession({token, user: mergedUser});
-                // 云变量接入桥：令牌 / 用户 / 创客次元云服务器 / 云项目 REST 接口，供后续接入复用
-                setSkyEditorCloud(token, mergedUser);
-                if (mountedRef.current) {
-                    setStage('landing');
-                    setNotice('');
-                }
-            });
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [loggedIn, username]);
+
+    // 头像框与内置横幅样式来自创客次元公开装饰目录：默认读取本地缓存，
+    // 后台条件校验，只有云端目录修改时才更新缓存并重绘。
+    useEffect(() => {
+        if (!loggedIn) {
+            clearProfileMediaCache(PRIMARY_PROVIDER_ID);
+            setDecoCatalog(null);
+            return undefined;
+        }
+        const cachedCatalog = getCachedDecoCatalog(PRIMARY_PROVIDER_ID);
+        if (cachedCatalog) setDecoCatalog(previous => previous || cachedCatalog);
+        let cancelled = false;
+        Promise.resolve(syncProfileMediaCatalog({
+            api: apiClient,
+            accountId: PRIMARY_PROVIDER_ID
+        }))
+            .then(result => {
+                if (cancelled || !result || !result.changed || !result.catalog) return;
+                setDecoCatalog(result.catalog);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [loggedIn]);
+
+    useEffect(() => {
+        setAvatarBroken(false);
+    }, [avatarUrl]);
+
+    /* ---------------- 主账号 ---------------- */
+
+    const handleLogin = useCallback(async () => {
+        setBusyId('login');
+        const profile = await accounts.openLogin(PRIMARY_PROVIDER_ID, {mode: 'login'});
+        setBusyId('');
+        if (profile) {
+            notificationCenter.success(
+                intl.formatMessage(messages.accountLoginSuccess, {name: primaryName})
+            );
+        }
+    }, [intl, primaryName]);
+
+    const handleRegister = useCallback(() => {
+        accounts.openLogin(PRIMARY_PROVIDER_ID, {mode: 'register'});
     }, []);
 
-    const handleLoginClick = async () => {
-        if (submitting || captchaLoading || !captchaToken || !captchaPowNonce) return;
-        setSubmitting(true);
-        setErrorText('');
-        try {
-            const result = await apiClient.login({
-                username,
-                password,
-                captchaToken,
-                captchaAnswer,
-                captchaPowNonce
-            });
-            const token = result && result.token;
-            if (!token) {
-                throw new Error('服务器未返回登录令牌');
-            }
-            await finalizeLogin(token, result.username || username);
-        } catch (e) {
-            if (mountedRef.current) {
-                setErrorText(intl.formatMessage(messages.accountLoginFail, {
-                    error: (e && e.message) || '未知错误'
-                }));
-                // 登录失败后刷新验证码，避免复用失效口令
-                loadCaptcha();
-            }
-        } finally {
-            if (mountedRef.current) setSubmitting(false);
-        }
-    };
+    const handleToggleBindings = useCallback(() => {
+        setBindingsOpen(open => !open);
+    }, []);
 
-    const handleRegisterClick = async () => {
-        if (submitting || captchaLoading || !captchaToken || !captchaPowNonce) return;
-        // 前端校验：两次密码一致 & 邮箱格式
-        if (password !== confirmPassword) {
-            setErrorText(intl.formatMessage(messages.accountPasswordMismatch));
-            return;
-        }
-        const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-        if (!emailOk) {
-            setErrorText(intl.formatMessage(messages.accountEmailInvalid));
-            return;
-        }
-        setSubmitting(true);
-        setErrorText('');
-        try {
-            const result = await apiClient.register({
-                username,
-                email,
-                password,
-                captchaToken,
-                captchaAnswer,
-                captchaPowNonce
-            });
-            const token = result && result.token;
-            if (!token) {
-                throw new Error('服务器未返回注册令牌');
-            }
-            await finalizeLogin(token, result.username || username);
-            if (mountedRef.current) {
-                setNotice(intl.formatMessage(messages.accountRegisterSuccess));
-            }
-        } catch (e) {
-            if (mountedRef.current) {
-                setErrorText(intl.formatMessage(messages.accountLoginFail, {
-                    error: (e && e.message) || '未知错误'
-                }));
-                // 注册失败后刷新验证码，避免复用失效口令
-                loadCaptcha();
-            }
-        } finally {
-            if (mountedRef.current) setSubmitting(false);
-        }
-    };
-
-    const handleLogoutClick = () => {
-        sessionManager.clear();
+    const handleLogout = useCallback(async () => {
+        setBusyId('logout');
+        await accounts.logout(PRIMARY_PROVIDER_ID);
+        clearProfileMediaCache(PRIMARY_PROVIDER_ID);
+        setDecoCatalog(null);
         clearSkyEditorCloud();
-        setStage('landing');
-        setNotice('');
-        setErrorText('');
-    };
+        setBindingsOpen(false);
+        setBusyId('');
+        notificationCenter.success(
+            intl.formatMessage(messages.accountLogoutDone, {name: primaryName})
+        );
+    }, [intl, primaryName]);
 
-    // ---------- 形态 B：已登录 ----------
-    if (loggedIn) {
-        // 简介字段多来源兼容（公开资料/登录资料字段可能不同），过滤空白后无内容再回退占位文案
-        const rawBio = user ? (user.signature || user.bio || user.description || user.introduction || user.sign) : '';
-        const bioText = (typeof rawBio === 'string' ? rawBio.trim() : '');
-        const bio = bioText || intl.formatMessage(messages.accountBioFallback);
-        const avatarUrl = user && typeof user.avatar === 'string' ? user.avatar : '';
+    /* ---------------- 绑定账号 ---------------- */
+
+    const handleBind = useCallback(async provider => {
+        // 该账号此前已登录过就直接补绑定关系，不必再扫一次码
+        if (accounts.isLoggedIn(provider.id)) {
+            accounts.bindToPrimary(provider.id);
+            notificationCenter.success(intl.formatMessage(messages.accountBindSuccess, {name: provider.name}));
+            return;
+        }
+        setBusyId(provider.id);
+        const profile = await accounts.openLogin(provider.id, {
+            mode: 'bind',
+            title: intl.formatMessage(messages.accountBindTitle, {name: provider.name})
+        });
+        setBusyId('');
+        if (profile) {
+            // 扫码成功时 completeLogin 已自动绑定，这里兜一次保证状态一致
+            accounts.bindToPrimary(provider.id);
+            notificationCenter.success(intl.formatMessage(messages.accountBindSuccess, {name: provider.name}));
+        }
+    }, [intl]);
+
+    const handleUnbind = useCallback(async provider => {
+        setBusyId(provider.id);
+        // 解除绑定 = 断开该账号授权：清凭证 + 清浏览器 cookie
+        await accounts.logout(provider.id);
+        setBusyId('');
+        notificationCenter.success(
+            intl.formatMessage(messages.accountUnbindDone, {name: provider.name})
+        );
+    }, [intl]);
+
+    /* ---------------- 视图 ---------------- */
+
+    const header = (
+        <div className={styles.windowSectionHeader}>
+            <img
+                className={styles.windowTabIcon}
+                src={settingsIcon}
+                draggable={false}
+                width={16}
+                height={16}
+                alt=""
+            />
+            <FormattedMessage {...messages.accountTab} />
+            <div className={styles.windowSectionDivider} />
+        </div>
+    );
+
+    // ---------- 未登录 ----------
+    if (!loggedIn) {
+        // 未登录时不渲染顶部分组标题（图标 + 「账号」）：卡片自己已经是完整的登录入口，
+        // 上面再来一行标题只会重复占高度。
         return (
             <div className={styles.windowSettings}>
-                <div className={styles.windowSectionHeader}>
+                <div className={styles.accountLanding}>
                     <img
-                        className={styles.windowTabIcon}
-                        src={settingsIcon}
+                        className={styles.accountLoginLogo}
+                        src={ctspaceLogo}
                         draggable={false}
-                        width={16}
-                        height={16}
                         alt=""
                     />
-                    <FormattedMessage {...messages.accountTab} />
-                    <div className={styles.windowSectionDivider} />
-                </div>
-                <div className={styles.accountCard}>
-                    <div className={styles.accountAvatarWrap}>
-                        {avatarUrl && !avatarBroken ? (
-                            <img
-                                className={styles.accountAvatar}
-                                src={avatarUrl}
-                                draggable={false}
-                                alt=""
-                                // eslint-disable-next-line react/jsx-no-bind
-                                onError={() => setAvatarBroken(true)}
-                            />
-                        ) : (
-                            <div className={styles.accountAvatarPlaceholder}>
-                                {user && user.username ? user.username[0].toUpperCase() : '?'}
-                            </div>
-                        )}
-                    </div>
-                    <div className={styles.accountCardBody}>
-                        <div className={styles.accountCardIdValue}>
-                            {user ? user.username : '—'}
-                        </div>
-                        <div
-                            className={bioText ? styles.accountCardBio : styles.accountCardBioFallback}
-                        >
-                            {bio}
-                        </div>
-                    </div>
-                </div>
-                <div className={styles.accountCloudHint}>
-                    <FormattedMessage {...messages.accountCloudBridgeTip} />
-                </div>
-                <button
-                    className={styles.accountDangerButton}
-                    // eslint-disable-next-line react/jsx-no-bind
-                    onClick={handleLogoutClick}
-                >
-                    <FormattedMessage {...messages.accountLogout} />
-                </button>
-            </div>
-        );
-    }
-
-    // ---------- 形态 A：未登录 ----------
-    return (
-        <div className={styles.windowSettings}>
-            <div className={styles.windowSectionHeader}>
-                <img
-                    className={styles.windowTabIcon}
-                    src={settingsIcon}
-                    draggable={false}
-                    width={16}
-                    height={16}
-                    alt=""
-                />
-                <FormattedMessage {...messages.accountTab} />
-                <div className={styles.windowSectionDivider} />
-            </div>
-
-            {stage === 'landing' && (
-                <div className={styles.accountLanding}>
                     <div className={styles.accountLoginTitle}>
                         <FormattedMessage {...messages.accountLoginTitle} />
                     </div>
                     <div className={styles.accountLoginIntro}>
                         <FormattedMessage {...messages.accountLoginIntro} />
                     </div>
-                    <div
+                    <button
                         className={styles.accountLoginBox}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => setStage('choose')}
+                        disabled={busyId === 'login'}
+                        onClick={handleLogin}
                     >
                         <span className={styles.accountLoginBoxLabel}>
                             <FormattedMessage {...messages.accountLoginEntry} />
                         </span>
-                    </div>
+                    </button>
                     <button
                         className={classNames(styles.accountGhostButton, styles.accountRegisterEntry)}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => setStage('register')}
+                        onClick={handleRegister}
                     >
                         <FormattedMessage {...messages.accountRegisterEntry} />
                     </button>
                 </div>
-            )}
+            </div>
+        );
+    }
 
-            {stage === 'choose' && (
-                <div className={styles.accountMethods}>
-                    <button
-                        className={styles.accountMethodButton}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => {
-                            setNotice(intl.formatMessage(messages.accountNotImplemented));
-                            setStage('sky');
-                        }}
-                    >
-                        <FormattedMessage {...messages.accountLoginWithSkyStudio} />
-                    </button>
-                    <button
-                        className={styles.accountMethodButton}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => setStage('ctspace')}
-                    >
-                        <FormattedMessage {...messages.accountLoginWithCtspace} />
-                    </button>
-                    <button
-                        className={styles.accountGhostButton}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => setStage('landing')}
-                    >
-                        <FormattedMessage {...messages.accountBack} />
-                    </button>
-                    <button
-                        className={classNames(styles.accountGhostButton, styles.accountRegisterEntry)}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => setStage('register')}
-                    >
-                        <FormattedMessage {...messages.accountRegisterEntry} />
-                    </button>
+    // ---------- 已登录 ----------
+    const rawBio = user ? (user.signature || user.bio || user.description || user.introduction || user.sign) : '';
+    const bioText = (typeof rawBio === 'string' ? rawBio.trim() : '');
+    const bio = bioText || intl.formatMessage(messages.accountBioFallback);
+    const deco = getProfileDeco(user);
+    const frame = decoCatalog && Array.isArray(decoCatalog.frames) ?
+        decoCatalog.frames.find(item => item && item.key === deco.avatarFrame) :
+        null;
+    const frameBackground = getFrameBackground(frame);
+    let ringStyle = null;
+    if (frameBackground) {
+        ringStyle = {background: frameBackground};
+        if (typeof frame.glow === 'string' && frame.glow) {
+            ringStyle.boxShadow = `0 0 10px ${frame.glow}`;
+        }
+    }
+    const frameAnimClass = frame && frame.anim === 'spin' ?
+        accountTabStyles.avatarRingSpin :
+        (frame && frame.anim === 'pulse' ? accountTabStyles.avatarRingPulse : '');
+    const bannerStyle = getBannerStyle(deco.bannerKind, deco.bannerRef, decoCatalog);
+    const displayName = (user && typeof user.nickname === 'string' && user.nickname.trim()) ||
+        username || '—';
+    const handleText = username && displayName !== username ? `@${username}` : '';
+    const levelNumber = user ? Number(user.level) : NaN;
+    const showLevel = Number.isFinite(levelNumber) && levelNumber > 0;
+    let connectedBindingCount = 0;
+    bindableProviders.forEach(provider => {
+        const account = accounts.getAccount(provider.id);
+        if (account && (account.credential || account.profile)) connectedBindingCount += 1;
+    });
+
+    return (
+        <div
+            className={classNames(styles.windowSettings, accountTabStyles.accountPage)}
+            data-account-page="true"
+        >
+            {header}
+
+            <div
+                className={accountTabStyles.profileCard}
+                data-account-profile="true"
+            >
+                <div
+                    className={accountTabStyles.profileCover}
+                    style={bannerStyle || null}
+                    data-account-banner="true"
+                    data-account-banner-ready={bannerStyle ? 'true' : 'false'}
+                    data-account-banner-kind={deco.bannerKind || ''}
+                    data-account-banner-ref={deco.bannerRef || ''}
+                >
+                    <div className={accountTabStyles.profileCoverOverlay} />
                 </div>
-            )}
-
-            {stage === 'register' && (
-                <div className={styles.accountForm}>
-                    <div className={styles.accountRegisterTitle}>
-                        <FormattedMessage {...messages.accountRegisterTitle} />
-                    </div>
-                    <div className={styles.accountLoginIntro}>
-                        <FormattedMessage {...messages.accountRegisterIntro} />
-                    </div>
-                    {notice && <div className={styles.accountNotice}>{notice}</div>}
-                    <div className={styles.accountFormRow}>
-                        <label className={styles.accountFormLabel}>
-                            <FormattedMessage {...messages.accountUsername} />
-                        </label>
-                        <input
-                            className={styles.cloudServerInput}
-                            type="text"
-                            value={username}
-                            autoComplete="username"
-                            // eslint-disable-next-line react/jsx-no-bind
-                            onChange={e => setUsername(e.target.value)}
-                        />
-                    </div>
-                    <div className={styles.accountFormRow}>
-                        <label className={styles.accountFormLabel}>
-                            <FormattedMessage {...messages.accountEmail} />
-                        </label>
-                        <input
-                            className={styles.cloudServerInput}
-                            type="email"
-                            value={email}
-                            autoComplete="email"
-                            // eslint-disable-next-line react/jsx-no-bind
-                            onChange={e => setEmail(e.target.value)}
-                        />
-                    </div>
-                    <div className={styles.accountFormRow}>
-                        <label className={styles.accountFormLabel}>
-                            <FormattedMessage {...messages.accountPassword} />
-                        </label>
-                        <input
-                            className={styles.cloudServerInput}
-                            type="password"
-                            value={password}
-                            autoComplete="new-password"
-                            // eslint-disable-next-line react/jsx-no-bind
-                            onChange={e => setPassword(e.target.value)}
-                        />
-                    </div>
-                    <div className={styles.accountFormRow}>
-                        <label className={styles.accountFormLabel}>
-                            <FormattedMessage {...messages.accountConfirmPassword} />
-                        </label>
-                        <input
-                            className={styles.cloudServerInput}
-                            type="password"
-                            value={confirmPassword}
-                            autoComplete="new-password"
-                            // eslint-disable-next-line react/jsx-no-bind
-                            onChange={e => setConfirmPassword(e.target.value)}
-                        />
-                    </div>
-                    <div className={styles.accountFormRow}>
-                        <label className={styles.accountFormLabel}>
-                            <FormattedMessage {...messages.accountCaptcha} />
-                        </label>
-                        <div className={styles.accountCaptchaRow}>
-                            {captchaLoading ? (
-                                <div className={styles.accountCaptchaPlaceholder}>
-                                    <FormattedMessage {...messages.accountLoggingInWait} />
-                                </div>
-                            ) : captchaError || !captchaDataUrl ? (
-                                <div
-                                    className={styles.accountCaptchaError}
-                                    // eslint-disable-next-line react/jsx-no-bind
-                                    onClick={loadCaptcha}
-                                >
-                                    <FormattedMessage {...messages.accountCaptchaFail} />
-                                </div>
-                            ) : (
-                                <img
-                                    className={styles.accountCaptchaImage}
-                                    src={captchaDataUrl}
-                                    draggable={false}
-                                    alt="captcha"
-                                    title={intl.formatMessage(messages.accountCaptchaRefresh)}
-                                    // eslint-disable-next-line react/jsx-no-bind
-                                    onClick={loadCaptcha}
-                                />
-                            )}
-                            <input
-                                className={styles.cloudServerInput}
-                                type="text"
-                                value={captchaAnswer}
-                                autoComplete="off"
-                                // eslint-disable-next-line react/jsx-no-bind
-                                onChange={e => setCaptchaAnswer(e.target.value)}
+                <div className={accountTabStyles.profileIdentity}>
+                    <div
+                        className={classNames(
+                            accountTabStyles.avatarStage,
+                            frameBackground ? accountTabStyles.avatarStageFramed : null
+                        )}
+                        data-account-avatar-frame={frame ? frame.key : ''}
+                        data-account-avatar-anim={frame && frame.anim ? frame.anim : ''}
+                    >
+                        {ringStyle ? (
+                            <span
+                                className={classNames(accountTabStyles.avatarRing, frameAnimClass)}
+                                style={ringStyle}
+                                aria-hidden="true"
+                                data-account-ring="true"
                             />
-                        </div>
-                        <div className={styles.accountCaptchaHint}>
-                            {powSolving ?
-                                <FormattedMessage {...messages.accountPowSolving} /> :
-                                <FormattedMessage {...messages.accountCaptchaRefresh} />}
-                        </div>
-                    </div>
-                    {errorText && <div className={styles.accountError}>{errorText}</div>}
-                    <div className={styles.accountFormActions}>
-                        <button
-                            className={styles.accountPrimaryButton}
-                            disabled={submitting || captchaLoading || powSolving}
-                            // eslint-disable-next-line react/jsx-no-bind
-                            onClick={handleRegisterClick}
-                        >
-                            {submitting ?
-                                <FormattedMessage {...messages.accountRegistering} /> :
-                                <FormattedMessage {...messages.accountRegister} />}
-                        </button>
-                        <button
-                            className={styles.accountGhostButton}
-                            disabled={submitting}
-                            // eslint-disable-next-line react/jsx-no-bind
-                            onClick={() => setStage('ctspace')}
-                        >
-                            <FormattedMessage {...messages.accountGoLogin} />
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {stage === 'sky' && (
-                <div className={styles.accountMethods}>
-                    {notice && <div className={styles.accountNotice}>{notice}</div>}
-                    <button
-                        className={styles.accountGhostButton}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => setStage('choose')}
-                    >
-                        <FormattedMessage {...messages.accountBack} />
-                    </button>
-                </div>
-            )}
-
-            {stage === 'ctspace' && (
-                <div className={styles.accountForm}>
-                    <div className={styles.accountRegisterTitle}>
-                        <FormattedMessage {...messages.accountLoginWithCtspace} />
-                    </div>
-                    <div className={styles.accountLoginIntro}>
-                        <FormattedMessage {...messages.accountLoginIntro} />
-                    </div>
-                    <div className={styles.accountFormRow}>
-                        <label className={styles.accountFormLabel}>
-                            <FormattedMessage {...messages.accountUsername} />
-                        </label>
-                        <input
-                            className={styles.cloudServerInput}
-                            type="text"
-                            value={username}
-                            autoComplete="username"
-                            // eslint-disable-next-line react/jsx-no-bind
-                            onChange={e => setUsername(e.target.value)}
-                        />
-                    </div>
-                    <div className={styles.accountFormRow}>
-                        <label className={styles.accountFormLabel}>
-                            <FormattedMessage {...messages.accountPassword} />
-                        </label>
-                        <input
-                            className={styles.cloudServerInput}
-                            type="password"
-                            value={password}
-                            autoComplete="current-password"
-                            // eslint-disable-next-line react/jsx-no-bind
-                            onChange={e => setPassword(e.target.value)}
-                        />
-                    </div>
-                    <div className={styles.accountFormRow}>
-                        <label className={styles.accountFormLabel}>
-                            <FormattedMessage {...messages.accountCaptcha} />
-                        </label>
-                        <div className={styles.accountCaptchaRow}>
-                            {captchaLoading ? (
-                                <div className={styles.accountCaptchaPlaceholder}>
-                                    <FormattedMessage {...messages.accountLoggingInWait} />
-                                </div>
-                            ) : captchaError || !captchaDataUrl ? (
-                                <div
-                                    className={styles.accountCaptchaError}
-                                    // eslint-disable-next-line react/jsx-no-bind
-                                    onClick={loadCaptcha}
-                                >
-                                    <FormattedMessage {...messages.accountCaptchaFail} />
-                                </div>
-                            ) : (
+                        ) : null}
+                        <div className={accountTabStyles.avatarInner}>
+                            {avatarUrl && !avatarBroken ? (
                                 <img
-                                    className={styles.accountCaptchaImage}
-                                    src={captchaDataUrl}
+                                    className={accountTabStyles.avatarImage}
+                                    src={avatarUrl}
                                     draggable={false}
-                                    alt="captcha"
-                                    title={intl.formatMessage(messages.accountCaptchaRefresh)}
+                                    alt=""
                                     // eslint-disable-next-line react/jsx-no-bind
-                                    onClick={loadCaptcha}
+                                    onError={() => setAvatarBroken(true)}
                                 />
+                            ) : (
+                                <div className={accountTabStyles.avatarPlaceholder}>
+                                    {user && user.username ? user.username[0].toUpperCase() : '?'}
+                                </div>
                             )}
-                            <input
-                                className={styles.cloudServerInput}
-                                type="text"
-                                value={captchaAnswer}
-                                autoComplete="off"
-                                // eslint-disable-next-line react/jsx-no-bind
-                                onChange={e => setCaptchaAnswer(e.target.value)}
-                            />
-                        </div>
-                        <div className={styles.accountCaptchaHint}>
-                            {powSolving ?
-                                <FormattedMessage {...messages.accountPowSolving} /> :
-                                <FormattedMessage {...messages.accountCaptchaRefresh} />}
                         </div>
                     </div>
-                    {errorText && <div className={styles.accountError}>{errorText}</div>}
-                    <div className={styles.accountFormActions}>
-                        <button
-                            className={styles.accountPrimaryButton}
-                            disabled={submitting || captchaLoading || powSolving}
-                            // eslint-disable-next-line react/jsx-no-bind
-                            onClick={handleLoginClick}
+                    <div className={accountTabStyles.profileIdentityBody}>
+                        <div className={accountTabStyles.profileNameRow}>
+                            <span
+                                className={accountTabStyles.profileName}
+                                data-account-id="true"
+                            >
+                                {displayName}
+                            </span>
+                            {showLevel ? (
+                                <span
+                                    className={accountTabStyles.profileLevelBadge}
+                                    data-account-level="true"
+                                >
+                                    {`LV${Math.floor(levelNumber)}`}
+                                </span>
+                            ) : null}
+                            {handleText ? (
+                                <span
+                                    className={accountTabStyles.profileHandle}
+                                    data-account-username="true"
+                                >
+                                    {handleText}
+                                </span>
+                            ) : null}
+                        </div>
+                        <div
+                            className={bioText ?
+                                accountTabStyles.profileBio :
+                                classNames(accountTabStyles.profileBio, accountTabStyles.profileBioFallback)}
+                            data-account-bio="true"
                         >
-                            {submitting ?
-                                <FormattedMessage {...messages.accountLoggingIn} /> :
-                                <FormattedMessage {...messages.accountLogin} />}
-                        </button>
-                        <button
-                            className={styles.accountGhostButton}
-                            disabled={submitting}
-                            // eslint-disable-next-line react/jsx-no-bind
-                            onClick={() => setStage('choose')}
-                        >
-                            <FormattedMessage {...messages.accountBack} />
-                        </button>
+                            {bio}
+                        </div>
                     </div>
-                    <button
-                        className={classNames(styles.accountGhostButton, styles.accountRegisterEntry)}
-                        disabled={submitting}
-                        // eslint-disable-next-line react/jsx-no-bind
-                        onClick={() => setStage('register')}
-                    >
-                        <FormattedMessage {...messages.accountRegisterEntry} />
-                    </button>
                 </div>
-            )}
+            </div>
+
+            <div className={accountTabStyles.accountToolbar}>
+                <div
+                    className={accountTabStyles.cloudHint}
+                    data-account-cloud-hint="true"
+                >
+                    <FormattedMessage {...messages.accountCloudBridgeTip} />
+                </div>
+                <button
+                    className={accountTabStyles.logoutButton}
+                    disabled={busyId === 'logout'}
+                    data-account-logout="true"
+                    onClick={handleLogout}
+                >
+                    <FormattedMessage {...messages.accountLogout} />
+                </button>
+            </div>
+
+            {bindableProviders.length > 0 ? (
+                <div className={accountTabStyles.bindBlock}>
+                    <button
+                        type="button"
+                        className={classNames(
+                            accountTabStyles.bindToggle,
+                            bindingsOpen ? accountTabStyles.bindToggleOpen : null
+                        )}
+                        aria-expanded={bindingsOpen}
+                        data-account-bind-toggle="true"
+                        onClick={handleToggleBindings}
+                    >
+                        <span className={accountTabStyles.bindToggleLabel}>
+                            <FormattedMessage {...messages.accountBindSection} />
+                        </span>
+                        {connectedBindingCount > 0 ? (
+                            <span
+                                className={accountTabStyles.bindToggleCount}
+                                data-account-bind-count="true"
+                            >
+                                {`已绑定 ${connectedBindingCount}`}
+                            </span>
+                        ) : null}
+                        <svg
+                            className={accountTabStyles.bindToggleChevron}
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4 6l4 4 4-4"
+                                stroke="currentColor"
+                                strokeWidth="1.6"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </svg>
+                    </button>
+                    {bindingsOpen ? (
+                        <div
+                            className={accountTabStyles.bindPanel}
+                            data-account-bind-panel="true"
+                        >
+                            <div className={accountTabStyles.bindPanelHint}>
+                                <FormattedMessage {...messages.accountBindHint} />
+                            </div>
+                            <div className={accountTabStyles.bindPanelRows}>
+                                {bindableProviders.map(provider => {
+                                    const account = accounts.getAccount(provider.id);
+                                    const connected = Boolean(account && (account.credential || account.profile));
+                                    const nickname = account && account.profile ? account.profile.nickname : '';
+                                    const connectedText = intl.formatMessage(messages.accountConnected);
+                                    const descText = connected ?
+                                        (nickname ? `${nickname} · ${connectedText}` : connectedText) :
+                                        `${provider.description || ''} · ` +
+                                            `${intl.formatMessage(messages.accountDisconnected)}`;
+                                    return (
+                                        <div
+                                            className={accountStyles.bindingRow}
+                                            key={provider.id}
+                                        >
+                                            <span className={accountStyles.bindingIcon}>
+                                                {PROVIDER_LOGOS[provider.id] ? (
+                                                    <img
+                                                        className={accountStyles.bindingIconImage}
+                                                        src={PROVIDER_LOGOS[provider.id]}
+                                                        alt=""
+                                                    />
+                                                ) : provider.name.slice(0, 1)}
+                                            </span>
+                                            <span className={accountStyles.bindingText}>
+                                                <span className={accountStyles.bindingName}>{provider.name}</span>
+                                                <span className={accountStyles.bindingDesc}>{descText}</span>
+                                            </span>
+                                            <span className={accountStyles.bindingActions}>
+                                                {connected ? (
+                                                    <button
+                                                        className={classNames(
+                                                            accountStyles.bindingButton,
+                                                            accountStyles.bindingButtonDanger
+                                                        )}
+                                                        disabled={busyId === provider.id}
+                                                        // eslint-disable-next-line react/jsx-no-bind
+                                                        onClick={() => handleUnbind(provider)}
+                                                    >
+                                                        <FormattedMessage {...messages.accountUnbindAction} />
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        className={accountStyles.bindingButton}
+                                                        disabled={busyId === provider.id}
+                                                        // eslint-disable-next-line react/jsx-no-bind
+                                                        onClick={() => handleBind(provider)}
+                                                    >
+                                                        <FormattedMessage {...messages.accountBindAction} />
+                                                    </button>
+                                                )}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ) : null}
+                </div>
+            ) : null}
         </div>
     );
 };

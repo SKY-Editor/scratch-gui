@@ -9,6 +9,15 @@ import defaultProject from './default-project';
 class Storage extends ScratchStorage {
     constructor () {
         super();
+        // 供「项目工作树 / Git 仓库」使用：任意二进制旁挂素材（fractch 树里的
+        // 非标准资源）需要一个 dataFormat 不受限的资产类型。纯增量注册，
+        // 不影响既有 Project/ImageVector/ImageBitmap/Sound/Font 的行为。
+        this.AssetType.CustomAsset = {
+            contentType: 'application/octet-stream',
+            name: 'CustomAsset',
+            runtimeFormat: 'bin',
+            immutable: true
+        };
         this.cacheDefaultProject();
     }
     addOfficialScratchWebStores () {

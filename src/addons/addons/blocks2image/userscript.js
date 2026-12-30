@@ -36,10 +36,34 @@ export default async function ({ addon, console, msg }) {
   exSVG.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
   exSVG.setAttribute("version", "1.1");
 
+  function getBlockCanvas() {
+    return document.querySelector("svg.blocklySvg g.blocklyBlockCanvas");
+  }
+
+  function getExportableTranslate(node) {
+    if (!node || node.nodeType !== 1) return null;
+    // 代码框等叠加层也在 blocklyBlockCanvas 内，但没有积木的 translate 变换
+    if (node.classList && node.classList.contains("sky-codeframe-layer")) return null;
+    const transform = node.getAttribute("transform");
+    if (!transform) return null;
+    const match = transform.match(/translate\(\s*([^,\s)]+)\s*[,\s]\s*([^)\s]+)\s*\)/);
+    if (!match) return null;
+    const x = parseFloat(match[1]);
+    const y = parseFloat(match[2]);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return {x, y};
+  }
+
+  function hasExportableBlocks() {
+    const canvas = getBlockCanvas();
+    if (!canvas) return false;
+    return Array.from(canvas.children).some((child) => !!getExportableTranslate(child));
+  }
+
   addon.tab.createBlockContextMenu(
     (items) => {
       if (addon.self.disabled) return items;
-      let svgchild = document.querySelector("svg.blocklySvg g.blocklyBlockCanvas");
+      const hasBlocks = hasExportableBlocks();
 
       const pasteItemIndex = items.findIndex((obj) => obj._isDevtoolsFirstItem);
       const insertBeforeIndex =
@@ -53,16 +77,18 @@ export default async function ({ addon, console, msg }) {
         insertBeforeIndex,
         0,
         {
-          enabled: !!svgchild?.childNodes?.length,
+          enabled: hasBlocks,
           text: msg("export_all_to_SVG"),
+          _skyMenuId: "export-all-svg",
           callback: () => {
             exportBlock(false);
           },
           separator: true,
         },
         {
-          enabled: !!svgchild?.childNodes?.length,
+          enabled: hasBlocks,
           text: msg("export_all_to_PNG"),
+          _skyMenuId: "export-all-png",
           callback: () => {
             exportBlock(true);
           },
@@ -91,6 +117,7 @@ export default async function ({ addon, console, msg }) {
         {
           enabled: true,
           text: msg("export_selected_to_SVG"),
+          _skyMenuId: "export-block-svg",
           callback: () => {
             exportBlock(false, block);
           },
@@ -99,6 +126,7 @@ export default async function ({ addon, console, msg }) {
         {
           enabled: true,
           text: msg("export_selected_to_PNG"),
+          _skyMenuId: "export-block-png",
           callback: () => {
             exportBlock(true, block);
           },
@@ -118,6 +146,7 @@ export default async function ({ addon, console, msg }) {
     } else {
       svg = allBlocks(isExportPNG);
     }
+    if (!svg) return;
     // resolve nbsp whitespace
     svg.querySelectorAll("text").forEach((text) => {
       text.innerHTML = text.innerHTML.replace(/&nbsp;/g, " ");
@@ -127,7 +156,7 @@ export default async function ({ addon, console, msg }) {
     await Promise.all(
       Array.from(svg.querySelectorAll("image")).map(async (item) => {
         const iconUrl = item.getAttribute("xlink:href");
-        if (iconUrl.startsWith("data:")) return;
+        if (!iconUrl || iconUrl.startsWith("data:")) return;
         const blob = await (await fetch(iconUrl)).blob();
         const reader = new FileReader();
         const dataUri = await new Promise((resolve) => {
@@ -147,7 +176,8 @@ export default async function ({ addon, console, msg }) {
   function selectedBlocks(isExportPNG, block) {
     let svg = exSVG.cloneNode();
 
-    let svgchild = block.svgGroup_;
+    let svgchild = block && block.svgGroup_;
+    if (!svgchild) return null;
     svgchild = svgchild.cloneNode(true);
     let dataShapes = svgchild.getAttribute("data-shapes");
     let translateY = 0; // blocks no hat
@@ -169,25 +199,30 @@ export default async function ({ addon, console, msg }) {
   }
 
   function allBlocks(isExportPNG) {
+    const canvas = getBlockCanvas();
+    if (!canvas) return null;
     let svg = exSVG.cloneNode();
 
-    let svgchild = document.querySelector("svg.blocklySvg g.blocklyBlockCanvas");
-    svgchild = svgchild.cloneNode(true);
+    let svgchild = canvas.cloneNode(true);
+    // 代码框叠加层没有积木的 translate 变换，且不应出现在积木导出图中
+    svgchild.querySelectorAll(".sky-codeframe-layer").forEach((layer) => layer.remove());
 
-    let xArr = [];
-    let yArr = [];
+    const xArr = [];
+    const yArr = [];
+    const scale = isExportPNG ? 2 : 1;
 
-    svgchild.childNodes.forEach((g) => {
-      let x = g.getAttribute("transform").match(/translate\((.*?),(.*?)\)/)[1] || 0;
-      let y = g.getAttribute("transform").match(/translate\((.*?),(.*?)\)/)[2] || 0;
-      xArr.push(x * (isExportPNG ? 2 : 1));
-      yArr.push(y * (isExportPNG ? 2 : 1));
+    Array.from(svgchild.children).forEach((g) => {
+      const pos = getExportableTranslate(g);
+      if (!pos) return;
+      xArr.push(pos.x * scale);
+      yArr.push(pos.y * scale);
       g.style.display = ""; // because of TW scratch-blocks changes
     });
 
+    if (!xArr.length) return null;
     svgchild.setAttribute(
       "transform",
-      `translate(${-Math.min(...xArr)},${-Math.min(...yArr) + 18 * (isExportPNG ? 2 : 1)}) ${
+      `translate(${-Math.min(...xArr)},${-Math.min(...yArr) + 18 * scale}) ${
         isExportPNG ? "scale(2)" : ""
       }`
     );

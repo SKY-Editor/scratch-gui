@@ -23,6 +23,29 @@
     stroke: $ui-black-transparent !important;
 }
 
+/* 语义变量：深色顶栏「项目名称」输入框底色的启动兜底值。
+   运行时由 lib/themes/guiHelpers.js 的 applyGuiColors 按当前 accent 覆盖成同色系深色，
+   这里只在 JS 应用主题前短暂生效。兜底用中性深灰，避免首帧闪一块固定深蓝。 */
+:root {
+    --sky-project-title-bg: #2a2d33;
+}
+
+/* 内容默认前景：浅色用灰黑、深色用浅灰，避免正文落到浏览器默认纯黑/纯白。 */
+:global(html.sky-editor-theme) body {
+    color: var(--sky-content-text, #41464d) !important;
+}
+
+/* 主题切换：由 guiHelpers.applyGuiColors 调用原生 View Transition，
+   只对整页快照做合成器级交叉淡入，不再给每个 DOM 节点加 color 过渡。
+   这样 Blockly 的 SVG 积木、菜单和窗口不会在切换时逐元素重算样式。 */
+@media (prefers-reduced-motion: no-preference) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 180ms;
+        animation-timing-function: ease;
+    }
+}
+
 /* ScratchAdddons editor-dark-mode compatibility */
 :root {
     --editorDarkMode-primary: $looks-secondary;

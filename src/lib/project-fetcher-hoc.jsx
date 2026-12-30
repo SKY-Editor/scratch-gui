@@ -7,6 +7,7 @@ import {connect} from 'react-redux';
 import {setProjectUnchanged} from '../reducers/project-changed';
 import {
     LoadingStates,
+    defaultProjectId,
     getIsCreatingNew,
     getIsFetchingWithId,
     getIsLoading,
@@ -79,6 +80,15 @@ const ProjectFetcherHOC = function (WrappedComponent) {
                 this.props.setProjectId(props.projectId.toString());
             }
         }
+        componentDidMount () {
+            // 作品页会在异步读出标签页会话后才挂载 GUI；此时路由 HOC 可能已把
+            // loadingState 置为 FETCHING_NEW_DEFAULT，constructor 里的 setProjectId
+            // 因 projectId 相同不会产生变化，componentDidUpdate 也就等不到这次
+            // 状态跃迁。这里补一次挂载即开始抓取，避免一直停在「加载作品中」。
+            if (this.props.isFetchingWithId) {
+                this.fetchProject(this.props.reduxProjectId, this.props.loadingState);
+            }
+        }
         componentDidUpdate (prevProps) {
             if (prevProps.projectHost !== this.props.projectHost) {
                 storage.setProjectHost(this.props.projectHost);
@@ -105,6 +115,23 @@ const ProjectFetcherHOC = function (WrappedComponent) {
             // the project shouldn't be running while fetching the new project
             this.props.vm.clear();
             this.props.vm.quit();
+
+            // SKY：从编辑器「查看作品页面」过来时，作品页要播放的是会话里
+            // 暂存的当前项目快照，而不是再走默认作品 / Scratch 官网拉取。
+            const skyPlayerSession = this.props.skyPlayerSession;
+            const skySnapshot = skyPlayerSession &&
+                skyPlayerSession.activeProject &&
+                skyPlayerSession.activeProject.snapshot;
+            if (skySnapshot && projectId === defaultProjectId) {
+                return Promise.resolve()
+                    .then(() => {
+                        this.props.onFetchedProjectData(skySnapshot, loadingState);
+                    })
+                    .catch(err => {
+                        this.props.onError(err);
+                        log.error(err);
+                    });
+            }
 
             let assetPromise;
             // In case running in node...
@@ -204,6 +231,11 @@ const ProjectFetcherHOC = function (WrappedComponent) {
         projectId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
         reduxProjectId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
         setProjectId: PropTypes.func,
+        skyPlayerSession: PropTypes.shape({
+            activeProject: PropTypes.shape({
+                snapshot: PropTypes.any
+            })
+        }),
         vm: PropTypes.instanceOf(VM)
     };
     ProjectFetcherComponent.defaultProps = {

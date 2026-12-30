@@ -14,20 +14,33 @@
 
 .win11-window {
     position: fixed;
-    max-width: 100vw;
-    max-height: 100vh;
+    /* 默认尺寸由窗口调用点以绝对像素决定；不在 CSS 再按 100vw/100vh 截断，
+       否则小窗口/非全屏下同一窗口会被压小，全屏与非全屏打开尺寸不一致。 */
+    max-width: none;
+    max-height: none;
     background: $ui-modal-background;
     /* 与编辑器主页各区块（面板/积木区/输入框）统一口径：容器级 --sky-radius */
     border-radius: var(--sky-radius, 12px);
     overflow: hidden;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.2);
-    transition: left 0.2s ease, top 0.2s ease, width 0.2s ease, height 0.2s ease;
+    transition:
+        left 0.2s ease,
+        top 0.2s ease,
+        width 0.2s ease,
+        height 0.2s ease,
+        transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 160ms ease;
+    transform-origin: center center;
     display: flex;
     flex-direction: column;
     pointer-events: auto;
     /* 显式高于外围缩放热区层（z-index:0）：窗口本体压住热区层的内侧部分，
        于是热区只在「窗口边框之外」那一圈真正生效，窗口内部交互不受干扰。 */
     z-index: 1;
+    /* 打开动画会对整窗做 transform + opacity；提前提升为合成层，
+       避免每一帧重新光栅化窗口内容和阴影。拖动时仍由 .win11-interacting
+       单独锁定 transition，二者不冲突。 */
+    will-change: transform, opacity;
     /* Windows-style open: scale up from small + fade in. No fill so the
        animation does not keep overriding the inline transform used for drag. */
     animation: win11-open 0.18s ease;
@@ -60,6 +73,21 @@
     pointer-events: none;
 }
 
+/* 最小化时真实窗口只隐藏、不卸载，也不使用 visibility:hidden：
+   窗口内容、iframe、画布和内部状态全部继续运行，恢复时直接复用原 DOM。
+   真正的飞向 Dock / 从 Dock 展开由真实窗口的 Web Animations 驱动，
+   这里只负责动画结束后的最终隐藏；不能保留 opacity 过渡，否则动画
+   结束切类时真实窗口会再淡出一次，和飞行中的窗口叠成两个。 */
+.win11-window.win11-minimized {
+    opacity: 0;
+    transform: none;
+    pointer-events: none;
+    will-change: opacity;
+    transition: none;
+}
+
+/* 最小化动画由真实窗口的 Web Animations 承担，不再使用 DOM 快照层；
+   这里只保留窗口本身的最终隐藏态。 */
 @keyframes win11-open {
     from {
         transform: scale(0.88);
@@ -83,20 +111,45 @@
 }
 
 .win11-window.win11-maximized {
-    border-radius: 0;
+    /* 最大化也不再贴死屏幕四角：保留与普通窗口一致的圆角。 */
+    border-radius: var(--sky-radius, 12px);
 }
 
 .win11-titlebar {
+    position: relative;
     height: 40px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding-left: 16px;
+    /* 右侧为绝对定位的窗口控制按钮预留固定宽度：标题/中间区不会钻到按钮下面，
+       同时按钮自身不再参与 flex 分配，窗口动作区也不会改变它的位置。 */
+    padding-right: 138px;
     background: $ui-modal-header-background;
     color: var(--sky-titlebar-foreground, $ui-modal-header-foreground);
     user-select: none;
     cursor: default;
+}
+
+/* 未聚焦窗口：只在标题栏背景上叠一层中性灰度遮罩。
+   遮罩的 z-index 低于标题文字 / 图标 / 按钮，所以文字和图标不会被"压灰"；
+   backdrop-filter 只作用于遮罩背后的标题栏底色，避免把主题色标题栏原样留在后面。 */
+.win11-titlebar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: rgba(128, 128, 128, 0.24);
+    -webkit-backdrop-filter: grayscale(1);
+    backdrop-filter: grayscale(1);
+    opacity: 0;
+    transition: opacity 0.16s ease;
+}
+
+.win11-window.win11-unfocused .win11-titlebar::before {
+    opacity: 1;
 }
 
 /* ── 标题栏明暗基调（JS 写入 data-sky-titlebar-tone）
@@ -141,8 +194,11 @@
 }
 
 .win11-title {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
+    min-width: 0;
     font-size: 13px;
 }
 
@@ -163,8 +219,10 @@
 }
 
 /* 标题图标是单色图形：深色标题栏转纯白，浅色标题栏转纯黑，
-   不依赖图标文件本身的颜色，换任何单色图标都能自动匹配背景。 */
-.win11-titlebar[data-sky-titlebar-tone='dark'] .win11-title-icon {
+   不依赖图标文件本身的颜色，换任何单色图标都能自动匹配背景。
+   带 data-sky-icon-color 的是彩色图标（如创客次元官方 logo 的白底版本），
+   两种基调都跳过反色，否则会被压成一个纯色方块。 */
+.win11-titlebar[data-sky-titlebar-tone='dark'] .win11-title-icon:not([data-sky-icon-color]) {
     filter: brightness(0) invert(1);
 }
 
@@ -174,6 +232,8 @@
 
 /* 标题栏中间可注入区域（如扩展库搜索框），相对标题与右侧按钮之间自动撑开 */
 .win11-titlebar-center {
+    position: relative;
+    z-index: 1;
     flex: 1;
     min-width: 0;
     height: 100%;
@@ -183,20 +243,93 @@
     padding: 0 8px;
 }
 
-/* 标题栏右侧操作按钮组（如收藏夹按钮），置于窗口控制按钮左侧 */
+/* 标题栏动作区（如调试器暂停/更多按钮）：
+   独立锚定标题栏右侧，不放进 .win11-controls，也不与交通灯共享 flex 流。
+   Windows 下让出右侧 3×46px 的控制按钮宽度；Mac 下控制按钮在左侧，动作区贴右边缘。 */
 .win11-titlebar-actions {
+    position: absolute;
+    top: 0;
+    right: 138px;
+    z-index: 2;
     display: flex;
     align-items: center;
     height: 100%;
 }
 
-.win11-controls { display:flex; align-items:center; height:100%; padding-right:0; }
+/* 控制按钮簇固定钉在标题栏右上角：即使标题/动作区宽度变化，也不会被推走。
+   Mac 样式在下方改为固定左上角。 */
+.win11-controls {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding-right: 0;
+}
+
+/* Windows 下不可用的最大化 / 最小化按钮仍保留原位置与 46px 占位，只置灰不可点。
+   不能 display:none：否则相邻按钮会整体移动，控制区也不再是稳定的三键布局。 */
+:global(html:not([data-sky-window-buttons='mac'])) .win11-maximize:disabled,
+:global(html:not([data-sky-window-buttons='mac'])) .win11-minimize:disabled {
+    display: flex;
+    background-color: transparent;
+    cursor: default;
+    opacity: 0.35;
+}
+:global(html:not([data-sky-window-buttons='mac'])) .win11-maximize:disabled:hover,
+:global(html:not([data-sky-window-buttons='mac'])) .win11-minimize:disabled:hover {
+    background-color: transparent;
+}
+
+/* hide 模式（默认弹窗口径）：不可用的最大化按钮直接隐藏，控制区/标题右留白
+   收窄为 2×46px = 92px。只有在 disabledMaximizeMode='hide' 时才挂
+   .win11-no-maximize，'disabled' 模式会保留上面的灰色按钮占位。 */
+:global(html:not([data-sky-window-buttons='mac'])) .win11-titlebar.win11-no-maximize .win11-maximize:disabled {
+    display: none;
+}
+:global(html:not([data-sky-window-buttons='mac'])) .win11-titlebar.win11-no-maximize {
+    padding-right: 92px;
+}
+:global(html:not([data-sky-window-buttons='mac'])) .win11-titlebar.win11-no-maximize .win11-titlebar-actions {
+    right: 92px;
+}
+
+/* 最小化不可用的系统型窗口（运行）：按钮本身保留为灰色禁用态，
+   Windows 下控制区仍是 3×46px，标题右侧留白与默认一致，不再收窄。
+   若同时隐藏最大化，则只剩灰色最小化 + 关闭 2×46px。 */
+:global(html:not([data-sky-window-buttons='mac'])) .win11-titlebar.win11-no-minimize:not(.win11-no-maximize) {
+    padding-right: 138px;
+}
+:global(html:not([data-sky-window-buttons='mac'])) .win11-titlebar.win11-no-minimize:not(.win11-no-maximize) .win11-titlebar-actions {
+    right: 138px;
+}
+:global(html:not([data-sky-window-buttons='mac'])) .win11-titlebar.win11-no-minimize.win11-no-maximize {
+    padding-right: 92px;
+}
+:global(html:not([data-sky-window-buttons='mac'])) .win11-titlebar.win11-no-minimize.win11-no-maximize .win11-titlebar-actions {
+    right: 92px;
+}
+
 .win11-button { width:46px; height:100%; flex-shrink:0; display:flex; align-items:center; justify-content:center; padding:0; border:none; border-radius:0; background-color:transparent; color:inherit; cursor:default; transition:background-color 0.1s ease, filter 0.12s ease; }
 .win11-button svg { display:block; opacity:1; pointer-events:none; }
 .win11-button:hover { background-color:var(--sky-titlebar-hover, rgba(0,0,0,0.06)); }
 .win11-button:active { background-color:var(--sky-titlebar-active, rgba(0,0,0,0.1)); }
 .win11-close:hover { background-color:#e81123; color:#fff; }
 .win11-button:focus-visible { outline:2px solid rgba(0,0,0,0.55); outline-offset:-2px; }
+.win11-button:disabled { cursor:default; }
+
+/* Windows 按钮样式：窗口未聚焦时整簇按钮降饱和 + 降透明度；
+   鼠标移入控制按钮簇本身时恢复正常显示（只改按钮，不影响标题栏遮罩）。 */
+.win11-window.win11-unfocused .win11-controls {
+    filter: grayscale(1);
+    opacity: 0.56;
+}
+.win11-window.win11-unfocused .win11-controls:hover {
+    filter: none;
+    opacity: 1;
+}
 /* ── 窗口按钮风格切换过渡（设置 → 主题 → 窗口按钮样式）
      sky-settings-store.js 按两段式编排相位，取值 out-<目标样式> / in-<目标样式>，
      先用前缀匹配：out-* 淡出、in-* 淡入。
@@ -210,7 +343,7 @@
      位移与显隐天然跟标题同步，不会各走一套。
      淡入走 transition 而非 animation：切换被快速打断时能从当前透明度平滑
      继续淡出，不会先跳回不透明再重新淡出。── */
-.win11-controls { transition: opacity 0.16s ease; }
+.win11-controls { transition: opacity 0.16s ease, filter 0.16s ease; }
 /* 只补间 opacity / transform：居中依据的是左右对称 padding，
    若 padding 也在补间（且左右时长不一致），淡入过程里文字会左右漂移，
    所以位移布局的变化一律瞬间完成、由透明度遮住。 */
@@ -231,6 +364,11 @@
 :global(html[data-sky-window-buttons-switching]) .win11-button {
     transition: none !important;
 }
+/* mac 圆点图标同理：切换相位内不做淡入淡出，换位那一帧图标状态直接落到目标值，
+   避免淡入头一帧带着上一套（Windows / mac）的图标显隐中间态浮现。 */
+:global(html[data-sky-window-buttons-switching]) .win11-button::before {
+    transition: none !important;
+}
 :global(html[data-sky-window-buttons-switching^='out']) .win11-title {
     opacity: 0;
     transform: translateX(-10px);
@@ -245,16 +383,23 @@
     .win11-controls,
     .win11-title,
     .win11-title-icon { transition: none; }
+    /* 未聚焦标题栏遮罩：关闭淡入淡出 */
+    .win11-titlebar::before { transition: none; }
+    /* mac 圆点图标：关闭过渡，悬停时直接显隐（不再淡入淡出） */
+    .win11-button::before { transition: none; }
     :global(html[data-sky-window-buttons-switching^='out']) .win11-title,
     :global(html[data-sky-window-buttons-switching^='in']) .win11-title { transform: none; }
 }
 /* ── 窗口按钮样式：Mac 交通灯（html[data-sky-window-buttons="mac"] 时启用）── */
 :global(html[data-sky-window-buttons='mac']) .win11-controls { gap:8px; padding-left:14px; padding-right:0; }
 /* mac 圆点按钮：几何全部钉死（position / 尺寸 / 外边距 / 位移 / 滤镜），
-   只补间「上色 + 阴影」这类纯绘制属性 —— 悬停时不会出现任何
-   transform / translate / top / margin / height / border 变化，视觉上只允许变色。 */
+   只补间「底色 + 图标透明度」这类纯绘制属性 —— 悬停时不会出现任何
+   transform / translate / top / margin / height / border 变化。
+   苹果原生交通灯是「纯色哑光圆点」：外侧没有任何描边（border / outline）或
+   内沿暗线（inset box-shadow）——12px 圆点上一条 1px 内环会被读成一圈深色边线，
+   因此这里 border / box-shadow / outline 全部显式归零。 */
 :global(html[data-sky-window-buttons='mac']) .win11-button {
-    position:relative;
+    position:relative; top:0;
     width:12px;
     height:12px;
     margin:0;
@@ -263,27 +408,31 @@
     border-radius:50%;
     background-color:rgba(0,0,0,0.12);
     color:rgba(0,0,0,0.55);
-    box-shadow:inset 0 0 0 1px rgba(0,0,0,0.09);
+    box-shadow:none;
+    outline:none;
     filter:none;
-    transform:none;
-    translate:none;
+    transform:translateZ(0); translate:none; will-change:transform,background-color,color;
     transition:background-color 0.1s ease, color 0.1s ease;
 }
-:global(html[data-sky-window-buttons='mac']) .win11-button > svg { display:none; }
+/* 原有 <svg>（Windows 口径的矢量图标）在 mac 下只做「透明」而不是 display:none：
+   display 切换是瞬时的、不可补间，且会让按钮内容流在切样式那一帧重排；
+   透明度归零既不占视觉、也不触发重排，样式来回切换全程无跳变。 */
+:global(html[data-sky-window-buttons='mac']) .win11-button > svg { display:block; opacity:0; pointer-events:none; }
 /* ── Mac 四枚窗口控制图标（关闭 / 最小化 / 最大化 / 还原）统一重画：
-      隐藏按钮内原有 <svg>（Windows 口径零改动），改用 ::before + data-URI SVG 的
+      原有 <svg> 在 mac 下透明度归零（Windows 口径零改动），改用 ::before + data-URI SVG 的
       mask 上色（background-color:currentColor）→ 不新增 DOM 节点，按钮尺寸 / 间距 /
-      点击热区 / 交互全部保持原样。画布统一 12×12，显示框由 8×8px 放大到 10×10px。
-      显示框用 top/left 50% + 负 margin 绝对居中：图标彻底脱离按钮内容流，
-      悬停只是 opacity 0→1，不可能引起任何布局位移。 ── */
+      点击热区 / 交互全部保持原样。画布统一 12×12，显示框 12×12px（与按钮同尺寸，1 个 SVG 单位 = 1 CSS px）。
+      显示框用 top/left 50% + 负 margin 绝对居中：图标彻底脱离按钮内容流。
+      默认 opacity:0（纯色圆点，无任何纹路），整组悬停 / 按钮聚焦时 opacity 0→1 淡入，
+      全程只补间透明度，不可能引起任何布局位移。 ── */
 :global(html[data-sky-window-buttons='mac']) .win11-button::before {
     content:'';
     position:absolute;
     top:50%;
     left:50%;
-    width:10px;
-    height:10px;
-    margin:-5px 0 0 -5px;
+    width:12px;
+    height:12px;
+    margin:-6px 0 0 -6px;
     background-color:currentColor;
     -webkit-mask-image:var(--sky-mac-icon);
     mask-image:var(--sky-mac-icon);
@@ -294,21 +443,30 @@
     -webkit-mask-size:100% 100%;
     mask-size:100% 100%;
     pointer-events:none;
-    opacity:1;
+    /* 默认完全透明：圆点常态是纯色哑光（与苹果原生一致，不带任何纹路），
+       只有整组悬停 / 按钮聚焦时才淡入图标。用 opacity 补间而不是 display 切换，
+       显隐两向都平滑，不产生瞬间跳出。 */
+    opacity:0;
     transition:opacity 0.12s ease;
 }
-:global(html[data-sky-window-buttons='mac']) .win11-maximize { background-color:#28c840; }
-:global(html[data-sky-window-buttons='mac']) .win11-minimize { background-color:#febc2e; }
+/* 三枚圆点：底色纯色填充，图标用同色系深色（苹果原生的图标不是白色，
+   而是各自底色的深色版本）；色值在这里一次钉死，hover / active 只换底色、不换图标色。 */
+:global(html[data-sky-window-buttons='mac']) .win11-maximize { background-color:#28c840; color:rgba(0,80,30,0.75); }
+:global(html[data-sky-window-buttons='mac']) .win11-minimize { background-color:#febc2e; color:rgba(110,70,0,0.75); }
 :global(html[data-sky-window-buttons='mac']) .win11-close { background-color:#ff5f57; color:rgba(110,0,0,0.75); }
-/* 悬停只做「变色」：同色系提亮，不叠加描边环、不改任何几何属性。
-   12px 的圆点上多画一圈 1px 内描边，视觉上等同于边缘外扩，容易被读成按钮变大 / 位移，
-   因此这里彻底不出描边，只换底色。 */
-:global(html[data-sky-window-buttons='mac']) .win11-maximize:hover { background-color:#46d15c; }
-:global(html[data-sky-window-buttons='mac']) .win11-minimize:hover { background-color:#ffcd4d; }
-:global(html[data-sky-window-buttons='mac']) .win11-close:hover { background-color:#ff7b74; }
-:global(html[data-sky-window-buttons='mac']) .win11-maximize:active { background-color:#24b83a; }
-:global(html[data-sky-window-buttons='mac']) .win11-minimize:active { background-color:#f0ab1c; }
-:global(html[data-sky-window-buttons='mac']) .win11-close:active { background-color:#f04c45; }
+/* hover / active 一律不改底色：圆点在默认、悬停、按下、键盘聚焦四态保持同一纯色，
+   不做同色系提亮 / 压暗，也不叠加遮罩层。悬停唯一可见反馈是「图标淡入」。
+   这里之所以仍然保留 hover / active 规则，是为了用同值重声明把 Windows 口径的
+   底色规则压掉：基础分支有 .win11-button:hover { background-color:var(--sky-titlebar-hover) }
+   与 .win11-close:hover { background-color:#e81123 }，选择器权重高于 mac 基础规则，
+   若删掉这几条，Windows 的悬停底色会渗进 mac 分支让红黄绿变浅。
+   图标色同样以同值锁住，避免 .win11-close:hover 的 color:#fff 让 × 悬停变白。 */
+:global(html[data-sky-window-buttons='mac']) .win11-maximize:hover { background-color:#28c840; color:rgba(0,80,30,0.75); }
+:global(html[data-sky-window-buttons='mac']) .win11-minimize:hover { background-color:#febc2e; color:rgba(110,70,0,0.75); }
+:global(html[data-sky-window-buttons='mac']) .win11-close:hover { background-color:#ff5f57; color:rgba(110,0,0,0.75); }
+:global(html[data-sky-window-buttons='mac']) .win11-maximize:active { background-color:#28c840; color:rgba(0,80,30,0.75); }
+:global(html[data-sky-window-buttons='mac']) .win11-minimize:active { background-color:#febc2e; color:rgba(110,70,0,0.75); }
+:global(html[data-sky-window-buttons='mac']) .win11-close:active { background-color:#ff5f57; color:rgba(110,0,0,0.75); }
 /* 悬停 / 按下 / 聚焦：只允许「变色」。
    这里不再重复声明 position / top / left / right / bottom / width / height /
    margin / padding / border / transform / translate / filter ——
@@ -317,56 +475,101 @@
    top/left 都是 auto 不改变坐标，也会让该元素在 hover 那一帧换一条绘制路径
    （相对定位元素走 relative 绘制分支），在真机上可能表现为圆点整体偏移 1px。
    常态即 relative、hover 不再声明，两态的定位类型与盒模型逐项相同。 */
-/* 阴影三态恒定（只有一条 0.5px 内沿暗线），hover 不再重复声明同值阴影：
-   盒阴影变化会触发元素重新光栅化，是圆形按钮边缘出现 1px 抖动的来源之一。 */
+/* 阴影：三态一律 none（无内沿暗线）。盒阴影任何变化都会触发元素重新光栅化，
+   是圆形按钮边缘出现 1px 抖动的来源之一；这里干脆整条不画，也不在 hover 里重声明。 */
+/* 键盘聚焦：不出任何描边环（2px 白色 outline 会把圆点读成"带边线"），
+   焦点指示改为「淡入图标」——与悬停同一套视觉语言，圆点本身始终是纯色。 */
 :global(html[data-sky-window-buttons='mac']) .win11-button:focus-visible {
-    outline:2px solid rgba(255,255,255,0.85);
-    outline-offset:1px;
+    outline:none;
+    outline-offset:0;
 }
 /* ── 按钮顺序：DOM 结构保持 Windows 口径（最小化 → 最大化 → 关闭）不动；
       Mac 样式按交通灯从左到右 红 → 黄 → 绿 重排，即 关闭 → 最小化 → 最大化 ── */
 :global(html[data-sky-window-buttons='mac']) .win11-close { order: 1; }
 :global(html[data-sky-window-buttons='mac']) .win11-minimize { order: 2; }
 :global(html[data-sky-window-buttons='mac']) .win11-maximize { order: 3; }
-/* ── Mac 四枚图标统一口径（关闭 / 最小化 / 最大化 / 还原共用），画布 12×12、显示框 10×10px：
-      四枚图形一律按「墨迹包围盒」对齐，而不是按路径端点对齐——
-      线条图标 round 线帽沿路径法向外扩 stroke/2 = 0.95，端点取 2.30–9.70，
-      含描边后墨迹横跨 1.35–10.65（跨度 9.30），在 12px 圆点里约占 65%；
-      两枚直角三角为纯填充（fill 上色、不描边，避免圆角把尖角磨钝），
-      直角边各 3.70（横向 6.00–9.70、纵向 2.30–6.00 及其中心对称副本），
-      整体墨迹 2.30–9.70 × 2.30–9.70（几何中心同为 6,6）；
-      换算到 12px 圆点上横纵各跨 62%，与 × 的 65% 视觉体量相当。
-      四枚图形的几何中心都在画布中心，视觉面积与线条粗细一致。逐枚对照：
-        · 关闭(×)    两条对角： (2.30,2.30)→(9.70,9.70)、(10.00,2.00)→(2.00,10.00)
-        · 最小化(—)  一条水平： (2.30,6)→(9.70,6)
-        · 最大化     两枚直角三角沿「右上—左下」对角线分布，90° 角分别落在右上角
-                     (10.00,2.00) 与左下角 (2.00,10.00)，两枚尖端各自朝所在角的外侧
-                     → 两个箭头指向外（一个在右上方、一个在左下方）
-        · 还原       同样沿「右上—左下」对角线分布，但每枚三角绕自身斜边中点翻转 180°
-                     （尖端从外角移到中心侧），90° 角落在中心 (6,6) → 两个箭头指向内
-                     （一个在右上方、一个在左下方）
-      最大化 / 还原互为 180° 旋转关系：两态直角边长度、面积、墨迹包围盒
-      （2.30–9.70 × 2.30–9.70，跨度 7.40）完全一致，最大化↔还原切换不跳动、不偏大小。 ── */
+/* ── Mac 四枚图标统一口径（关闭 / 最小化 / 最大化 / 还原共用），画布 12×12、显示框 12×12px：
+四枚图形一律按「墨迹包围盒」对齐，而不是按路径端点对齐——
+线条图标 round 线帽沿路径法向外扩 stroke/2 = 0.55，端点取 3.80–8.20，
+含描边后墨迹横跨 3.25–8.75（跨度 5.50），在 12px 圆点里占 45.8%；
+两枚直角三角改为「圆角三角」：fill 与 stroke 同色、stroke-linejoin:round，
+三个角由 1.1 的圆角描边接管，呈圆润过渡（不再是纯填充的锐利尖角）；
+直角边各 1.70，加描边外扩 0.55 后整体墨迹 3.15–8.85 × 3.15–8.85（跨度 5.70），占 47.5%；
+三角占位略大于线条图标，用于补偿「填充图形视觉面积小于线条」的观感，四枚保持视觉等大、线宽统一。
 
-/* Mac 最大化：两个箭头指向外，沿对角线分布在右上方 / 左下方，90° 角贴外侧角点 */
-:global(html[data-sky-window-buttons='mac']) .win11-maximize::before { --sky-mac-icon:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2012%2012%22%20fill=%22%23fff%22%3E%3Cpath%20d=%22M10,2V6L6,2Z%22/%3E%3Cpath%20d=%22M2,10V6L6,10Z%22/%3E%3C/svg%3E"); }
-/* Mac 还原（已最大化时）：两个箭头指向内，同样沿对角线分布在右上方 / 左下方，
-   90° 角落在中心 (6,6) → 尖端朝中心，与最大化互为 180° 旋转 */
-:global(html[data-sky-window-buttons='mac']) .win11-maximized .win11-maximize::before { --sky-mac-icon:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2012%2012%22%20fill=%22%23fff%22%3E%3Cpath%20d=%22M6,6V2L10,6Z%22/%3E%3Cpath%20d=%22M6,6V10L2,6Z%22/%3E%3C/svg%3E"); }
-/* Mac 关闭(×) / 最小化(—)：圆头线条图标，端点统一 2.30–9.70，与两枚三角同粗（stroke 1.9） */
-:global(html[data-sky-window-buttons='mac']) .win11-close::before { --sky-mac-icon:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2012%2012%22%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%221.9%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M2.3,2.3L9.7,9.7%22/%3E%3Cpath%20d=%22M9.7,2.3L2.3,9.7%22/%3E%3C/svg%3E"); }
-:global(html[data-sky-window-buttons='mac']) .win11-minimize::before { --sky-mac-icon:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2012%2012%22%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%221.9%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M2.3,6H9.7%22/%3E%3C/svg%3E"); }
+最大化与还原共用同一套几何基准（不是靠调间距 / 位移去凑对齐）：
+先定死两枚三角的「斜边」，最大化与还原都只在这条斜边上换直角顶点——
+· 右上三角斜边固定为 (6.60,3.70)—(8.30,5.40)
+· 左下三角斜边固定为 (5.40,8.30)—(3.70,6.60)
+两条斜边关于画布中心 (6,6) 中心对称；两态斜边线段、三角包围盒
+（x/y 同为 3.15–8.85）、直角边长、描边宽度因此逐值相同，
+箭头中心（三角包围盒中心）也一样是 (7.45,4.55) 与 (4.55,7.45)，
+最大化↔还原切换只换箭头指向，不跳动、不偏大小、不需要任何补偿位移。
+直角顶点放在斜边哪一侧，就决定箭头指向：
+· 最大化：直角顶点落在斜边外侧 (8.30,3.70) / (3.70,8.30) → 尖端朝外
+· 还原  ：直角顶点落在斜边内侧 (6.60,5.40) / (5.40,6.60) → 尖端朝内
+
+逐枚对照：
+· 关闭(×)    两条对角： (3.80,3.80)→(8.20,8.20)、(8.20,3.80)→(3.80,8.20)
+· 最小化(—)  一条水平： (3.80,6)→(8.20,6)
+· 最大化     两枚圆角三角沿「右上—左下」对角线分布，直角顶点（箭头尖端）在外侧 (8.30,3.70) 与 (3.70,8.30)
+             → 两个箭头指向外
+· 还原       几何与最大化完全相同，仅直角顶点改到斜边内侧 (6.60,5.40) 与 (5.40,6.60)
+             → 两个箭头指向内（朝画布中心），两三角之间留 0.60 的斜向间隙，不会连成一片 ── */
+
+/* Mac 最大化：两个箭头指向外。三角以斜边为共用基准，直角顶点（尖端）落在斜边外侧
+   (8.30,3.70) / (3.70,8.30)；路径按「尖端 → 斜边端点 → 斜边端点」书写，便于与还原逐点对照 */
+:global(html[data-sky-window-buttons='mac']) .win11-maximize::before { --sky-mac-icon:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2012%2012%22%20fill=%22%23fff%22%20stroke=%22%23fff%22%20stroke-width=%221.1%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M8.3,3.7L6.6,3.7L8.3,5.4Z%22/%3E%3Cpath%20d=%22M3.7,8.3L5.4,8.3L3.7,6.6Z%22/%3E%3C/svg%3E"); }
+/* Mac 还原（已最大化时）：斜边线段与最大化完全相同（(6.60,3.70)—(8.30,5.40)、(5.40,8.30)—(3.70,6.60)），
+   只把直角顶点（尖端）换到斜边内侧 (6.60,5.40) / (5.40,6.60) → 两个箭头指向内；
+   两三角之间留 0.60 斜向间隙。与最大化共用同一几何基准，包围盒中心一致，切换不跳动。 */
+:global(html[data-sky-window-buttons='mac']) .win11-maximized .win11-maximize::before { --sky-mac-icon:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2012%2012%22%20fill=%22%23fff%22%20stroke=%22%23fff%22%20stroke-width=%221.1%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M6.6,5.4L6.6,3.7L8.3,5.4Z%22/%3E%3Cpath%20d=%22M5.4,6.6L5.4,8.3L3.7,6.6Z%22/%3E%3C/svg%3E"); }
+/* Mac 关闭(×) / 最小化(—)：圆头线条图标，端点统一 3.80–8.20（墨迹跨度 5.50 = 圆点 45.8%），线宽 1.1 与两枚圆角三角一致 */
+:global(html[data-sky-window-buttons='mac']) .win11-close::before { --sky-mac-icon:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2012%2012%22%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%221.1%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M3.8,3.8L8.2,8.2%22/%3E%3Cpath%20d=%22M8.2,3.8L3.8,8.2%22/%3E%3C/svg%3E"); }
+:global(html[data-sky-window-buttons='mac']) .win11-minimize::before { --sky-mac-icon:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2012%2012%22%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%221.1%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M3.8,6H8.2%22/%3E%3C/svg%3E"); }
 
 /* 整组悬停或按钮聚焦时淡入（与其它 mac 图标同一时机） */
 :global(html[data-sky-window-buttons='mac']) .win11-controls:hover .win11-button::before,
 :global(html[data-sky-window-buttons='mac']) .win11-button:focus-visible::before { opacity:1; }
+
+/* ── Mac 未聚焦窗口 ─────────────────────────────────────────────
+   未聚焦时三枚交通灯统一变成"禁用灰"：灰色圆点、无色图标（图标本身仍为
+   opacity:0，因此不会显形）；鼠标进入控制按钮簇后恢复各自的交通灯颜色并
+   淡入内部图标，与 Windows 的"悬停恢复正常"一致。
+   禁用按钮（disableMaximize）无论窗口是否聚焦都保持灰色、无图标。 */
+:global(html[data-sky-window-buttons='mac']) .win11-window.win11-unfocused .win11-controls {
+    filter: none;
+    opacity: 1;
+}
+:global(html[data-sky-window-buttons='mac']) .win11-window.win11-unfocused
+    .win11-controls:not(:hover) .win11-button {
+    background-color: #8f9298;
+    color: rgba(0, 0, 0, 0.38);
+}
+:global(html[data-sky-window-buttons='mac']) .win11-window.win11-unfocused
+    .win11-controls:hover .win11-button::before {
+    opacity: 1;
+}
+:global(html[data-sky-window-buttons='mac']) .win11-window.win11-unfocused
+    .win11-button:disabled,
+:global(html[data-sky-window-buttons='mac']) .win11-button:disabled {
+    background-color: #8f9298 !important;
+    color: transparent !important;
+}
+:global(html[data-sky-window-buttons='mac']) .win11-window.win11-unfocused
+    .win11-button:disabled::before,
+:global(html[data-sky-window-buttons='mac']) .win11-button:disabled::before {
+    opacity: 0 !important;
+}
 /* Mac：控制按钮簇贴标题栏左侧（Windows 口径贴右侧）。
    标题组在整条标题栏内水平居中：标题占满标题栏剩余宽度（此时它是唯一参与
    flex 分配的子项），左右各留出比交通灯簇更宽的安全区，于是文字的中点正好
    落在标题栏中线上，同时不会被左侧圆点压住。
    左右安全区宽度 = 14px(padding) + 3×12px(圆点) + 2×8px(间距) = 66px，取 76px 留余量。 */
-:global(html[data-sky-window-buttons='mac']) .win11-titlebar { justify-content: center; padding-left: 0; position: relative; }
+:global(html[data-sky-window-buttons='mac']) .win11-titlebar { justify-content: center; padding-left: 0; padding-right: 0; position: relative; }
 :global(html[data-sky-window-buttons='mac']) .win11-controls { position: absolute; top: 0; left: 0; right: auto; }
+/* Mac 下控制按钮在左侧，标题栏动作区独立贴在右侧边缘。 */
+:global(html[data-sky-window-buttons='mac']) .win11-titlebar-actions { right: 12px; }
 :global(html[data-sky-window-buttons='mac']) .win11-title {
     flex: 1;
     min-width: 0;
@@ -500,75 +703,7 @@
     cursor: nwse-resize;
 }
 
-.win11-resize-handle-n,
-.win11-resize-handle-s,
-.win11-resize-handle-w,
-.win11-resize-handle-e,
-.win11-resize-handle-nw,
-.win11-resize-handle-ne,
-.win11-resize-handle-sw,
-.win11-resize-handle-se {
-    position: absolute;
-    /* 必须高于 body 及其内部一切内容层：窗口内容里常常有 z-index 很高的
-       浮层（下拉菜单、日志面板等），z-index 过低会让八向热区被内容盖住，
-       表现就是"边缘拖不动、缩放失效"。 */
-    z-index: 30;
-}
-.win11-resize-handle-n {
-    top: 0;
-    left: 18px;
-    right: 18px;
-    height: 8px;
-    cursor: ns-resize;
-}
-.win11-resize-handle-s {
-    bottom: 0;
-    left: 18px;
-    right: 18px;
-    height: 8px;
-    cursor: ns-resize;
-}
-.win11-resize-handle-w {
-    left: 0;
-    top: 18px;
-    bottom: 18px;
-    width: 8px;
-    cursor: ew-resize;
-}
-.win11-resize-handle-e {
-    right: 0;
-    top: 18px;
-    bottom: 18px;
-    width: 8px;
-    cursor: ew-resize;
-}
-.win11-resize-handle-nw,
-.win11-resize-handle-ne,
-.win11-resize-handle-sw,
-.win11-resize-handle-se {
-    width: 18px;
-    height: 18px;
-}
-.win11-resize-handle-nw {
-    left: 0;
-    top: 0;
-    cursor: nwse-resize;
-}
-.win11-resize-handle-ne {
-    right: 0;
-    top: 0;
-    cursor: nesw-resize;
-}
-.win11-resize-handle-sw {
-    left: 0;
-    bottom: 0;
-    cursor: nesw-resize;
-}
-.win11-resize-handle-se {
-    right: 0;
-    bottom: 0;
-    cursor: nwse-resize;
-}
+/* 窗口内部不再铺缩放热区：命中只发生在 .win11-resize-zone 的外侧一圈。 */
 
 /* 右键菜单样式（TurboWarp 原始浅色为默认值，SKYEditor 样式通过 CSS 变量
    --sky-ctx-menu-* 覆盖，由「设置 -> SKYEditor 外观 -> 右键菜单样式」下发，
@@ -669,4 +804,15 @@
     font-size: 9px;
     line-height: 16px;
     text-align: center;
+}
+
+/* 【mac 圆点垂直半像素修正】圆点顶边 =(标题栏 40 - 圆点 12)/2 = 14 CSS px；在 DPR 1.25/1.75/2.25 下等于 17.5/24.5/31.5 设备像素，正好落在半设备像素边界。悬停时 background-color 变化触发重新光栅化，像素吸附重新取整，整枚圆点会跳 1 个设备像素（真机实测质心差 1.06px）。这里按 DPR 补一个布局层小偏移，把顶边推到整数设备像素；偏移走 top（布局层）而不是 transform，避免与合成层吸附互相干扰。 */
+@media (min-resolution:1.24dppx) and (max-resolution:1.26dppx) {
+    :global(html[data-sky-window-buttons='mac']) .win11-button { top:0.4px; }
+}
+@media (min-resolution:1.74dppx) and (max-resolution:1.76dppx) {
+    :global(html[data-sky-window-buttons='mac']) .win11-button { top:0.2857px; }
+}
+@media (min-resolution:2.24dppx) and (max-resolution:2.26dppx) {
+    :global(html[data-sky-window-buttons='mac']) .win11-button { top:0.2222px; }
 }

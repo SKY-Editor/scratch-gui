@@ -163,6 +163,13 @@ html[data-ui-theme='sky-editor'] .window-shell-light {
 
 /* ==== 内容面板 ==== */
 html[data-ui-theme='sky-editor'] .window-settings {
+    box-sizing: border-box;
+    /* 正常窗口下右侧内容宽约 760px；800px 只比它略宽，
+       最大化时用这条阈值把内容收成居中的阅读栏，避免整页被拉满。 */
+    width: 100%;
+    max-width: var(--sk-settings-content-max-width);
+    margin-right: auto;
+    margin-left: auto;
     color: $ui-modal-foreground;
     padding: 20px 28px 28px;
     font-size: 14px;
@@ -248,6 +255,8 @@ html[data-ui-theme='sky-editor'] .window-option .check {
 
 /* ==== 窗口骨架：左侧栏 + 右侧内容区 ==== */
 html[data-ui-theme='sky-editor'] .window-shell {
+    /* 设置页右侧统一内容阈值：正常窗口下内容约 760px，最大化时只放宽到这里。 */
+    --sk-settings-content-max-width: 800px;
     display: flex;
     position: absolute;
     top: 0;
@@ -462,6 +471,15 @@ html[data-ui-theme='sky-editor'] .window-content {
     flex: 1;
     min-width: 0;
     overflow-y: auto;
+}
+
+/* 所有设置页根节点（包括直接渲染的 SettingsModalBody 高级设置）共用同一阈值。 */
+html[data-ui-theme='sky-editor'] .window-content > * {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--sk-settings-content-max-width);
+    margin-right: auto;
+    margin-left: auto;
 }
 
 /* ==== 下拉选择器：输入框式触发器 + 浮层菜单 ==== */
@@ -721,6 +739,15 @@ html[data-ui-theme='sky-editor'] .account-landing {
     text-align: center;
 }
 
+/* 登录卡品牌图标：创客次元 logo，居中置顶 */
+html[data-ui-theme='sky-editor'] .account-login-logo {
+    display: block;
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 14px;
+    border-radius: 12px;
+}
+
 html[data-ui-theme='sky-editor'] .account-login-title {
     padding: 4px 0 6px;
     font-size: 20px;
@@ -796,7 +823,7 @@ html[data-ui-theme='sky-editor'] .account-danger-button:disabled {
 html[data-ui-theme='sky-editor'] .account-primary-button {
     border-color: var(--sk-accent);
     background-color: var(--sk-accent);
-    color: #ffffff;
+    color: var(--sky-text-on-accent, #ffffff);
     font-weight: 600;
 }
 
@@ -1058,7 +1085,6 @@ html[data-ui-theme='sky-editor'] .account-notice {
 html[data-ui-theme='sky-editor'] .account-error {
     padding: 9px 12px;
     border: 1px solid rgba(226, 84, 84, 0.3);
-    border-left: 3px solid #e25454;
     border-radius: 10px;
     background-color: rgba(226, 84, 84, 0.1);
     font-size: 13px;
@@ -2227,11 +2253,17 @@ html[data-ui-theme='sky-editor'] .window-settings:has(> .account-card) > .window
     color: var(--sk-fg-mute);
 }
 
-html[data-ui-theme='sky-editor'] .window-settings:has(> :is(.account-landing, .account-methods, .account-form, .account-card)) > .window-section-header .window-section-divider {
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-landing) > .window-section-header .window-section-divider,
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-methods) > .window-section-header .window-section-divider,
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-form) > .window-section-header .window-section-divider,
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-card) > .window-section-header .window-section-divider {
     display: none;
 }
 
-html[data-ui-theme='sky-editor'] .window-settings:has(> :is(.account-landing, .account-methods, .account-form, .account-card)) > .window-section-header img {
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-landing) > .window-section-header img,
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-methods) > .window-section-header img,
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-form) > .window-section-header img,
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-card) > .window-section-header img {
     width: 14px;
     height: 14px;
     padding: 3px;
@@ -2303,7 +2335,7 @@ html[data-ui-theme='sky-editor'] .account-landing .account-login-box {
     border-radius: var(--sva-radius);
     background-color: var(--sk-accent);
     background-image: none;
-    color: #ffffff;
+    color: var(--sky-text-on-accent, #ffffff);
     box-shadow: 0 6px 16px -10px var(--sk-accent);
     transition: filter 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
 }
@@ -2328,7 +2360,7 @@ html[data-ui-theme='sky-editor'] .account-landing .account-login-box-label {
     font-size: 14px;
     font-weight: 600;
     letter-spacing: 0.01em;
-    color: #ffffff;
+    color: var(--sky-text-on-accent, #ffffff);
 }
 
 html[data-ui-theme='sky-editor'] .account-landing .account-login-box-label::before {
@@ -2688,4 +2720,451 @@ html[data-ui-theme='sky-editor'] .account-danger-button:focus-visible {
     html[data-ui-theme='sky-editor'] .account-landing .account-login-box:hover {
         transform: none;
     }
+}
+
+
+/* ============================================================================
+   账号面板按钮口径收口（修「设置登录页按钮位置混乱」）
+   ----------------------------------------------------------------------------
+   现象与成因：账号面板各 stage 的按钮混用了多套几何口径——
+     · 登录方式按钮 min-height: calc(--sva-button + 6px)
+     · 主按钮 36px、次按钮 28px、退出按钮 32px、注册文字链接 26px
+     · 输入框 --sva-input(30~38px)
+   并叠加 width:100% / max-width:420px / margin:auto / align-self:center 等
+   多种对齐方式，于是同一张卡片内出现：按钮高低不齐、左右边缘不一致、
+   「登录 + 返回」并排时基线错位、验证码图片(120×44)比同行输入框高出一截、
+   文字链接与上方按钮宽度基准不同。视觉上即为「按钮位置混乱」。
+   修正口径（统一到一套）：
+     · 块级按钮：宽 = 卡片内容宽(100%)，高 = --sva-input，外边距归零
+     · 操作行按钮：等宽等高并排（flex: 1 1 0，min-width: 0）
+     · 文字链接：宽自适应、水平居中、独立小尺寸
+     · 验证码图片与同行输入框等高
+   仅追加覆盖，不改动上方任何既有规则，不改 JSX / i18n / 逻辑。
+   ============================================================================ */
+
+/* ---- 1. 面板公共：宽度与溢出基线 ---- */
+html[data-ui-theme='sky-editor'] .account-landing,
+html[data-ui-theme='sky-editor'] .account-methods,
+html[data-ui-theme='sky-editor'] .account-form {
+    min-width: 0;
+}
+
+html[data-ui-theme='sky-editor'] .account-landing > *,
+html[data-ui-theme='sky-editor'] .account-methods > *,
+html[data-ui-theme='sky-editor'] .account-form > * {
+    box-sizing: border-box;
+}
+
+/* ---- 2. 块级按钮：满卡片内容宽、统一高度、外边距归零 ---- */
+html[data-ui-theme='sky-editor'] .account-landing > .account-login-box,
+html[data-ui-theme='sky-editor'] .account-methods > .account-method-button,
+html[data-ui-theme='sky-editor'] .account-methods > .account-ghost-button:not(.account-register-entry),
+html[data-ui-theme='sky-editor'] .account-form .account-form-actions > button {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: var(--sva-input);
+    margin: 0;
+}
+
+/* ---- 3. 操作行：主次按钮等宽、等高、同基线 ---- */
+html[data-ui-theme='sky-editor'] .account-form .account-form-actions {
+    display: flex;
+    align-items: stretch;
+    gap: var(--sva-gap);
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+}
+
+html[data-ui-theme='sky-editor'] .account-form .account-form-actions > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--sva-input);
+}
+
+/* ---- 4. 文字链接类按钮：宽自适应、水平居中、不参与满宽口径 ---- */
+html[data-ui-theme='sky-editor'] .account-landing > .account-register-entry,
+html[data-ui-theme='sky-editor'] .account-methods > .account-register-entry,
+html[data-ui-theme='sky-editor'] .account-form > .account-register-entry,
+html[data-ui-theme='sky-editor'] .account-landing > .account-ghost-button.account-register-entry,
+html[data-ui-theme='sky-editor'] .account-methods > .account-ghost-button.account-register-entry,
+html[data-ui-theme='sky-editor'] .account-form > .account-ghost-button.account-register-entry {
+    align-self: center;
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 100%;
+    min-height: 24px;
+    margin: 0;
+    padding: 0 8px;
+    border: none;
+    border-radius: 8px;
+}
+
+/* ---- 5. 已登录卡片里的退出按钮：内容宽、水平居中 ---- */
+html[data-ui-theme='sky-editor'] .account-card .account-danger-button {
+    align-self: center;
+    width: auto;
+    max-width: 100%;
+    min-height: 32px;
+    margin: 0 auto;
+}
+
+/* ---- 6. 登录方式列表：间距与卡片内其它面板一致 ---- */
+html[data-ui-theme='sky-editor'] .account-methods {
+    gap: var(--sva-gap);
+}
+
+/* ---- 7. 表单：输入框与验证码行对齐，杜绝横向溢出 ---- */
+html[data-ui-theme='sky-editor'] .account-form .cloud-server-input {
+    max-width: 100%;
+}
+
+html[data-ui-theme='sky-editor'] .account-form .account-captcha-row {
+    box-sizing: border-box;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    gap: 10px;
+}
+
+html[data-ui-theme='sky-editor'] .account-form .account-captcha-row > .account-captcha-image,
+html[data-ui-theme='sky-editor'] .account-form .account-captcha-row > .account-captcha-placeholder,
+html[data-ui-theme='sky-editor'] .account-form .account-captcha-row > .account-captcha-error {
+    flex: 0 0 auto;
+    width: 110px;
+    height: var(--sva-input);
+    min-height: var(--sva-input);
+}
+
+html[data-ui-theme='sky-editor'] .account-form .account-captcha-row > .cloud-server-input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+}
+
+
+/* ============================================================================
+   账号表单栅格收口（修「登录页 用户名 / 密码 / 验证码 / 按钮 位置混乱」）
+   ----------------------------------------------------------------------------
+   成因：.account-form 仍是 flex-wrap + 「非验证码行占 50%」的两列口径，
+   用户名与密码被挤成半宽两列（第二列左边缘落在卡片中线），而验证码行、
+   操作行是满宽，于是同一张卡片里出现「左边缘不齐 + 宽度三档」；
+   又叠加主按钮 40px / 输入框 36px / 次按钮并排挤压，登录按钮偏窄偏矮，
+   底部文字链接宽度基准与按钮也不同。视觉上即为按钮位置混乱。
+   修正口径（一行一个控件，全部对齐同一条左右边线）：
+     · 表单本身：单列栅格，行距统一 --sva-gap，标签↔控件间距 --sva-row-gap
+     · 行 / 输入框 / 验证码行：宽 = 卡片内容宽，左右边缘严格对齐
+     · 输入框与按钮：统一高度 --sva-input（同组按钮等高）
+     · 主 / 次按钮：竖排，各自满宽等高，间距统一
+     · 文字链接：宽自适应、水平居中，不参与满宽口径
+   仅追加覆盖，不动上方既有规则，不改 JSX / i18n / 登录逻辑。
+   ============================================================================ */
+
+html[data-ui-theme='sky-editor'] .account-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    align-content: start;
+    align-items: start;
+    box-sizing: border-box;
+    gap: var(--sva-gap);
+    text-align: left;
+    /* 单列后卡片变高：超高时在卡片内滚动，避免按钮被弹窗裁掉 */
+    flex: 0 0 auto;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+}
+
+html[data-ui-theme='sky-editor'] .account-form > * {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    justify-self: stretch;
+}
+
+/* 行：整行满宽（压掉旧的「非验证码行 50%」两列口径） */
+html[data-ui-theme='sky-editor'] .account-form > .account-form-row,
+html[data-ui-theme='sky-editor'] .account-form > .account-form-row:not(:has(.account-captcha-row)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    align-content: start;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    margin: 0;
+    gap: var(--sva-row-gap);
+}
+
+html[data-ui-theme='sky-editor'] .account-form > .account-form-row > .account-form-label {
+    display: block;
+    margin: 0;
+    line-height: 1.2;
+}
+
+/* 标题与说明：居中，与下方各行共用同一行距 */
+html[data-ui-theme='sky-editor'] .account-form > .account-register-title,
+html[data-ui-theme='sky-editor'] .account-form > .account-login-intro {
+    margin: 0;
+    text-align: center;
+}
+
+/* 控件等高：输入框 / 操作按钮 / 验证码块统一 --sva-input */
+html[data-ui-theme='sky-editor'] .account-form .cloud-server-input {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    height: var(--sva-input);
+    min-height: var(--sva-input);
+    margin: 0;
+    padding: 0 12px;
+    border-radius: calc(var(--sva-radius) - 2px);
+    font-size: 13px;
+}
+
+html[data-ui-theme='sky-editor'] .account-form .account-captcha-row {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    gap: var(--sva-gap);
+}
+
+html[data-ui-theme='sky-editor'] .account-form .account-captcha-row > .cloud-server-input {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+}
+
+html[data-ui-theme='sky-editor'] .account-form .account-captcha-row > .account-captcha-image,
+html[data-ui-theme='sky-editor'] .account-form .account-captcha-row > .account-captcha-placeholder,
+html[data-ui-theme='sky-editor'] .account-form .account-captcha-row > .account-captcha-error {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 110px;
+    height: var(--sva-input);
+    min-height: var(--sva-input);
+    margin: 0;
+    border-radius: calc(var(--sva-radius) - 2px);
+}
+
+html[data-ui-theme='sky-editor'] .account-form .account-captcha-hint {
+    margin: 0;
+    line-height: 1.4;
+}
+
+/* 操作行：主 / 次按钮竖排，各自满宽等高 */
+html[data-ui-theme='sky-editor'] .account-form .account-form-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    gap: var(--sva-gap);
+}
+
+html[data-ui-theme='sky-editor'] .account-form .account-form-actions > .account-primary-button,
+html[data-ui-theme='sky-editor'] .account-form .account-form-actions > .account-ghost-button {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: var(--sva-input);
+    min-height: var(--sva-input);
+    margin: 0;
+    padding: 0 12px;
+    border-radius: calc(var(--sva-radius) - 2px);
+    font-size: 13px;
+    line-height: calc(var(--sva-input) - 2px);
+}
+
+/* 底部文字链接：宽自适应、水平居中 */
+html[data-ui-theme='sky-editor'] .account-form > .account-register-entry,
+html[data-ui-theme='sky-editor'] .account-form > .account-ghost-button.account-register-entry {
+    justify-self: center;
+    align-self: center;
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    min-height: 24px;
+    margin: 0 auto;
+    padding: 0 10px;
+    border: none;
+    background-color: transparent;
+    box-shadow: none;
+    font-size: 12px;
+    line-height: 24px;
+}
+
+/* 提示 / 错误条：与控件同一圆角与左右边线 */
+html[data-ui-theme='sky-editor'] .account-form > .account-notice,
+html[data-ui-theme='sky-editor'] .account-form > .account-error {
+    margin: 0;
+    border-radius: calc(var(--sva-radius) - 2px);
+}
+
+/* ============================================================================
+   账号面板 · 未登录落地页：只做「去渐变」，布局与文案保持设置页原样
+   设置页这张卡（居中标题 + 通栏主按钮 + 底部注册文字链）是与「创客次元 · 云盘」
+   统一后的基准布局，因此这里不动版式，只把渐变底和发光阴影换成纯色块。
+   ============================================================================ */
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-landing) .account-landing {
+    width: min(100%, 480px);
+    gap: 0;
+    padding: 22px 24px;
+    border: 1px solid var(--sk-line);
+    border-radius: 16px;
+    background-color: var(--sk-surface);
+    background-image: none;
+    box-shadow: none;
+    text-align: center;
+}
+
+/* 主按钮：通栏实心，去掉渐变与发光，只留纯色 + 亮度反馈 */
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-landing) .account-landing .account-login-box {
+    align-self: stretch;
+    width: 100%;
+    min-height: 40px;
+    margin: 18px 0 0;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 12px;
+    background-color: var(--sk-accent);
+    background-image: none;
+    box-shadow: none;
+    transition: filter 0.14s ease;
+}
+
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-landing) .account-landing .account-login-box:hover {
+    filter: brightness(1.06);
+    box-shadow: none;
+    transform: none;
+}
+
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-landing) .account-landing .account-login-box:active {
+    filter: brightness(0.97);
+    transform: none;
+}
+
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-landing) .account-landing .account-login-box-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--sky-text-on-accent, #ffffff);
+}
+
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-landing) .account-landing .account-login-box-label::before {
+    content: none;
+    display: none;
+}
+
+/* 卡片在面板内水平 + 垂直居中：
+   面板本身铺满内容区高度，用 justify-content 居中比依赖子项 margin:auto 稳，
+   不受上方若干版 margin:0 覆盖的影响。 */
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-landing) {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+html[data-ui-theme='sky-editor'] .window-settings:has(> .account-landing) .account-landing {
+    flex: 0 0 auto;
+    margin: 0 auto;
+}
+
+/* 下拉浮层前景色必须跟随面板实际底色：
+   panel 变体的底板取 $ui-primary（浅色主题为浅蓝），而 --sk-fg 是按
+   data-sky-popover 的默认深色令牌取的白字，导致浅底白字几乎不可读。
+   这里只在下拉面板内把选项前景改回 GUI 的模态前景色；暗色界面下该变量
+   自动为白，浅色界面下为深灰，选中项也同样跟随。 */
+html[data-ui-theme='sky-editor'] [data-sky-popover][data-sky-popover-variant='panel'] .window-option,
+html[data-ui-theme='sky-editor'] [data-sky-popover][data-sky-popover-variant='panel'] .window-option:has(.selected) {
+    color: var(--ui-modal-foreground);
+}
+
+/* SKYEditor 文件夹（临时设置项） */
+html[data-ui-theme='sky-editor'] .sky-folder-mode-row {
+    display: flex;
+    align-items: center;
+    margin: 8px 0 10px;
+}
+
+html[data-ui-theme='sky-editor'] .sky-folder-mode-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 68px;
+    min-height: 36px;
+    margin-left: auto;
+    padding: 0 12px;
+    border: 1px solid var(--sk-line);
+    border-radius: 8px;
+    background: var(--sk-surface);
+    color: var(--sk-fg);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+html[data-ui-theme='sky-editor'] .sky-folder-mode-toggle strong {
+    min-width: 24px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--sk-fg-strong);
+}
+
+html[data-ui-theme='sky-editor'] .sky-folder-mode-toggle:hover {
+    border-color: var(--sk-line-strong);
+    background: var(--sk-surface-hover, rgba(0, 0, 0, 0.04));
+}
+
+html[data-ui-theme='sky-editor'] .sky-folder-mode-toggle:active {
+    transform: translateY(1px);
+}
+
+html[data-ui-theme='sky-editor'] .sky-folder-mode-toggle-on {
+    border-color: var(--sk-accent);
+    background: var(--sk-accent-soft, rgba(64, 131, 251, 0.12));
+}
+
+html[data-ui-theme='sky-editor'] .sky-folder-mode-toggle-on strong {
+    color: var(--sk-accent, #4083fb);
+}
+
+html[data-ui-theme='sky-editor'] .sky-folder-mode-help {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 0 18px;
+    padding: 10px 12px;
+    border: 1px solid var(--sk-line);
+    border-radius: 8px;
+    background: var(--sk-surface);
+    color: var(--sk-fg-mute);
+    font-size: 12px;
+    line-height: 1.65;
+}
+
+html[data-ui-theme='sky-editor'] .sky-folder-mode-risk {
+    margin-top: 2px;
+    padding-top: 7px;
+    border-top: 1px solid var(--sk-line);
+    color: var(--sk-fg-strong);
+    font-weight: 500;
 }

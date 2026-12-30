@@ -6,6 +6,7 @@ import AddonWindow from '../../addons/window-system/window.jsx';
 import createLogsTab from './tabs/logs.js';
 import createThreadsTab from './tabs/threads.js';
 import createPerformanceTab from './tabs/performance.js';
+import createTimingTab from './tabs/timing.js';
 import createMemoryTab from './tabs/memory.js';
 
 import playIcon from './icons/play.svg';
@@ -33,6 +34,7 @@ class Debugger extends React.Component {
                 createLogsTab(props.controller),
                 createThreadsTab(props.controller),
                 createPerformanceTab(props.controller),
+                createTimingTab(props.controller),
                 createMemoryTab(props.controller)
             ];
         }

@@ -6,6 +6,7 @@
 /* eslint-disable react/jsx-no-bind */
 import classNames from 'classnames';
 import {
+    ChevronRight,
     File as FileGlyph,
     FileCode,
     FileImage,
@@ -17,6 +18,7 @@ import PropTypes from 'prop-types';
 import React, {useCallback, useEffect, useState} from 'react';
 
 import styles from './project-fs.css';
+import {t as skyT} from '../../../Theme/sky-editor/lib/i18n.js';
 
 const GLYPH_SIZE = 14;
 
@@ -189,12 +191,11 @@ NodeIcon.defaultProps = {
     isExpanded: false
 };
 
-const TreeNode = ({node, depth, expandedIds, onToggle, onContextMenu}) => {
+const TreeNode = ({node, depth, expandedIds, onToggle, onContextMenu, onOpenFile}) => {
     const isFolder = node.kind === 'folder';
     const hasChildren = isFolder && node.children && node.children.length > 0;
     const isExpanded = expandedIds.has(node.id);
     const indent = {paddingLeft: `${8 + (depth * 16)}px`};
-    const caretText = hasChildren ? '\u25B6' : '\u00B7';
     // 空目录不展示 0 B，避免与「空」提示重复
     const sizeText = isFolder && !hasChildren ? '' : formatSize(node.size);
 
@@ -206,19 +207,38 @@ const TreeNode = ({node, depth, expandedIds, onToggle, onContextMenu}) => {
         onContextMenu(node, event);
     };
 
+    // 文件双击直接下载（与右键「下载」同一实现），目录双击展开/折叠
+    const handleRowDoubleClick = () => {
+        if (isFolder) {
+            if (hasChildren) onToggle(node.id);
+            return;
+        }
+        if (onOpenFile) onOpenFile(node);
+    };
+
     return (
         <div className={styles.nodeGroup}>
             <div
                 className={classNames(styles.nodeRow, isFolder ? styles.nodeRowFolder : styles.nodeRowFile)}
                 style={indent}
-                onClick={isFolder ? () => onToggle(node.id) : null}
+                onClick={isFolder && hasChildren ? () => onToggle(node.id) : null}
+                onDoubleClick={handleRowDoubleClick}
                 onContextMenu={handleRowContextMenu}
+                title={isFolder ? node.name : skyT("{p0}（双击下载）", {p0: node.name})}
                 role="treeitem"
                 aria-expanded={isFolder ? isExpanded : null}
                 tabIndex={-1}
             >
-                <span className={classNames(styles.caret, isExpanded && styles.caretOpen)}>
-                    {isFolder ? caretText : ''}
+                <span className={styles.caretSlot}>
+                    {hasChildren ? (
+                        <ChevronRight
+                            className={classNames(styles.caret, isExpanded && styles.caretOpen)}
+                            size={12}
+                            strokeWidth={2.1}
+                            aria-hidden
+                            focusable={false}
+                        />
+                    ) : null}
                 </span>
                 <NodeIcon
                     node={node}
@@ -227,7 +247,7 @@ const TreeNode = ({node, depth, expandedIds, onToggle, onContextMenu}) => {
                 <span className={styles.nodeName}>{node.name}</span>
                 {isFolder ? (
                     <span className={styles.nodeMeta}>
-                        {hasChildren ? `${countFiles(node)} 个文件` : '\u7A7A'}
+                        {hasChildren ? skyT("{p0} 个文件", {p0: countFiles(node)}) : skyT("空")}
                     </span>
                 ) : null}
                 <span className={styles.nodeSize}>{sizeText}</span>
@@ -245,6 +265,7 @@ const TreeNode = ({node, depth, expandedIds, onToggle, onContextMenu}) => {
                             expandedIds={expandedIds}
                             onToggle={onToggle}
                             onContextMenu={onContextMenu}
+                            onOpenFile={onOpenFile}
                         />
                     ))}
                 </div>
@@ -254,7 +275,7 @@ const TreeNode = ({node, depth, expandedIds, onToggle, onContextMenu}) => {
                     className={styles.emptyHint}
                     style={{paddingLeft: `${8 + ((depth + 1) * 16)}px`}}
                 >
-                    {'该目录暂无资源'}
+                    {skyT("该目录暂无资源")}
                 </div>
             ) : null}
         </div>
@@ -266,14 +287,16 @@ TreeNode.propTypes = {
     depth: PropTypes.number.isRequired,
     expandedIds: PropTypes.instanceOf(Set).isRequired,
     onToggle: PropTypes.func.isRequired,
-    onContextMenu: PropTypes.func
+    onContextMenu: PropTypes.func,
+    onOpenFile: PropTypes.func
 };
 
 TreeNode.defaultProps = {
-    onContextMenu: null
+    onContextMenu: null,
+    onOpenFile: null
 };
 
-const ProjectFsTreeView = ({root, expandedIds, onToggle, onContextMenu}) => (
+const ProjectFsTreeView = ({root, expandedIds, onToggle, onContextMenu, onOpenFile}) => (
     <div
         className={styles.tree}
         role="tree"
@@ -284,6 +307,7 @@ const ProjectFsTreeView = ({root, expandedIds, onToggle, onContextMenu}) => (
             expandedIds={expandedIds}
             onToggle={onToggle}
             onContextMenu={onContextMenu}
+            onOpenFile={onOpenFile}
         />
     </div>
 );
@@ -292,11 +316,14 @@ ProjectFsTreeView.propTypes = {
     root: nodePropType.isRequired,
     expandedIds: PropTypes.instanceOf(Set).isRequired,
     onToggle: PropTypes.func.isRequired,
-    onContextMenu: PropTypes.func
+    onContextMenu: PropTypes.func,
+    onOpenFile: PropTypes.func
 };
 
 ProjectFsTreeView.defaultProps = {
-    onContextMenu: null
+    onContextMenu: null,
+    onOpenFile: null
 };
 
+export {formatSize};
 export default ProjectFsTreeView;

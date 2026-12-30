@@ -22,6 +22,7 @@ import StageSelectorComponent from '../components/stage-selector/stage-selector.
 import {getBackdropLibrary} from '../lib/libraries/tw-async-libraries';
 import {handleFileUpload, costumeUpload} from '../lib/file-uploader.js';
 import {placeInViewport} from '../lib/backpack/code-payload.js';
+import {openSkyMods} from '../lib/sky-mods.js';
 
 const dragTypes = [
     DragConstants.COSTUME,
@@ -206,6 +207,7 @@ const mapStateToProps = (state, {asset, id}) => ({
     receivedBlocks: state.scratchGui.hoveredTarget.receivedBlocks &&
             state.scratchGui.hoveredTarget.sprite === id,
     raised: state.scratchGui.blockDrag,
+    uiTheme: state.scratchGui.uiTheme,
     workspaceMetrics: state.scratchGui.workspaceMetrics
 });
 
@@ -224,7 +226,22 @@ const mapDispatchToProps = dispatch => ({
     onShowImporting: () => dispatch(showStandardAlert('importingAsset'))
 });
 
+const mergeProps = (stateProps, dispatchProps, ownProps) => ({
+    ...ownProps,
+    ...stateProps,
+    ...dispatchProps,
+    onNewBackdropClick: e => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (stateProps.uiTheme === 'sky-editor') {
+            openSkyMods({tab: 'assets', assetType: 'backdrops'});
+            return;
+        }
+        dispatchProps.onNewBackdropClick(e);
+    }
+});
+
 export default injectIntl(connect(
     mapStateToProps,
-    mapDispatchToProps
+    mapDispatchToProps,
+    mergeProps
 )(StageSelector));

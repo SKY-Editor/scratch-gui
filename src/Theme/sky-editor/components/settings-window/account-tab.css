@@ -1,0 +1,391 @@
+/* 设置窗口 · 账号页（已登录个人主页） */
+
+.accountPage {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding-bottom: 8px;
+}
+
+/* ---------- 个人主页卡片：头图 + 头像 + ID / 简介 ---------- */
+
+.profileCard {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid var(--sk-line, rgba(255, 255, 255, 0.08));
+    border-radius: 16px;
+    background-color: var(--sk-surface, rgba(255, 255, 255, 0.045));
+    box-shadow: var(--sk-shadow-1, 0 1px 2px rgba(0, 0, 0, 0.28));
+}
+
+.profileCover {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1600 / 400;
+    min-height: 150px;
+    max-height: 220px;
+    border-radius: 15px 15px 0 0;
+    overflow: hidden;
+    background-color: var(--sk-accent, #4083fb);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+.profileCoverOverlay {
+    position: absolute;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.30);
+    pointer-events: none;
+}
+
+.profileIdentity {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    min-width: 0;
+    margin-top: -82px;
+    padding: 0 24px 16px;
+}
+
+.avatarStage {
+    position: relative;
+    flex: 0 0 96px;
+    width: 96px;
+    height: 96px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border-radius: 50%;
+}
+
+.avatarRing {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    will-change: transform;
+}
+
+.avatarRingSpin {
+    animation: skyAccountRingSpin 6s linear infinite;
+}
+
+.avatarRingPulse {
+    animation: skyAccountRingPulse 2.4s ease-in-out infinite;
+}
+
+.avatarInner {
+    position: relative;
+    box-sizing: border-box;
+    width: 96px;
+    height: 96px;
+    border: 2px solid var(--sk-surface, #1e1f22);
+    border-radius: 50%;
+    overflow: hidden;
+    background-color: var(--sk-surface-hover, rgba(255, 255, 255, 0.08));
+    box-shadow: 0 0 0 1px var(--sk-line-strong, rgba(255, 255, 255, 0.16)), 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+
+.avatarStageFramed .avatarInner {
+    width: 84px;
+    height: 84px;
+    border-width: 0;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+
+.avatarImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.avatarPlaceholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--sk-surface-hover, rgba(255, 255, 255, 0.08));
+    color: var(--sk-fg-soft, rgba(255, 255, 255, 0.82));
+    font-size: 34px;
+    font-weight: 600;
+    line-height: 1;
+    user-select: none;
+}
+
+.profileIdentityBody {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-top: 4px;
+    text-align: left;
+}
+
+.profileNameRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex-wrap: nowrap;
+}
+
+.profileName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #ffffff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.68), 0 0 12px rgba(0, 0, 0, 0.36);
+}
+
+.profileLevelBadge {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.20);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    text-shadow: none;
+    white-space: nowrap;
+}
+
+.profileHandle {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, 0.78);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.56);
+}
+
+.profileBio {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-height: calc(13px * 1.55 * 2 + 1px);
+    margin-top: 4px;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+    font-size: 13px;
+    line-height: 1.55;
+    color: rgba(255, 255, 255, 0.94);
+    text-align: left;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.68);
+}
+
+.profileBioFallback {
+    font-style: italic;
+    opacity: 0.86;
+}
+
+/* ---------- 云桥提示 + 退出登录 ---------- */
+
+.accountToolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: 12px 2px 0;
+}
+
+.cloudHint {
+    flex: 1 1 320px;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--sk-fg-mute, rgba(255, 255, 255, 0.46));
+    text-align: left;
+}
+
+.logoutButton {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    height: 30px;
+    padding: 0 14px;
+    border: 1px solid var(--sk-line-strong, rgba(255, 255, 255, 0.16));
+    border-radius: 8px;
+    background-color: transparent;
+    color: var(--sk-fg-soft, rgba(255, 255, 255, 0.82));
+    font: inherit;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.logoutButton:hover:not(:disabled) {
+    border-color: transparent;
+    background-color: rgba(192, 53, 58, 0.09);
+    color: #c0393e;
+}
+
+:global(html[data-ui-dark='true']) .logoutButton:hover:not(:disabled) {
+    background-color: rgba(255, 106, 110, 0.14);
+    color: #ff9a9d;
+}
+
+.logoutButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.logoutButton:focus-visible {
+    outline: none;
+    border-color: var(--sk-accent, #4083fb);
+    box-shadow: 0 0 0 3px var(--sk-accent-ring, rgba(64, 131, 251, 0.22));
+}
+
+/* ---------- 绑定其他账号：按钮展开 ---------- */
+
+.bindBlock {
+    display: flex;
+    flex-direction: column;
+    margin-top: 14px;
+}
+
+.bindToggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--sk-line, rgba(255, 255, 255, 0.08));
+    border-radius: 10px;
+    background-color: var(--sk-surface, rgba(255, 255, 255, 0.045));
+    color: var(--sk-fg-strong, #ffffff);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.bindToggle:hover {
+    border-color: var(--sk-line-strong, rgba(255, 255, 255, 0.16));
+    background-color: var(--sk-surface-hover, rgba(255, 255, 255, 0.08));
+}
+
+.bindToggle:focus-visible {
+    outline: none;
+    border-color: var(--sk-accent, #4083fb);
+    box-shadow: 0 0 0 3px var(--sk-accent-ring, rgba(64, 131, 251, 0.22));
+}
+
+.bindToggleOpen {
+    border-color: var(--sk-line-strong, rgba(255, 255, 255, 0.16));
+    background-color: var(--sk-surface-hover, rgba(255, 255, 255, 0.08));
+}
+
+.bindToggleLabel {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.bindToggleCount {
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--sk-fg-mute, rgba(255, 255, 255, 0.46));
+    white-space: nowrap;
+}
+
+.bindToggleChevron {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    color: var(--sk-fg-mute, rgba(255, 255, 255, 0.46));
+    transition: transform 0.2s ease, color 0.15s ease;
+}
+
+.bindToggleOpen .bindToggleChevron {
+    transform: rotate(180deg);
+}
+
+.bindPanel {
+    margin-top: 8px;
+    padding: 12px 14px 14px;
+    border: 1px solid var(--sk-line, rgba(255, 255, 255, 0.08));
+    border-radius: 10px;
+    background-color: var(--sk-surface, rgba(255, 255, 255, 0.045));
+    animation: skyAccountBindPanelIn 0.18s ease both;
+}
+
+.bindPanelHint {
+    margin: 0 0 10px;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--sk-fg-mute, rgba(255, 255, 255, 0.46));
+    text-align: left;
+}
+
+.bindPanelRows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+@keyframes skyAccountRingSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes skyAccountRingPulse {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.72;
+        transform: scale(0.94);
+    }
+}
+
+@keyframes skyAccountBindPanelIn {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .avatarRingSpin,
+    .avatarRingPulse,
+    .bindPanel {
+        animation: none;
+    }
+    .bindToggleChevron {
+        transition: none;
+    }
+}

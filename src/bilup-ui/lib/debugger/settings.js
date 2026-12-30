@@ -57,6 +57,18 @@ const DEFINITIONS = [
         default: false,
         label: 'mw.debugger.fancyGraphs',
         help: 'mw.debugger.fancyGraphsHelp'
+    },
+    {
+        id: 'auto_stop_timing',
+        default: false,
+        label: 'mw.debugger.autoStopTiming',
+        help: 'mw.debugger.autoStopTimingHelp'
+    },
+    {
+        id: 'show_ratio_time',
+        default: false,
+        label: 'mw.debugger.showRatioTime',
+        help: 'mw.debugger.showRatioTimeHelp'
     }
 ];
 

@@ -29,6 +29,41 @@ const getAssetById = (runtime, assetId) => {
     return runtime.storage.get(assetId) || null;
 };
 
+// 把当前运行时里已加载的造型/声音资源补进 storage 缓存。
+// 重新加载工程 JSON 时，scratch-vm 会按 assetId 从 storage 取资源；
+// updateSvg 等方式刚创建的资源可能只在 costume.asset 上，缓存后才能被二次加载。
+const cacheRuntimeAssets = runtime => {
+    if (!runtime || !runtime.storage) return;
+    const storage = runtime.storage;
+    const helper = storage.builtinHelper;
+    if (!helper || typeof helper._store !== 'function') return;
+    const targets = Array.isArray(runtime.targets) ? runtime.targets : [];
+    targets.forEach(target => {
+        const sprite = target && target.sprite;
+        if (!sprite) return;
+        const resources = [].concat(sprite.costumes || [], sprite.sounds || []);
+        resources.forEach(resource => {
+            const asset = resource && (resource.asset || getAssetById(runtime, resource.assetId));
+            if (!asset || !asset.assetType || !asset.dataFormat || !asset.data) return;
+            try {
+                helper._store(asset.assetType, asset.dataFormat, asset.data, asset.assetId);
+            } catch (e) {
+                // 单个资源缓存失败不应阻断工程重载；加载时仍会尝试其它来源。
+            }
+        });
+        // 3D 贴图只记 assetId，二进制在 storage 里；这里补一次缓存，文件树和引擎共用。
+        (target.textures || []).forEach(texture => {
+            const asset = texture && getAssetById(runtime, texture.assetId);
+            if (!asset || !asset.assetType || !asset.dataFormat || !asset.data) return;
+            try {
+                helper._store(asset.assetType, asset.dataFormat, asset.data, asset.assetId);
+            } catch (e) {
+                // 忽略单个贴图缓存失败
+            }
+        });
+    });
+};
+
 /**
  * 取造型缩略图（dataURI），带 assetId 缓存
  * @param {object} runtime - vm.runtime
@@ -85,6 +120,41 @@ const getActiveCostumeThumbnail = (runtime, target) => {
 };
 
 /**
+ * 取 3D 贴图缩略图（dataURI）。
+ * 贴图既可能是 storage 资源（assetId），也可能是默认资产那种内嵌 data URI。
+ * @param {object} runtime - vm.runtime
+ * @param {object} texture - 贴图条目（含 data / assetId / dataFormat）
+ * @returns {string|null} dataURI
+ */
+const getTextureThumbnail = (runtime, texture) => {
+    if (!texture) return null;
+    if (typeof texture.data === 'string' && texture.data.indexOf('data:image/') === 0) {
+        return texture.data;
+    }
+    const dataFormat = normalizeDataFormat(
+        texture.dataFormat || (texture.md5ext ? texture.md5ext.split('.').pop() : '')
+    );
+    if (!isImageDataFormat(dataFormat)) return null;
+
+    const asset = texture.asset || getAssetById(runtime, texture.assetId);
+    const assetId = (asset && asset.assetId) || texture.assetId || texture.id;
+    if (!assetId) return typeof texture.data === 'string' ? texture.data : null;
+    if (thumbnailCache.has(assetId)) return thumbnailCache.get(assetId);
+
+    let dataUri = null;
+    try {
+        if (asset && typeof asset.encodeDataURI === 'function') {
+            dataUri = asset.encodeDataURI() || null;
+        }
+    } catch (e) {
+        dataUri = null;
+    }
+    if (!dataUri && typeof texture.data === 'string') dataUri = texture.data;
+    if (dataUri) thumbnailCache.set(assetId, dataUri);
+    return dataUri;
+};
+
+/**
  * 取资源真实字节数（造型 / 声音共用）
  * 说明：大小必须来自资源本身的二进制数据（asset.data 为 Uint8Array 或 ArrayBuffer，
  *       两者都有 byteLength），不能按文件名或 dataFormat 估算。
@@ -93,8 +163,25 @@ const getActiveCostumeThumbnail = (runtime, target) => {
  * @param {object} resource - 造型或声音对象（含 asset / assetId）
  * @returns {number|null} 字节数
  */
+// data URI 的真实字节数：base64 按 3/4 估算，再减掉结尾的 '='。
+// 默认贴图没有 assetId，只能从这里量大小。
+const dataUriByteSize = dataUri => {
+    if (typeof dataUri !== 'string' || dataUri.indexOf('data:') !== 0) return null;
+    const comma = dataUri.indexOf(',');
+    if (comma === -1) return null;
+    const meta = dataUri.slice(5, comma);
+    const body = dataUri.slice(comma + 1);
+    if (!/;base64/i.test(meta)) return new TextEncoder().encode(decodeURIComponent(body)).byteLength;
+    const padding = body.endsWith('==') ? 2 : (body.endsWith('=') ? 1 : 0);
+    return Math.max(0, Math.floor(body.length * 3 / 4) - padding);
+};
+
 const getAssetByteSize = (runtime, resource) => {
     if (!resource) return null;
+    if (resource.data) {
+        const inlineSize = dataUriByteSize(resource.data);
+        if (inlineSize !== null) return inlineSize;
+    }
     const asset = resource.asset || getAssetById(runtime, resource.assetId);
     const data = asset && asset.data;
     if (!data || typeof data.byteLength !== 'number') return null;
@@ -116,9 +203,11 @@ const clearThumbnailCache = () => {
 export {
     getCostumeThumbnail,
     getActiveCostumeThumbnail,
+    getTextureThumbnail,
     getAssetByteSize,
     getResourceAssetId,
     getAssetById,
+    cacheRuntimeAssets,
     isImageDataFormat,
     clearThumbnailCache
 };

@@ -78,9 +78,19 @@
     width: 6px;
 }
 
+/* 滚动条统一走全局中性灰变量（不再用 --mr-border-strong：
+ * 该变量浅色偏蓝黑、深色偏白，会与全局滑块色系不一致） */
 .page::-webkit-scrollbar-thumb {
     border-radius: 999px;
-    background: var(--mr-border-strong);
+    background: var(--sky-scrollbar-thumb-color, rgba(127, 127, 127, 0.38));
+}
+
+.page::-webkit-scrollbar-thumb:hover {
+    background: var(--sky-scrollbar-thumb-color-hover, rgba(127, 127, 127, 0.58));
+}
+
+.page::-webkit-scrollbar-thumb:active {
+    background: var(--sky-scrollbar-thumb-color-active, rgba(127, 127, 127, 0.74));
 }
 
 .page::-webkit-scrollbar-track {

@@ -9,6 +9,8 @@ import Box from '../box/box.jsx';
 import Button from '../button/button.jsx';
 import ToggleButtons from '../toggle-buttons/toggle-buttons.jsx';
 import Controls from '../../containers/controls.jsx';
+import StageScreenshotButton from './stage-screenshot-button.jsx';
+import SceneSwitcher from './scene-switcher.jsx';
 import {getStageDimensions, getMinWidth} from '../../lib/screen-utils';
 import {STAGE_DISPLAY_SIZES, STAGE_SIZE_MODES} from '../../lib/layout-constants';
 
@@ -206,6 +208,9 @@ const StageHeaderComponent = function (props) {
                         className={styles.stageSizeRow}
                         key="editor" // addons require the HTML element to be not be re-used by in-editor buttons
                     >
+                        {/* 场景入口与截图放最前；调试器通过 stageHeader shared space 会插在截图后面 */}
+                        {isPlayerOnly ? null : <SceneSwitcher vm={vm} />}
+                        {isPlayerOnly ? null : <StageScreenshotButton vm={vm} />}
                         {stageControls}
                         <div>
                             <Button

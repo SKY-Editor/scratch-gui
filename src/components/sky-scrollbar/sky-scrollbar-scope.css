@@ -1,0 +1,27 @@
+/*
+ * SkyScrollScope —— 页面级滚动条接管层样式
+ *
+ * 整层不参与任何容器的布局（fixed + pointer-events:none）：
+ *   - 每个可滚动容器对应一个「定位槽」，槽尺寸 = 容器尺寸；
+ *   - 槽内是统一组件 <SkyScrollbar>，几何与动效完全来自其 CSS 变量；
+ *   - 本文件不写任何 thumb / 轨道外观，避免出现第二套皮肤。
+ */
+
+.scope-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    /* 页面层：必须低于窗口（窗口起始 510），否则会压住弹窗 */
+    z-index: var(--sky-scope-z, 300);
+}
+
+.scope-slot {
+    position: absolute;
+    pointer-events: none;
+}
+
+/* 槽本身透传，只有滚动条本体接收指针事件；
+   隐藏态由 SkyScrollbar 的 [data-shown='0'] 规则收回 pointer-events */
+.scope-slot > * {
+    pointer-events: auto;
+}

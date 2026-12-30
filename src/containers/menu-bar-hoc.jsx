@@ -4,6 +4,7 @@ import bindAll from 'lodash.bindall';
 import React from 'react';
 import SB3Downloader from './sb3-downloader.jsx';
 import {openMusicPlayer, closeMusicPlayer} from '../reducers/music-player';
+import {getIsShowingProject} from '../reducers/project-state';
 
 const MenuBarHOC = function (WrappedComponent) {
     class MenuBarContainer extends React.PureComponent {
@@ -62,6 +63,8 @@ const MenuBarHOC = function (WrappedComponent) {
     };
     const mapStateToProps = state => ({
         projectChanged: state.scratchGui.projectChanged,
+        fileHandle: state.scratchGui.tw.fileHandle,
+        canSaveProject: getIsShowingProject(state.scratchGui.projectState.loadingState),
         musicPlayer: state.scratchGui.musicPlayer
     });
     const mapDispatchToProps = dispatch => ({

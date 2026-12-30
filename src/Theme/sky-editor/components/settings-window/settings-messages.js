@@ -98,6 +98,76 @@ const messages = defineMessages({
         description: 'Label for the tab layout setting in the combined settings window',
         id: 'tw.settingsWindow.tabLayout'
     },
+    editorUiLayoutLabel: {
+        defaultMessage: '编辑器UI布局',
+        description: 'Label for the editor window layout preset setting in the combined settings window',
+        id: 'tw.settingsWindow.editorUiLayout'
+    },
+    spritePaneStyleLabel: {
+        defaultMessage: '角色区设置',
+        description: 'Label for the sprite pane style setting in the combined settings window',
+        id: 'tw.settingsWindow.spritePaneStyle'
+    },
+    costumePaneStyleLabel: {
+        defaultMessage: '造型区设置',
+        description: 'Label for the costume pane style setting in the combined settings window',
+        id: 'tw.settingsWindow.costumePaneStyle'
+    },
+    skyFolderModeLabel: {
+        defaultMessage: 'SKYEditor文件夹',
+        description: 'Label for the temporary SKYEditor folder storage setting',
+        id: 'tw.settingsWindow.skyFolderMode'
+    },
+    skyFolderModeOn: {
+        defaultMessage: '开',
+        description: 'Label when native project folder storage is enabled',
+        id: 'tw.settingsWindow.skyFolderModeOn'
+    },
+    skyFolderModeOff: {
+        defaultMessage: '关',
+        description: 'Label when native project folder storage is disabled',
+        id: 'tw.settingsWindow.skyFolderModeOff'
+    },
+    skyFolderModeNativeHelp: {
+        defaultMessage: '开启后：角色、造型/背景、声音的文件夹归属写入项目文件和角色文件，不再把“文件夹名//”拼进资源名。',
+        description: 'Explanation shown when native project folder storage is enabled',
+        id: 'tw.settingsWindow.skyFolderModeNativeHelp'
+    },
+    skyFolderModeNameHelp: {
+        defaultMessage: '关闭后：恢复 TurboWarp 文件夹插件的默认方式，把“文件夹名//”编码进资源名。',
+        description: 'Explanation shown when native project folder storage is disabled',
+        id: 'tw.settingsWindow.skyFolderModeNameHelp'
+    },
+    skyFolderModeCompatibility: {
+        defaultMessage: '不识别扩展字段的编辑器打开时只能看到平铺资源，文件夹信息会丢失；需要交给这类编辑器时，请先关闭本开关再导出，文件会回退为重命名角色形式。',
+        description: 'Compatibility explanation for native project folder storage',
+        id: 'tw.settingsWindow.skyFolderModeCompatibility'
+    },
+    skyFolderModeRisk: {
+        defaultMessage: '风险：切换会立即转换当前项目中的角色、造型和声音名称。若有积木、变量、消息或外部脚本依赖固定名称，切换后可能失效。请先保存项目副本。',
+        description: 'Risk warning for switching folder storage mode',
+        id: 'tw.settingsWindow.skyFolderModeRisk'
+    },
+    skyFolderModeWarningTitle: {
+        defaultMessage: '切换文件夹保存方式',
+        description: 'Title of the confirmation dialog for switching folder storage mode',
+        id: 'tw.settingsWindow.skyFolderModeWarningTitle'
+    },
+    skyFolderModeWarningEnable: {
+        defaultMessage: '将开启“SKYEditor文件夹”：当前项目会从“文件夹名//资源名”转换为项目内文件夹元数据，资源名会被改回不含文件夹前缀的名称。\n\n依赖固定角色名/造型名的积木、变量或外部脚本可能失效。请先保存副本。',
+        description: 'Confirmation text when enabling native folder storage',
+        id: 'tw.settingsWindow.skyFolderModeWarningEnable'
+    },
+    skyFolderModeWarningDisable: {
+        defaultMessage: '将关闭“SKYEditor文件夹”：当前项目会从项目内文件夹元数据转换回“文件夹名//资源名”，资源名会被重新加上文件夹前缀。\n\n依赖固定角色名/造型名的积木、变量或外部脚本可能失效。请先保存副本。',
+        description: 'Confirmation text when disabling native folder storage',
+        id: 'tw.settingsWindow.skyFolderModeWarningDisable'
+    },
+    startupPageLabel: {
+        defaultMessage: '默认启动页',
+        description: 'Label for the startup page setting in the combined settings window',
+        id: 'tw.settingsWindow.startupPage'
+    },
     windowButtonStyleLabel: {
         defaultMessage: '窗口按钮样式',
         description: 'Label for the window button style setting in the combined settings window',
@@ -107,6 +177,11 @@ const messages = defineMessages({
         defaultMessage: '右键菜单样式',
         description: 'Label for the context menu style setting in the combined settings window',
         id: 'tw.settingsWindow.contextMenuStyle'
+    },
+    categoryIconStyleLabel: {
+        defaultMessage: '积木栏分类图标',
+        description: 'Label for the block palette category icon style setting in the combined settings window',
+        id: 'tw.settingsWindow.categoryIconStyle'
     },
     windowTabBarThemeLabel: {
         defaultMessage: '主题色窗口标签栏',
@@ -123,15 +198,15 @@ const messages = defineMessages({
         description: 'Tab label for general settings in the combined settings window',
         id: 'tw.settingsWindow.advancedTab'
     },
-    keyboardTab: {
-        defaultMessage: '按键设置',
-        description: 'Tab label for keyboard settings in the combined settings window',
-        id: 'tw.settingsWindow.keyboardTab'
+    desktopTab: {
+        defaultMessage: '桌面设置',
+        description: 'Tab label for desktop-only settings in the combined settings window',
+        id: 'tw.settingsWindow.desktopTab'
     },
-    keyboardPlaceholder: {
-        defaultMessage: '按键设置功能开发中，敬请期待',
-        description: 'Placeholder text shown in the keyboard settings tab',
-        id: 'tw.settingsWindow.keyboardPlaceholder'
+    keyboardTab: {
+        defaultMessage: '快捷键',
+        description: 'Tab label for keyboard shortcuts in the combined settings window',
+        id: 'tw.settingsWindow.keyboardTab'
     },
     generalCategory: {
         defaultMessage: 'General',
@@ -198,6 +273,11 @@ const messages = defineMessages({
         description: 'Tab label for account settings in the combined settings window',
         id: 'tw.settingsWindow.accountTab'
     },
+    aboutTab: {
+        defaultMessage: '关于',
+        description: 'Tab label for the about page in the combined settings window',
+        id: 'tw.settingsWindow.aboutTab'
+    },
     accountLoginTitle: {
         defaultMessage: '登录SKYEditor',
         description: 'Big title shown on the account tab when not logged in',
@@ -209,7 +289,7 @@ const messages = defineMessages({
         id: 'tw.settingsWindow.accountLoginEntry'
     },
     accountLoginIntro: {
-        defaultMessage: '登录后可同步账号信息，并使用创客次元云变量等服务',
+        defaultMessage: '使用创客次元账号登录，登录后可同步信息，使用创客次元云服务',
         description: 'Hint text under the title of the account tab',
         id: 'tw.settingsWindow.accountLoginIntro'
     },
@@ -353,10 +433,185 @@ const messages = defineMessages({
         description: 'Error hint when the captcha could not be loaded',
         id: 'tw.settingsWindow.accountCaptchaFail'
     },
+    accountCaptchaLoading: {
+        defaultMessage: '加载中…',
+        description: 'Compact label shown inside the captcha image slot while it loads',
+        id: 'tw.settingsWindow.accountCaptchaLoading'
+    },
+    accountCaptchaRetry: {
+        defaultMessage: '点击重试',
+        description: 'Compact label shown inside the captcha image slot when loading failed',
+        id: 'tw.settingsWindow.accountCaptchaRetry'
+    },
     accountCloudBridgeTip: {
         defaultMessage: '登录成功后，创客次元云变量服务器与云项目接口将自动携带登录令牌。',
         description: 'Tip explaining that the cloud bridge is ready after login',
         id: 'tw.settingsWindow.accountCloudBridgeTip'
+    },
+    accountBindSection: {
+        defaultMessage: '绑定其他账号',
+        description: 'Section title for binding third-party accounts under the primary account',
+        id: 'tw.settingsWindow.accountBindSection'
+    },
+    accountBindHint: {
+        defaultMessage: '绑定后，对应功能会直接使用已登录的账号，不再重复登录。',
+        description: 'Hint under the binding section title',
+        id: 'tw.settingsWindow.accountBindHint'
+    },
+    accountBindAction: {
+        defaultMessage: '绑定',
+        description: 'Button to bind a third-party account',
+        id: 'tw.settingsWindow.accountBindAction'
+    },
+    accountUnbindAction: {
+        defaultMessage: '解除绑定',
+        description: 'Button to remove the binding of a third-party account',
+        id: 'tw.settingsWindow.accountUnbindAction'
+    },
+    accountConnected: {
+        defaultMessage: '已绑定',
+        description: 'Status text when a third-party account is connected',
+        id: 'tw.settingsWindow.accountConnected'
+    },
+    accountDisconnected: {
+        defaultMessage: '未绑定',
+        description: 'Status text when a third-party account is not connected',
+        id: 'tw.settingsWindow.accountDisconnected'
+    },
+    accountBindTitle: {
+        defaultMessage: '绑定{name}',
+        description: 'Login modal title when binding a third-party account',
+        id: 'tw.settingsWindow.accountBindTitle'
+    },
+    accountLoginSuccess: {
+        defaultMessage: '{name}：登录成功',
+        description: 'Toast after the primary account logs in',
+        id: 'tw.settingsWindow.accountLoginSuccess'
+    },
+    accountLogoutDone: {
+        defaultMessage: '{name}：已退出登录',
+        description: 'Toast after logging out',
+        id: 'tw.settingsWindow.accountLogoutDone'
+    },
+    accountBindSuccess: {
+        defaultMessage: '{name}：已绑定',
+        description: 'Toast after binding a third-party account',
+        id: 'tw.settingsWindow.accountBindSuccess'
+    },
+    accountUnbindDone: {
+        defaultMessage: '{name}：已解除绑定',
+        description: 'Toast after removing a binding',
+        id: 'tw.settingsWindow.accountUnbindDone'
+    },
+    accountProviderLogout: {
+        defaultMessage: '退出',
+        description: 'Button to log out of a bound third-party account',
+        id: 'tw.settingsWindow.accountProviderLogout'
+    },
+    accountAuthChip: {
+        defaultMessage: 'AUTHORIZE',
+        description: 'Small uppercase chip above the login card title',
+        id: 'tw.settingsWindow.accountAuthChip'
+    },
+    accountWindowTitle: {
+        defaultMessage: '创客次元 · 登录',
+        description: 'Title of the ctspace login window (login mode)',
+        id: 'tw.settingsWindow.accountWindowTitle'
+    },
+    accountRegisterWindowTitle: {
+        defaultMessage: '创客次元 · 注册',
+        description: 'Title of the ctspace login window (register mode)',
+        id: 'tw.settingsWindow.accountRegisterWindowTitle'
+    },
+    accountBrandName: {
+        defaultMessage: '创客次元',
+        description: 'Brand name shown in the login window brand pane',
+        id: 'tw.settingsWindow.accountBrandName'
+    },
+    accountBrandSub: {
+        defaultMessage: 'CREATOR SPACE ACCOUNT',
+        description: 'Small uppercase sub label under the brand name',
+        id: 'tw.settingsWindow.accountBrandSub'
+    },
+    accountBrandTitle: {
+        defaultMessage: '安全地把 创客次元 账号借给可信功能。',
+        description: 'Big headline on the left brand pane of the login window',
+        id: 'tw.settingsWindow.accountBrandTitle'
+    },
+    accountBrandDesc: {
+        defaultMessage: '编辑器里的功能只会拿到你授权的凭证，不会拿到你的密码；你可以随时在设置 → 账号里退出授权。',
+        description: 'Paragraph under the headline on the left brand pane',
+        id: 'tw.settingsWindow.accountBrandDesc'
+    },
+    accountBrandPoint1: {
+        defaultMessage: '图形验证码 + 工作量证明，不在页面暴露密码',
+        description: 'First bullet on the left brand pane',
+        id: 'tw.settingsWindow.accountBrandPoint1'
+    },
+    accountBrandPoint2: {
+        defaultMessage: '凭证只保存在本机浏览器，不写入项目文件',
+        description: 'Second bullet on the left brand pane',
+        id: 'tw.settingsWindow.accountBrandPoint2'
+    },
+    accountBrandPoint3: {
+        defaultMessage: '登录一次，编辑器内所有功能统一复用',
+        description: 'Third bullet on the left brand pane',
+        id: 'tw.settingsWindow.accountBrandPoint3'
+    },
+    accountBrandFooterForum: {
+        defaultMessage: '创客次元论坛',
+        description: 'Footer link to the ctspace forum',
+        id: 'tw.settingsWindow.accountBrandFooterForum'
+    },
+    accountBrandFooterLogin: {
+        defaultMessage: '账号登录页',
+        description: 'Footer link to the ctspace web login page',
+        id: 'tw.settingsWindow.accountBrandFooterLogin'
+    },
+    accountLoginCardTitle: {
+        defaultMessage: '使用 创客次元 账号继续',
+        description: 'Title inside the login card (login mode)',
+        id: 'tw.settingsWindow.accountLoginCardTitle'
+    },
+    accountLoginCardDesc: {
+        defaultMessage: 'SKYEditor 请求使用你的创客次元账号登录。登录后只会获得你确认的权限，不会拿到密码。',
+        description: 'Description inside the login card (login mode)',
+        id: 'tw.settingsWindow.accountLoginCardDesc'
+    },
+    accountRegisterCardTitle: {
+        defaultMessage: '创建 创客次元 账号',
+        description: 'Title inside the login card (register mode)',
+        id: 'tw.settingsWindow.accountRegisterCardTitle'
+    },
+    accountRegisterCardDesc: {
+        defaultMessage: '注册后立即完成登录，账号可用于创客次元论坛与编辑器云服务。',
+        description: 'Description inside the login card (register mode)',
+        id: 'tw.settingsWindow.accountRegisterCardDesc'
+    },
+    accountLoginAndContinue: {
+        defaultMessage: '登录并继续',
+        description: 'Primary button of the login card (login mode)',
+        id: 'tw.settingsWindow.accountLoginAndContinue'
+    },
+    accountRegisterAndContinue: {
+        defaultMessage: '注册并继续',
+        description: 'Primary button of the login card (register mode)',
+        id: 'tw.settingsWindow.accountRegisterAndContinue'
+    },
+    accountHaveAccount: {
+        defaultMessage: '已经有创客次元账号？',
+        description: 'Footer question above the switch-to-login link (register mode)',
+        id: 'tw.settingsWindow.accountHaveAccount'
+    },
+    accountNoAccount: {
+        defaultMessage: '还没有创客次元账号？',
+        description: 'Footer question above the switch-to-register link (login mode)',
+        id: 'tw.settingsWindow.accountNoAccount'
+    },
+    accountAccountScope: {
+        defaultMessage: '账号仅用于创客次元云服务。',
+        description: 'Footer note after the switch link in the login card',
+        id: 'tw.settingsWindow.accountAccountScope'
     },
     cloudServerTest: {
         defaultMessage: '测试连通性',
@@ -479,6 +734,45 @@ const tabLayoutOptions = defineMessages({
     }
 });
 
+const editorUiLayoutOptions = defineMessages({
+    turbowarp: {
+        defaultMessage: 'TurboWarp 样式',
+        description: 'Use the default three-column editor window layout',
+        id: 'tw.settingsWindow.editorUiLayoutTurboWarp'
+    },
+    gandi3: {
+        defaultMessage: 'Gandi3 样式',
+        description: 'Use the Gandi3 three-column layout with a floating stage window',
+        id: 'tw.settingsWindow.editorUiLayoutGandi3'
+    }
+});
+
+const spritePaneStyleOptions = defineMessages({
+    scratch: {
+        defaultMessage: 'Scratch 原版',
+        description: 'Option to use the original Scratch sprite pane layout',
+        id: 'tw.settingsWindow.spritePaneStyleScratch'
+    },
+    se: {
+        defaultMessage: 'SKYEditor 版',
+        description: 'Option to use the SKYEditor sprite pane layout',
+        id: 'tw.settingsWindow.spritePaneStyleSe'
+    }
+});
+
+const costumePaneStyleOptions = defineMessages({
+    scratch: {
+        defaultMessage: 'Scratch 原版',
+        description: 'Option to use the original Scratch costume pane layout',
+        id: 'tw.settingsWindow.costumePaneStyleScratch'
+    },
+    se: {
+        defaultMessage: 'SKYEditor 版',
+        description: 'Option to use the SKYEditor costume pane layout',
+        id: 'tw.settingsWindow.costumePaneStyleSe'
+    }
+});
+
 const contextMenuStyleOptions = defineMessages({
     tw: {
         defaultMessage: '经典样式',
@@ -489,6 +783,37 @@ const contextMenuStyleOptions = defineMessages({
         defaultMessage: 'SKYEditor样式',
         description: 'Option to use the SKYEditor context menu style',
         id: 'tw.settingsWindow.contextMenuStyleSe'
+    }
+});
+
+const categoryIconStyleOptions = defineMessages({
+    modern: {
+        defaultMessage: '新版',
+        description: 'Option to use the redesigned round-background white category icons',
+        id: 'tw.settingsWindow.categoryIconStyleModern'
+    },
+    classic: {
+        defaultMessage: '旧版',
+        description: 'Option to keep the original block palette category icons',
+        id: 'tw.settingsWindow.categoryIconStyleClassic'
+    }
+});
+
+const startupPageOptions = defineMessages({
+    home: {
+        defaultMessage: '首页',
+        description: 'Option to open the welcome home page on startup',
+        id: 'tw.settingsWindow.startupPageHome'
+    },
+    newProject: {
+        defaultMessage: '新项目',
+        description: 'Option to open a blank new project on startup',
+        id: 'tw.settingsWindow.startupPageNewProject'
+    },
+    lastProject: {
+        defaultMessage: '上次打开的项目',
+        description: 'Option to reopen the project that was last open',
+        id: 'tw.settingsWindow.startupPageLastProject'
     }
 });
 
@@ -531,4 +856,20 @@ const windowTabBarThemeOptions = defineMessages({
     }
 });
 
-export {messages, blockOptions, blockIcons, menuBarPositionOptions, windowButtonStyleOptions, tabLayoutOptions, contextMenuStyleOptions, audioEditorStyleOptions, menuBarThemeOptions, windowTabBarThemeOptions};
+export {
+    messages,
+    blockOptions,
+    blockIcons,
+    menuBarPositionOptions,
+    windowButtonStyleOptions,
+    tabLayoutOptions,
+    editorUiLayoutOptions,
+    spritePaneStyleOptions,
+    costumePaneStyleOptions,
+    contextMenuStyleOptions,
+    categoryIconStyleOptions,
+    audioEditorStyleOptions,
+    menuBarThemeOptions,
+    windowTabBarThemeOptions,
+    startupPageOptions
+};

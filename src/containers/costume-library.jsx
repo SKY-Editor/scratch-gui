@@ -52,6 +52,7 @@ class CostumeLibrary extends React.PureComponent {
                 tags={spriteTags}
                 title={this.props.intl.formatMessage(messages.libraryTitle)}
                 removedTrademarks
+                skyWindow
                 onItemSelected={this.handleItemSelected}
                 onRequestClose={this.props.onRequestClose}
             />

@@ -37,7 +37,16 @@ import styles from './settings.css';
 import {detectTheme} from '../../lib/themes/themePersistance.js';
 import {applyGuiColors} from '../../lib/themes/guiHelpers.js';
 import {APP_NAME} from '../../lib/brand.js';
+import {getFeedbackPageUrl, openFeedback} from '../../lib/sky-feedback.js';
 import '../../lib/normalize.css';
+
+// 插件窗口的「插件反馈」：直接打开 SKYEditor 反馈并自动创建表单，位置预选插件分类
+const PLUGIN_FEEDBACK_OPTIONS = {
+    autoCreateForm: true,
+    initialValues: {
+        category: '扩展库 / 插件'
+    }
+};
 
 /* eslint-disable no-alert */
 /* eslint-disable no-console */
@@ -560,7 +569,7 @@ const Addon = ({
     manifest,
     extended
 }) => (
-    <div className={classNames(styles.addon, {[styles.addonDirty]: settings.dirty})}>
+    <div className={classNames(styles.addon, 'sky-addon-card', {[styles.addonDirty]: settings.dirty})}>
         <div className={styles.addonHeader}>
             <label className={styles.addonTitle}>
                 <div className={styles.addonSwitch}>
@@ -859,11 +868,18 @@ class AddonList extends React.Component {
         this.search = new Search(this.props.addons.map(addonToSearchItem));
         this.groups = [];
     }
+    matchesStatus (addon) {
+        const enabled = Boolean(addon.state && addon.state.enabled);
+        if (this.props.statusFilter === 'enabled') return enabled;
+        if (this.props.statusFilter === 'disabled') return !enabled;
+        return true;
+    }
     render () {
         if (this.props.search) {
             const addons = this.search.search(this.props.search)
                 .slice(0, 20)
-                .map(({index}) => this.props.addons[index]);
+                .map(({index}) => this.props.addons[index])
+                .filter(addon => this.matchesStatus(addon));
             if (addons.length === 0) {
                 return (
                     <div className={styles.noResults}>
@@ -887,7 +903,9 @@ class AddonList extends React.Component {
                         key={id}
                         label={label}
                         open={open}
-                        addons={addons.map(index => this.props.addons[index])}
+                        addons={addons
+                            .map(index => this.props.addons[index])
+                            .filter(addon => this.matchesStatus(addon))}
                         extended={this.props.extended}
                     />
                 ))}
@@ -902,7 +920,11 @@ AddonList.propTypes = {
         manifest: PropTypes.shape({}).isRequired
     })).isRequired,
     search: PropTypes.string.isRequired,
-    extended: PropTypes.bool.isRequired
+    extended: PropTypes.bool.isRequired,
+    statusFilter: PropTypes.oneOf(['all', 'enabled', 'disabled'])
+};
+AddonList.defaultProps = {
+    statusFilter: 'all'
 };
 
 class AddonSettingsComponent extends React.Component {
@@ -916,6 +938,7 @@ class AddonSettingsComponent extends React.Component {
         this.handleKeyDown = this.handleKeyDown.bind(this);
         this.handleSearch = this.handleSearch.bind(this);
         this.handleClickSearchButton = this.handleClickSearchButton.bind(this);
+        this.handleFeedbackClick = this.handleFeedbackClick.bind(this);
         this.handleClickVersion = this.handleClickVersion.bind(this);
         this.searchRef = this.searchRef.bind(this);
         this.searchBar = null;
@@ -1018,6 +1041,12 @@ class AddonSettingsComponent extends React.Component {
         });
         this.props.onExportSettings(exportedData);
     }
+    handleFeedbackClick (e) {
+        // 保留中键 / 修饰键新标签打开独立反馈页的原生链接行为
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        openFeedback(PLUGIN_FEEDBACK_OPTIONS);
+    }
     handleImport () {
         const fileSelector = document.createElement('input');
         fileSelector.type = 'file';
@@ -1062,11 +1091,6 @@ class AddonSettingsComponent extends React.Component {
     }
     searchRef (searchBar) {
         this.searchBar = searchBar;
-
-        // Only focus search bar if we have no initial search
-        if (searchBar && this.state.search === '') {
-            searchBar.focus();
-        }
     }
     handleKeyDown (e) {
         const key = e.key;
@@ -1110,15 +1134,17 @@ class AddonSettingsComponent extends React.Component {
                             />
                         </div>
                         <a
-                            href="https://scratch.mit.edu/users/GarboMuffin/#comments"
-                            target="_blank"
-                            rel="noreferrer"
+                            href={getFeedbackPageUrl(PLUGIN_FEEDBACK_OPTIONS)}
                             className={styles.feedbackButtonOuter}
+                            onClick={this.handleFeedbackClick}
                         >
                             <span className={styles.feedbackButtonInner}>
                                 {settingsTranslations.addonFeedback}
                             </span>
                         </a>
+                        {this.props.headerExtra ? (
+                            <div className={styles.headerExtra}>{this.props.headerExtra}</div>
+                        ) : null}
                     </div>
                     {this.state.dirty && (
                         <Dirty
@@ -1133,6 +1159,7 @@ class AddonSettingsComponent extends React.Component {
                                 addons={addonState}
                                 search={this.state.search}
                                 extended={this.state.extended}
+                                statusFilter={this.props.statusFilter}
                             />
                             <div className={styles.footerButtons}>
                                 <button
@@ -1180,7 +1207,13 @@ class AddonSettingsComponent extends React.Component {
 }
 AddonSettingsComponent.propTypes = {
     onExportSettings: PropTypes.func,
-    onReload: PropTypes.func
+    onReload: PropTypes.func,
+    // SKY Mods 插件库：右上角「显示范围」下拉（已启用 / 未启用）
+    headerExtra: PropTypes.node,
+    statusFilter: PropTypes.oneOf(['all', 'enabled', 'disabled'])
+};
+AddonSettingsComponent.defaultProps = {
+    statusFilter: 'all'
 };
 
 export default AddonSettingsComponent;

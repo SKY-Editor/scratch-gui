@@ -38,7 +38,7 @@
     flex: 0 0 auto;
 }
 
-/* primary：主操作（SE 蓝底白字；其它主题中性蓝兜底） */
+/* primary：主操作（主题色底，文字按底色亮度自动取黑/白；其它主题中性蓝兜底） */
 .primary {
     background: var(--sky-accent, #4d97ff);
     color: var(--sky-text-on-accent, #ffffff);
@@ -46,6 +46,7 @@
 
 .primary:hover:not(:disabled) {
     background: var(--sky-accent-strong, #3a7bd6);
+    color: var(--sky-text-on-accent-strong, #ffffff);
 }
 
 /* secondary：次要操作（SE 浅蓝底；其它主题浅灰兜底） */
@@ -57,7 +58,7 @@
 
 .secondary:hover:not(:disabled) {
     background: var(--sky-accent-soft, #dfeaff);
-    color: var(--sky-accent, #1c86ff);
+    color: var(--sky-accent-strong, #1c6fd6);
 }
 
 /* danger：危险操作（红，两主题一致） */

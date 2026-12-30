@@ -135,11 +135,18 @@ const PART_DEFS = [
             '--sky-accent',
             '--sky-accent-strong',
             '--sky-accent-soft',
-            '--sky-text-on-accent'
+            '--sky-accent-on-light',
+            '--sky-text-on-accent',
+            '--sky-text-on-accent-strong',
+            '--sky-project-title-bg',
+            '--sky-icon-color',
+            '--sky-content-text',
+            '--sky-content-text-strong',
+            '--sky-content-text-secondary'
         ],
         scope: 'namespace',
         selector: ':root',
-        note: 'SKYEditor 表面令牌 + 主色板：主题注册表 variables 注入的专属变量（明暗自动适配），供按钮模板 / 窗口外壳 / 面板等统一取色'
+        note: 'SKYEditor 表面令牌 + 主色板：由 lib/themes/guiHelpers.js 的 applyGuiColors 按当前 accent 实时派生（明暗自动适配），供按钮模板 / 窗口外壳 / 面板等统一取色'
     }
 ];
 

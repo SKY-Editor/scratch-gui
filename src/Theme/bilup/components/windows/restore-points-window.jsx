@@ -89,7 +89,7 @@ class RestorePointsWindow extends React.Component {
         try {
             if (typeof vm.loadProject === 'function') {
                 vm.loadProject(p.snapshot);
-                this.setState({msg: '已还原（工程已重新加载）'});
+                this.setState({msg: '已还原（项目已重新加载）'});
             } else {
                 this.setState({msg: '当前环境不支持 loadProject，还原失败'});
             }

@@ -84,4 +84,5 @@ export default {
   "remote-cooperation": () => import(/* webpackChunkName: "addon-entry-remote-cooperation" */ "../addons/remote-cooperation/_runtime_entry.js"),
   "merge-operators": () => import(/* webpackChunkName: "addon-entry-merge-operators" */ "../addons/merge-operators/_runtime_entry.js"),
   "bilup-sample": () => import(/* webpackChunkName: "addon-entry-bilup-sample" */ "../addons/bilup-sample/_runtime_entry.js"),
+  "tw-comment-markdown-editor": () => import(/* webpackChunkName: "addon-entry-tw-comment-markdown-editor" */ "../addons/tw-comment-markdown-editor/_runtime_entry.js"),
 };

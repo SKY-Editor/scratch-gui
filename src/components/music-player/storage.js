@@ -50,6 +50,8 @@ const serializeSource = source => {
     return {
         id: source.id,
         name: source.name,
+        // 歌单头图（用户自选的压缩后 dataURL，通常 20~80KB）；无则省略字段
+        cover: typeof source.cover === 'string' && source.cover ? source.cover : undefined,
         tracks: Array.isArray(source.tracks) ?
             source.tracks.map(serializeTrack).filter(t => t !== null) :
             []
@@ -260,6 +262,10 @@ const extractEmbeddedAudio = meta => {
 // 兜底瘦身：仍超出配额时丢掉体积大的内嵌封面/歌词，保证元数据（歌单与曲目清单）先落盘
 const stripHeavyFields = payload => Object.assign({}, payload, {
     customSources: (payload.customSources || []).map(source => Object.assign({}, source, {
+        // 歌单头图是用户显式设置的少量数据，优先保留；仅超过 200KB 才视作过重丢弃
+        cover: (typeof source.cover === 'string' && source.cover.length > 204800)
+            ? undefined
+            : source.cover,
         tracks: (source.tracks || []).map(track => {
             const next = Object.assign({}, track);
             if (typeof next.cover === 'string' && next.cover.length > 4096) next.cover = null;

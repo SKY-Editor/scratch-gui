@@ -1,0 +1,394 @@
+/*
+ * SKYEditor「运行」窗口内容
+ * 外壳由编辑器的 ThemedWindow / Win11Window 提供；这里只负责窗口内的紧凑排版。
+ * 设计口径：中性黑白灰、纯色底、发丝线、8pt 间距；不使用蓝色主题色或渐变。
+ */
+
+.window,
+.layer {
+    --run-bg: #fbfbfc;
+    --run-panel: #ffffff;
+    --run-footer: #f1f2f4;
+    --run-fg: #17191f;
+    --run-fg-soft: #4f555f;
+    --run-muted: #737984;
+    --run-line: #dcdfe4;
+    --run-line-strong: #b9bec7;
+    --run-hover: #e9ebef;
+    --run-primary: #1f2329;
+    --run-primary-hover: #08090b;
+    --run-primary-fg: #ffffff;
+    --run-danger: #b42318;
+    --run-danger-bg: rgba(180, 35, 24, 0.055);
+    --run-danger-line: rgba(180, 35, 24, 0.22);
+
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+
+:global(html[data-ui-dark='true']) .window,
+:global(html[data-ui-dark='true']) .layer {
+    --run-bg: #1d1f24;
+    --run-panel: #23262c;
+    --run-footer: #202329;
+    --run-fg: #f1f2f4;
+    --run-fg-soft: #c5c9d0;
+    --run-muted: #9aa1ab;
+    --run-line: #343841;
+    --run-line-strong: #505660;
+    --run-hover: #32363e;
+    --run-primary: #f0f1f3;
+    --run-primary-hover: #ffffff;
+    --run-primary-fg: #17191f;
+    --run-danger: #f08a80;
+    --run-danger-bg: rgba(240, 138, 128, 0.09);
+    --run-danger-line: rgba(240, 138, 128, 0.24);
+}
+
+.window,
+.window *,
+.layer,
+.layer * {
+    box-sizing: border-box;
+}
+
+.window {
+    background: var(--run-bg);
+    color: var(--run-fg);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 100%;
+    width: 100%;
+    -webkit-font-smoothing: antialiased;
+}
+
+.body {
+    background: var(--run-panel);
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    min-height: 0;
+    padding: 16px 18px 12px;
+}
+
+.intro {
+    align-items: center;
+    display: flex;
+    gap: 12px;
+    min-height: 40px;
+}
+
+.introIconTile {
+    align-items: center;
+    background: var(--run-footer);
+    border: 1px solid var(--run-line);
+    border-radius: 8px;
+    display: flex;
+    flex: none;
+    height: 36px;
+    justify-content: center;
+    width: 36px;
+}
+
+.introIcon {
+    display: block;
+    height: 22px;
+    opacity: 0.92;
+    width: 22px;
+}
+
+:global(html[data-ui-dark='true']) .introIcon {
+    filter: invert(0.86);
+}
+
+.description {
+    color: var(--run-fg);
+    flex: 1;
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin: 0;
+    min-width: 0;
+}
+
+.fieldRow {
+    align-items: center;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: 58px minmax(0, 1fr);
+}
+
+.fieldLabel {
+    color: var(--run-fg);
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.accessKey {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.inputWrap {
+    min-width: 0;
+    position: relative;
+}
+
+.input {
+    background: var(--run-panel);
+    border: 1px solid var(--run-line-strong);
+    border-radius: 5px;
+    color: var(--run-fg);
+    font-family: inherit;
+    font-size: 12.5px;
+    height: 30px;
+    line-height: 28px;
+    outline: none;
+    padding: 0 28px 0 9px;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+    width: 100%;
+}
+
+.input::placeholder {
+    color: var(--run-muted);
+    opacity: 0.82;
+}
+
+.input:hover {
+    border-color: var(--run-fg-soft);
+}
+
+.input:focus {
+    border-color: var(--run-fg-soft);
+    box-shadow: 0 0 0 2px rgba(31, 35, 41, 0.08);
+}
+
+:global(html[data-ui-dark='true']) .input:focus {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1);
+}
+
+.comboButton {
+    align-items: center;
+    background: transparent;
+    border: none;
+    border-radius: 0 4px 4px 0;
+    bottom: 1px;
+    color: var(--run-muted);
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    padding: 0;
+    position: absolute;
+    right: 1px;
+    top: 1px;
+    width: 26px;
+}
+
+.comboButton:hover {
+    background: var(--run-hover);
+    color: var(--run-fg);
+}
+
+.comboButton:focus-visible {
+    outline: 2px solid var(--run-fg-soft);
+    outline-offset: -2px;
+}
+
+.layer {
+    inset: 0;
+    pointer-events: none;
+    position: fixed;
+    z-index: 12050;
+}
+
+.suggestions {
+    animation: skyRunSuggestionsIn 120ms ease-out both;
+    background: var(--run-panel);
+    border: 1px solid var(--run-line-strong);
+    border-radius: 7px;
+    box-shadow:
+        0 16px 36px rgba(15, 23, 42, 0.18),
+        0 2px 8px rgba(15, 23, 42, 0.08);
+    color: var(--run-fg);
+    overflow: auto;
+    padding: 4px;
+    pointer-events: auto;
+    position: fixed;
+    z-index: 2;
+}
+
+:global(html[data-ui-dark='true']) .suggestions {
+    box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.52),
+        0 2px 8px rgba(0, 0, 0, 0.34);
+}
+
+.suggestion {
+    align-items: baseline;
+    background: transparent;
+    border: none;
+    border-radius: 4px;
+    color: var(--run-fg);
+    cursor: pointer;
+    display: flex;
+    font-family: inherit;
+    gap: 8px;
+    padding: 7px 8px;
+    text-align: left;
+    width: 100%;
+}
+
+.suggestion:hover,
+.suggestionActive {
+    background: var(--run-hover);
+}
+
+.suggestion:focus-visible {
+    outline: 2px solid var(--run-fg-soft);
+    outline-offset: -2px;
+}
+
+.suggestionAlias {
+    flex: none;
+    font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    min-width: 62px;
+}
+
+.suggestionLabel {
+    color: var(--run-fg-soft);
+    flex: none;
+    font-size: 11.5px;
+}
+
+.suggestionDescription {
+    color: var(--run-muted);
+    flex: 1;
+    font-size: 11px;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.suggestionEmpty {
+    color: var(--run-muted);
+    font-size: 11.5px;
+    padding: 9px 8px;
+}
+
+.hint {
+    color: var(--run-muted);
+    font-size: 10.5px;
+    line-height: 1.45;
+    margin-left: 66px;
+    min-height: 16px;
+}
+
+.error {
+    background: var(--run-danger-bg);
+    border: 1px solid var(--run-danger-line);
+    border-radius: 4px;
+    color: var(--run-danger);
+    font-size: 11.5px;
+    line-height: 1.45;
+    margin-left: 66px;
+    padding: 6px 8px;
+}
+
+.footer {
+    align-items: center;
+    background: var(--run-footer);
+    border-top: 1px solid var(--run-line);
+    display: flex;
+    flex: none;
+    gap: 6px;
+    justify-content: flex-end;
+    margin: auto -18px -12px;
+    min-height: 48px;
+    padding: 8px 14px;
+}
+
+.footerHint {
+    color: var(--run-muted);
+    font-size: 10px;
+    margin-right: auto;
+    white-space: nowrap;
+}
+
+.button {
+    background: var(--run-panel);
+    border: 1px solid var(--run-line-strong);
+    border-radius: 4px;
+    color: var(--run-fg);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    height: 28px;
+    min-width: 72px;
+    padding: 0 12px;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.button:hover {
+    background: var(--run-hover);
+}
+
+.button:focus-visible {
+    outline: 2px solid var(--run-fg-soft);
+    outline-offset: 1px;
+}
+
+.primaryButton {
+    background: var(--run-primary);
+    border-color: var(--run-primary);
+    color: var(--run-primary-fg);
+}
+
+.primaryButton:hover {
+    background: var(--run-primary-hover);
+    border-color: var(--run-primary-hover);
+}
+
+@media (max-width: 560px) {
+    .fieldRow {
+        align-items: stretch;
+        gap: 6px;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .hint,
+    .error {
+        margin-left: 0;
+    }
+
+    .footerHint {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .suggestions {
+        animation: none;
+    }
+
+    .input,
+    .button {
+        transition: none;
+    }
+}
+
+@keyframes skyRunSuggestionsIn {
+    from {
+        opacity: 0;
+        transform: translateY(3px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

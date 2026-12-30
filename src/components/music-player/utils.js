@@ -6,6 +6,16 @@ export const SOURCE_FAVORITES = 'favorites';
 // 主页视图（非真实歌单来源，仅用于侧栏选中态与右侧视图切换）
 export const SOURCE_HOME = 'home';
 
+// 网络歌单来源 id 前缀：'net-<网易云歌单 id>'。
+// 仅表示「当前登录账号在网易云上的歌单」的会话期镜像：不写入 meta、不进 customSources，
+// 因此不可重命名 / 删除 / 改头图，曲目也不参与本地收藏去重之外的持久化。
+export const SOURCE_NET_PREFIX = 'net-';
+export const buildNetSourceId = playlistId => `${SOURCE_NET_PREFIX}${playlistId}`;
+export const isNetSourceId = id =>
+    typeof id === 'string' && id.indexOf(SOURCE_NET_PREFIX) === 0;
+export const netPlaylistIdOf = id =>
+    (isNetSourceId(id) ? id.slice(SOURCE_NET_PREFIX.length) : '');
+
 // 播放模式：manual=顺序播放（播完停止）、auto=列表循环、loop=单曲循环
 export const PLAY_MODE = {
     MANUAL: 'manual',

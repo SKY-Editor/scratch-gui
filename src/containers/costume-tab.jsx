@@ -6,24 +6,26 @@ import VM from 'scratch-vm';
 
 import AssetPanel from '../components/asset-panel/asset-panel.jsx';
 import PaintEditorWrapper from './paint-editor-wrapper.jsx';
+import Sky3dPaint from '../components/sky-3d/sky-3d-paint.jsx';
 import ConfirmDialog from '../Theme/sky-editor/components/confirm-dialog/confirm-dialog.jsx';
 import {connect} from 'react-redux';
 import {handleFileUpload, costumeUpload} from '../lib/file-uploader.js';
 import errorBoundaryHOC from '../lib/error-boundary-hoc.jsx';
+import {is3dTarget} from '../lib/sky-space.js';
+import {canAccept, reasonOf, PAYLOAD} from '../lib/space-gate';
+import notificationCenter from '../lib/sky-notification-center.js';
 import DragConstants from '../lib/drag-constants';
 import {emptyCostume} from '../lib/empty-assets';
 import sharedMessages from '../lib/shared-messages';
 import downloadBlob from '../lib/download-blob';
+// SKYEditor 主题下「声音」页已替换为音乐编辑器窗口：打开声音页统一走音乐窗口入口
+import {activateSoundsPage} from '../lib/sky-music-entry.js';
+import {openSkyMods} from '../lib/sky-mods.js';
 
 import {
     openCostumeLibrary,
     openBackdropLibrary
 } from '../reducers/modals';
-
-import {
-    activateTab,
-    SOUNDS_TAB_INDEX
-} from '../reducers/editor-tab';
 
 import {setRestore} from '../reducers/restore-deletion';
 import {showStandardAlert, closeAlertWithId} from '../reducers/alerts';
@@ -121,6 +123,30 @@ class CostumeTab extends React.Component {
                 checkedCostumes: new Set(),
                 confirmDeleteOpen: false
             };
+        }
+    }
+    componentDidMount () {
+        this.applyAssetFocusRequest(null);
+    }
+    componentDidUpdate (prevProps) {
+        this.applyAssetFocusRequest(prevProps.assetFocusRequest);
+    }
+    // 文件管理「编辑图片」会请求选中某个造型/背景。请求只在
+    // token 变化时执行；同一请求引发的 setState 不会再次触发选中逻辑。
+    applyAssetFocusRequest (previousRequest) {
+        const request = this.props.assetFocusRequest;
+        if (!request || !request.token) return;
+        if (previousRequest && previousRequest.token === request.token) return;
+        if (request.targetId && request.targetId !== this.props.editingTarget) return;
+        const target = this.props.vm && this.props.vm.editingTarget;
+        const costumes = (target && target.sprite && target.sprite.costumes) || [];
+        const index = request.assetIndex;
+        if (!Number.isInteger(index) || !costumes[index]) return;
+        if (target.currentCostume !== index && typeof target.setCostume === 'function') {
+            target.setCostume(index);
+        }
+        if (this.state.selectedCostumeIndex !== index) {
+            this.setState({selectedCostumeIndex: index});
         }
     }
     componentWillReceiveProps (nextProps) {
@@ -266,6 +292,22 @@ class CostumeTab extends React.Component {
     handleFileUploadClick () {
         this.fileInput.click();
     }
+    /**
+     * 空间闸门：造型只能进界面层角色。
+     * @param {string} payloadType 载荷类型
+     * @returns {boolean} 是否允许
+     */
+    canAcceptHere (payloadType) {
+        const target = this.props.vm.editingTarget;
+        const verdict = canAccept({
+            target: target,
+            runtime: this.props.vm.runtime,
+            payloadType: payloadType
+        });
+        if (verdict.ok) return true;
+        notificationCenter.show(reasonOf(verdict), 'warning', {duration: 6000});
+        return false;
+    }
     handleDrop (dropInfo) {
         if (dropInfo.dragType === DragConstants.COSTUME) {
             const sprite = this.props.vm.editingTarget.sprite;
@@ -274,6 +316,8 @@ class CostumeTab extends React.Component {
                 dropInfo.index, dropInfo.newIndex);
             this.setState({selectedCostumeIndex: sprite.costumes.indexOf(activeCostume)});
         } else if (dropInfo.dragType === DragConstants.BACKPACK_COSTUME) {
+            // 造型只属于界面层，3D 角色（内容层）没有造型
+            if (!this.canAcceptHere(PAYLOAD.COSTUME)) return;
             this.props.vm.addCostume(dropInfo.payload.body, {
                 name: dropInfo.payload.name
             });
@@ -298,11 +342,13 @@ class CostumeTab extends React.Component {
     }
     render () {
         const {
+            costumePaneStyle,
             dispatchUpdateRestore, // eslint-disable-line no-unused-vars
             intl,
             isRtl,
             onNewLibraryBackdropClick,
             onNewLibraryCostumeClick,
+            onOpenInFileManager,
             vm
         } = this.props;
 
@@ -312,6 +358,29 @@ class CostumeTab extends React.Component {
 
         const isStage = vm.editingTarget.isStage;
         const target = vm.editingTarget.sprite;
+
+        // 造型页按角色空间分派，不再按"项目是不是 3D"一刀切：
+        //   3D 角色 → 3D 画室（建模 + 模型导入 + 材质灯光）
+        //   2D 角色 / 舞台 → 原来的 2D 造型、背景编辑
+        // 纯 3D 项目里所有角色都被判为 content，行为与改动前一致。
+        if (!isStage && is3dTarget(vm.editingTarget, vm.runtime)) {
+            return (
+                <div
+                    style={{
+                        display: 'flex',
+                        flex: '1 1 auto',
+                        minHeight: 0,
+                        minWidth: 0,
+                        width: '100%'
+                    }}
+                >
+                    <Sky3dPaint
+                        focusRequest={this.props.sky3dFocusRequest}
+                        vm={vm}
+                    />
+                </div>
+            );
+        }
 
         const addLibraryMessage = isStage ? messages.addLibraryBackdropMsg : messages.addLibraryCostumeMsg;
         const addFileMessage = isStage ? messages.addFileBackdropMsg : messages.addFileCostumeMsg;
@@ -373,6 +442,10 @@ class CostumeTab extends React.Component {
                 onDuplicateClick={this.handleDuplicateCostume}
                 onExportClick={this.handleExportCostume}
                 onItemClick={this.handleSelectCostume}
+                onOpenInFileManager={onOpenInFileManager ?
+                    index => onOpenInFileManager('costume', index) :
+                    null}
+                variant={costumePaneStyle === 'se' ? 'se' : null}
             >
                 {target.costumes ?
                     <PaintEditorWrapper
@@ -395,6 +468,20 @@ class CostumeTab extends React.Component {
 }
 
 CostumeTab.propTypes = {
+    assetFocusRequest: PropTypes.shape({
+        targetId: PropTypes.string,
+        assetType: PropTypes.string,
+        assetIndex: PropTypes.number,
+        token: PropTypes.number
+    }),
+    sky3dFocusRequest: PropTypes.shape({
+        targetId: PropTypes.string,
+        assetType: PropTypes.string,
+        modelIndex: PropTypes.number,
+        textureIndex: PropTypes.number,
+        token: PropTypes.number
+    }),
+    costumePaneStyle: PropTypes.string,
     dispatchUpdateRestore: PropTypes.func,
     editingTarget: PropTypes.string,
     intl: intlShape,
@@ -403,6 +490,7 @@ CostumeTab.propTypes = {
     onCloseImporting: PropTypes.func.isRequired,
     onNewLibraryBackdropClick: PropTypes.func.isRequired,
     onNewLibraryCostumeClick: PropTypes.func.isRequired,
+    onOpenInFileManager: PropTypes.func,
     onShowImporting: PropTypes.func.isRequired,
     sprites: PropTypes.shape({
         id: PropTypes.shape({
@@ -428,11 +516,12 @@ const mapStateToProps = state => ({
     sprites: state.scratchGui.targets.sprites,
     stage: state.scratchGui.targets.stage,
     dragging: state.scratchGui.assetDrag.dragging,
+    costumePaneStyle: state.scratchGui.costumePaneStyle,
     uiTheme: state.scratchGui.uiTheme
 });
 
 const mapDispatchToProps = dispatch => ({
-    onActivateSoundsTab: () => dispatch(activateTab(SOUNDS_TAB_INDEX)),
+    onActivateSoundsTab: () => activateSoundsPage(dispatch),
     onNewLibraryBackdropClick: e => {
         e.preventDefault();
         dispatch(openBackdropLibrary());
@@ -448,9 +537,35 @@ const mapDispatchToProps = dispatch => ({
     onShowImporting: () => dispatch(showStandardAlert('importingAsset'))
 });
 
+const mergeProps = (stateProps, dispatchProps, ownProps) => {
+    const isSkyEditor = stateProps.uiTheme === 'sky-editor';
+    return {
+        ...ownProps,
+        ...stateProps,
+        ...dispatchProps,
+        onNewLibraryBackdropClick: e => {
+            if (e && e.preventDefault) e.preventDefault();
+            if (isSkyEditor) {
+                openSkyMods({tab: 'assets', assetType: 'backdrops'});
+                return;
+            }
+            dispatchProps.onNewLibraryBackdropClick(e);
+        },
+        onNewLibraryCostumeClick: e => {
+            if (e && e.preventDefault) e.preventDefault();
+            if (isSkyEditor) {
+                openSkyMods({tab: 'assets', assetType: 'costumes'});
+                return;
+            }
+            dispatchProps.onNewLibraryCostumeClick(e);
+        }
+    };
+};
+
 export default errorBoundaryHOC('Costume Tab')(
     injectIntl(connect(
         mapStateToProps,
-        mapDispatchToProps
+        mapDispatchToProps,
+        mergeProps
     )(CostumeTab))
 );

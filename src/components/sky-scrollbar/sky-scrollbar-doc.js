@@ -15,11 +15,18 @@
  *      保证任何环境下内容宽度零变化。
  */
 
-const TRACK_W = 10; // 轨道宽，与全局皮肤 --sky-scrollbar-track-width 一致
-const INSET_RIGHT = 6; // 轨道距视口右边缘
-const PAD_Y = 6; // 轨道上下留白
-const MIN_THUMB = 32; // thumb 最小长度
-const LIGHT_LUM = 0.62; // 背景亮度高于此值用浅色 tone
+/* 默认几何：可在 initSkyDocScrollbar(options) 里逐项覆盖，调用方传什么就是什么 */
+const DEFAULTS = {
+    trackWidth: 10, // 轨道宽，与全局皮肤 --sky-scrollbar-track-width 一致
+    insetRight: 6, // 轨道距视口右边缘
+    padY: 6, // 轨道上下留白
+    minThumb: 32, // thumb 最小长度
+    fadeDuration: 180, // 淡入淡出时长
+    // 显示模式：always = 页面可滚动就常显；hover = 滚动中或指针停在条上才显示
+    mode: 'hover',
+    hoverHold: 900, // hover 模式下停止滚动后保持显示的时长（毫秒）
+    lightLum: 0.62 // 背景亮度高于此值用浅色 tone
+};
 
 const STATE = {
     started: false,
@@ -29,7 +36,10 @@ const STATE = {
     timer: 0,
     ro: null,
     travel: 0,
-    maxScroll: 0
+    maxScroll: 0,
+    hovering: false,
+    lastScrollAt: 0,
+    cfg: Object.assign({}, DEFAULTS)
 };
 
 function parseRgba(value) {
@@ -49,7 +59,7 @@ function resolveTone() {
         const c = parseRgba(getComputedStyle(el).backgroundColor);
         if (!c || c.a <= 0.05) continue;
         const lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
-        return lum > LIGHT_LUM ? 'light' : '';
+        return lum > STATE.cfg.lightLum ? 'light' : '';
     }
     return '';
 }
@@ -72,15 +82,18 @@ function setHidden() {
 
 function paint() {
     STATE.paintRaf = 0;
+    // 窗口缩放拖拽中勿读 scrollHeight/getComputedStyle：会强制同步整窗样式重算。
+    if (typeof window !== 'undefined' && window.__skyWindowResizing) return;
     const track = STATE.track;
     const thumb = STATE.thumb;
     if (!track || !thumb) return;
 
     const vh = window.innerHeight;
-    const trackH = vh - PAD_Y * 2;
-    track.style.top = PAD_Y + 'px';
+    const cfg = STATE.cfg;
+    const trackH = vh - cfg.padY * 2;
+    track.style.top = cfg.padY + 'px';
     track.style.height = trackH + 'px';
-    track.style.right = INSET_RIGHT + 'px';
+    track.style.right = cfg.insetRight + 'px';
 
     const maxScroll = maxScrollOf();
     if (maxScroll <= 1 || trackH <= 0) {
@@ -92,7 +105,7 @@ function paint() {
     const sh = maxScroll + vh;
     const ratio = vh / sh;
     let thumbH = Math.round(trackH * ratio);
-    if (thumbH < MIN_THUMB) thumbH = MIN_THUMB;
+    if (thumbH < cfg.minThumb) thumbH = cfg.minThumb;
     if (thumbH > trackH) thumbH = trackH;
 
     const travel = Math.max(0, trackH - thumbH);
@@ -109,12 +122,22 @@ function paint() {
     thumb.style.top = '0px';
     thumb.style.height = thumbH + 'px';
     thumb.style.transform = `translate(-50%, ${y}px)`;
-    track.setAttribute('data-visible', '1');
+    // 显示状态：always 常显；hover 只在一段时间内滚动过、或指针停在条上时显示
+    const recentlyScrolled = (Date.now() - STATE.lastScrollAt) < cfg.hoverHold;
+    const visible = cfg.mode === 'always' || STATE.hovering || recentlyScrolled;
+    track.setAttribute('data-visible', visible ? '1' : '0');
 }
 
 function markDirty() {
+    if (typeof window !== 'undefined' && window.__skyWindowResizing) return;
     if (STATE.paintRaf) return;
     STATE.paintRaf = window.requestAnimationFrame(paint);
+}
+
+function handleWindowResizeEnd() {
+    window.clearTimeout(STATE.resizeEndTimer);
+    // 等最后一帧窗口尺寸提交、浏览器在普通渲染帧里清掉脏样式后再量，避免松手瞬间卡一下
+    STATE.resizeEndTimer = window.setTimeout(markDirty, 60);
 }
 
 function onThumbDown(e) {
@@ -171,10 +194,16 @@ function start() {
     }
     STATE.started = true;
 
+    const cfg = STATE.cfg;
     const track = document.createElement('div');
     track.setAttribute('data-sky-sb', 'track');
     track.setAttribute('data-sky-doc-track', '1');
     track.setAttribute('data-visible', '0');
+    // 几何与动画时长下发为 CSS 变量：global.css 只读变量，不写死数值
+    track.style.setProperty('--sky-scrollbar-track-width', `${cfg.trackWidth}px`);
+    track.style.setProperty('--sky-scrollbar-inset-x', `${cfg.insetRight}px`);
+    track.style.setProperty('--sky-scrollbar-inset-y', `${cfg.padY}px`);
+    track.style.setProperty('--sky-scrollbar-fade', `${cfg.fadeDuration}ms`);
 
     const thumb = document.createElement('div');
     thumb.setAttribute('data-sky-sb', 'thumb');
@@ -193,6 +222,20 @@ function start() {
 
     window.addEventListener('scroll', markDirty, {passive: true});
     window.addEventListener('resize', markDirty, {passive: true});
+    window.addEventListener('sky-window-resize-end', handleWindowResizeEnd);
+    // hover 模式的时间基准：任何滚动都刷新"最近滚动"时间
+    window.addEventListener('scroll', () => {
+        STATE.lastScrollAt = Date.now();
+    }, {passive: true});
+    // 指针停在条上时保持显示（否则 hover 模式无法按住拖动）
+    track.addEventListener('pointerenter', () => {
+        STATE.hovering = true;
+        markDirty();
+    });
+    track.addEventListener('pointerleave', () => {
+        STATE.hovering = false;
+        markDirty();
+    });
 
     if (typeof ResizeObserver === 'function') {
         STATE.ro = new ResizeObserver(markDirty);
@@ -211,6 +254,11 @@ function stop() {
 
     window.removeEventListener('scroll', markDirty);
     window.removeEventListener('resize', markDirty);
+    window.removeEventListener('sky-window-resize-end', handleWindowResizeEnd);
+    if (STATE.resizeEndTimer) {
+        window.clearTimeout(STATE.resizeEndTimer);
+        STATE.resizeEndTimer = 0;
+    }
     if (STATE.ro) {
         STATE.ro.disconnect();
         STATE.ro = null;
@@ -236,9 +284,12 @@ function stop() {
 
 /**
  * 启动整页滚动条接管。
+ * @param {object} [options] 几何与动画覆盖项（trackWidth / insetRight / padY /
+ *                           minThumb / fadeDuration / lightLum），不传则用 DEFAULTS
  * @returns {function} dispose：卸载自绘条与全部监听
  */
-function initSkyDocScrollbar() {
+function initSkyDocScrollbar(options) {
+    STATE.cfg = Object.assign({}, DEFAULTS, options || {});
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', start, {once: true});
     } else {

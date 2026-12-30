@@ -404,5 +404,20 @@
     "hide-stage/@name": "Speelveld en spritevenster verbergen",
     "editor-stepping/@description": "Voegt een gekleurde markering toe aan de blokken die op dit moment worden uitgevoerd in een project.",
     "editor-stepping/@name": "Rand om uitvoerende blokken",
-    "editor-stepping/@settings-name-highlight-color": "Markeringskleur"
+    "editor-stepping/@settings-name-highlight-color": "Markeringskleur",
+    "debugger/@name": "Foutopsporing",
+    "hide-delete-button/@settings-name-sprites": "Sprites",
+    "load-extensions/@settings-name-pen": "Pen",
+    "tw-disable-cloud-variables/@description": "Schakelt cloudvariabelen standaard uit. Je kunt ze weer inschakelen via het menu 'Bewerken > Cloudvariabelen inschakelen'.",
+    "tw-disable-cloud-variables/@name": "Cloudvariabelen uitschakelen",
+    "tw-disable-compiler/@description": "Schakelt de compiler in de scripteditor standaard uit. Je kunt hem weer inschakelen via de knop 'Geavanceerd' in de menubalk.",
+    "tw-disable-compiler/@name": "Compiler in de editor uitschakelen",
+    "tw-disable-vibration/@description": "Voorkomt dat trillen en de gamepad-extensie het apparaat laten trillen.",
+    "tw-disable-vibration/@name": "Trillen uitschakelen",
+    "tw-remove-backpack/@description": "Verwijdert de rugzakfunctie uit de editor.",
+    "tw-remove-backpack/@name": "Rugzak verbergen",
+    "tw-remove-feedback/@description": "Verwijdert de feedbackknop uit de menubalk.",
+    "tw-remove-feedback/@name": "Feedbackknop verwijderen",
+    "tw-straighten-comments/@description": "Zorgt ervoor dat blokopmerkingen altijd met een rechte horizontale lijn aan hun blok worden gekoppeld in plaats van een schuine lijn.",
+    "tw-straighten-comments/@name": "Blokopmerkingen recht houden"
 }

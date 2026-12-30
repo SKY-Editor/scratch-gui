@@ -49,10 +49,12 @@ const mapStateToProps = state => {
     let asset;
     if (currentTargetId) {
         if (targets.stage.id === currentTargetId) {
-            asset = targets.stage.costume.asset;
+            asset = targets.stage.costume && targets.stage.costume.asset;
         } else if (Object.prototype.hasOwnProperty.call(targets.sprites, currentTargetId)) {
             const currentSprite = targets.sprites[currentTargetId];
-            asset = currentSprite.costume.asset;
+            // SKY: 3D 角色可以没有任何 2D 造型，不能直接读 costume.asset
+            // （曾经在这里崩过：Cannot read properties of undefined (reading 'asset')）
+            asset = currentSprite.costume && currentSprite.costume.asset;
         }
     }
 

@@ -2,53 +2,42 @@ import { onPauseChanged, isPaused } from "./module.js";
 import { translateKey, registerLanguageRefresh } from "./module.js";
 import "../../libraries/thirdparty/cs/chart.min.js";
 
-// SKYEditor：性能页从"两卡流式"升级成可个性化仪表盘 ——
-//   · 指标扩到 5 张卡（帧率 / 克隆体 / CPU / GPU / 网络延迟）；
-//   · 每张卡可右键：进入编辑、前移一格、右移一格、移到最前、移到最后、切大中小；
-//   · 编辑模式下卡片可自由拖动、右下角可拖拽改尺寸（hover 出现蓝色倒角提示）；
-//   · 布局（顺序 / 尺寸 / 自由坐标）持久化到 localStorage，重开窗口仍在。
-// 布局用"半格网格 + 自由坐标"混合：未拖动过的卡片按顺序自动排进网格，
-// 拖动过的卡片（free）保留自己的像素坐标，网格排布会绕开它。
+// SKYEditor：性能页是固定网格仪表盘 ——
+//   · 指标共 5 张卡（帧率 / 克隆体 / CPU / GPU / 网络延迟）；
+//   · 整页按 8 列固定网格排版，卡片默认中号，可切小 / 中 / 大三档；
+//   · 编辑模式下拖动卡片，卡片按格点平滑移动，松手后按顺序自动重排，不存在自由像素坐标；
+//   · 卡片右键与页面空白处右键都能进入 / 完成编辑、重置布局；
+//   · 布局（顺序 / 尺寸）持久化到 localStorage，重开窗口仍在。
+//
+// 网格尺寸：一行 8 格，统一按「横 × 竖」描述
+//   小 = 横2 × 竖1、中 = 横4 × 竖2、大 = 横8 × 竖3
+//   小号宽高都是中号的一半，面积是中号的 1/4；
+//   大号宽度是中号的 2 倍、高度是中号的 1.5 倍，并占满一行。
 
 const GAP = 12;
-// 中号卡基准尺寸（对齐改造前的 grid 观感：宽 272~320、高 178）
-const BASE_CARD_WIDTH = 300;
+// 固定网格列数
+const GRID_COLUMNS = 8;
+// 中号卡高度；每格高度由它反推，保证中号始终是 2 行
 const BASE_CARD_HEIGHT = 178;
-// v2：尺寸口径改为「中/大 同宽、大 = 中两倍高」，旧版存下的自由尺寸可能不符合新口径，
-// 换 key 让老布局自动作废一次，用户看到的就是标准三档。
-const STORAGE_KEY = "sky:debugger-performance-layout:v2";
+const BASE_CELL_HEIGHT = (BASE_CARD_HEIGHT - GAP) / 2;
+// v3：固定网格重做。旧的自由坐标 / 自由缩放布局全部作废，避免旧像素位置挤乱新网格。
+const STORAGE_KEY = "sky:debugger-performance-layout:v3";
 const NUMBER_OF_POINTS = 20;
 const NETWORK_PROBE_MS = 4000;
 
-// 三档尺寸的网格跨度（单位：半列 / 半行）
-//   宽度只由 cols 决定：小 = 半列；中 / 大 = 整列 —— 所以「大」与「中」宽度完全一致；
-//   高度由 rows 决定：1 = 半张卡高、2 = 一张卡高、4 = 两张卡高。
-//   即：小 = 中号的四分之一，大 = 中号的两倍高、宽度不变。
+// 三档尺寸的网格跨度（横 × 竖，即列 × 行）
 const SIZE_SPANS = {
-  small: {cols: 1, rows: 1},
-  medium: {cols: 2, rows: 2},
-  large: {cols: 2, rows: 4},
+  small: {cols: 2, rows: 1},
+  medium: {cols: 4, rows: 2},
+  large: {cols: 8, rows: 3},
 };
 const SIZE_ORDER = ["small", "medium", "large"];
-
-// 档位 → 像素尺寸（唯一的尺寸口径，relayout / 手动缩放吸附 / class 判定都走这里，
-// 避免三处各算一套导致尺寸跑偏）
-const spanWidth = (span, cellW, colW) => (span.cols === 1 ? cellW : colW);
-const spanHeight = (span, cellH) => {
-  if (span.rows === 1) return cellH;
-  if (span.rows === 2) return BASE_CARD_HEIGHT;
-  return BASE_CARD_HEIGHT * 2;
-};
-
-// 判定某个实际尺寸属于哪一档（手动拖出来的自由尺寸也要落到视觉档位上）
-const rectSizeClass = (w, h) => {
-  if (w < BASE_CARD_WIDTH * 0.72) return "small";
-  if (h >= BASE_CARD_HEIGHT * 1.75) return "large";
-  return "medium";
-};
-
-const overlaps = (a, b) =>
-  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// 拖动激活距离：越小越跟手，但要留一点余量，避免点击时手抖被当成拖动。
+const DRAG_START_DISTANCE = 2;
+// 跨格触发阈值：0.5 表示越过半格才移动；0.62 表示越过约 38% 就提前吸附到下一格，
+// 手感更轻，同时仍然保持“按格点移动”。（改完这个值需要刷新调试器）
+const GRID_SNAP_BIAS = 0.62;
+const snapToGrid = (value, step) => Math.floor((value / step) + GRID_SNAP_BIAS);
 
 export default async function createPerformanceTab({ debug, addon, console }) {
   const vm = addon.tab.traps.vm;
@@ -244,15 +233,8 @@ export default async function createPerformanceTab({ debug, addon, console }) {
     });
     plot.appendChild(chartCanvas);
 
-    // 右下角缩放手柄：平时透明，编辑模式 hover 卡片浮现蓝色倒角。
-    const resizer = Object.assign(document.createElement("div"), {
-      className: "sa-perf-resize",
-    });
-    resizer.title = translateKey("debugger/performance-menu-resize-hint");
-
     element.appendChild(head);
     element.appendChild(plot);
-    element.appendChild(resizer);
     canvas.appendChild(element);
 
     const chart = new Chart(chartCanvas.getContext("2d"), {
@@ -293,17 +275,12 @@ export default async function createPerformanceTab({ debug, addon, console }) {
       plot,
       canvas: chartCanvas,
       chart,
-      resizer,
       titleKey,
       tooltipKey,
       tooltipVar,
-      // 布局状态
+      // 布局状态：只保留固定档位，坐标 / 尺寸全部由 8 列网格实时计算。
       size: "medium",
-      free: false,
-      x: 0,
-      y: 0,
-      w: BASE_CARD_WIDTH,
-      h: BASE_CARD_HEIGHT,
+      rect: null,
     };
     cards.push(card);
     cardByKey.set(key, card);
@@ -356,76 +333,92 @@ export default async function createPerformanceTab({ debug, addon, console }) {
     index: 4,
   });
 
-  // ---------------------------------------------------------------- 布局引擎
+  // 出厂顺序：重置布局时按这个顺序从左上角开始排。
+  const DEFAULT_ORDER = cards.map((card) => card.key);
+
+  // ---------------------------------------------------------------- 固定网格布局
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-  const findSlot = (placed, w, h, stepX, stepY, width) => {
-    for (let row = 0; row < 400; row++) {
-      const y = row * stepY;
-      for (let x = 0; x <= width - w + 0.5; x += stepX) {
-        const rect = {x, y, w, h};
-        if (!placed.some((other) => overlaps(other, rect))) return rect;
+  const cellKey = (col, row) => `${col},${row}`;
+
+  const canPlace = (occupied, col, row, cols, rows) => {
+    if (col < 0 || row < 0 || col + cols > GRID_COLUMNS) return false;
+    for (let r = row; r < row + rows; r++) {
+      for (let c = col; c < col + cols; c++) {
+        if (occupied.has(cellKey(c, r))) return false;
       }
     }
-    return {x: 0, y: 0, w, h};
+    return true;
+  };
+
+  const occupy = (occupied, col, row, cols, rows) => {
+    for (let r = row; r < row + rows; r++) {
+      for (let c = col; c < col + cols; c++) {
+        occupied.add(cellKey(c, r));
+      }
+    }
+  };
+
+  // 行优先找第一个能塞下这张卡的空位：排布永远是确定性的，不依赖像素/鼠标落点。
+  const findGridSlot = (occupied, cols, rows) => {
+    for (let row = 0; row < 400; row++) {
+      for (let col = 0; col <= GRID_COLUMNS - cols; col++) {
+        if (canPlace(occupied, col, row, cols, rows)) return {col, row};
+      }
+    }
+    return {col: 0, row: 0};
   };
 
   const applyRect = (card, rect) => {
     card.rect = rect;
     const style = card.element.style;
-    style.left = `${Math.round(rect.x)}px`;
-    style.top = `${Math.round(rect.y)}px`;
-    style.width = `${Math.round(rect.w)}px`;
-    style.height = `${Math.round(rect.h)}px`;
-    const sizeClass = rectSizeClass(rect.w, rect.h);
-    const small = sizeClass === "small";
-    card.element.classList.toggle("sa-perf-card-small", small);
-    card.element.classList.toggle("sa-perf-card-large", sizeClass === "large");
-    // 图表吃掉卡片剩余高度；小卡头部更紧凑，留白更少。
-    const chromeHeight = small ? 40 : 47;
+    style.left = `${rect.x}px`;
+    style.top = `${rect.y}px`;
+    style.width = `${rect.w}px`;
+    style.height = `${rect.h}px`;
+    card.element.classList.toggle("sa-perf-card-small", card.size === "small");
+    card.element.classList.toggle("sa-perf-card-large", card.size === "large");
+    // 图表吃掉卡片剩余高度；小卡改为只显示标题和数值，图表隐藏。
+    const chromeHeight = card.size === "small" ? 40 : 47;
     style.setProperty("--sa-perf-plot-h", `${Math.max(22, Math.round(rect.h - chromeHeight))}px`);
   };
 
-  // 当前画布度量（拖动吸附 / 缩放吸附都要用，relayout 时刷新）
-  let layoutMetrics = {width: 320, cols: 1, colW: 320, cellW: 154, cellH: 83, stepX: 166, stepY: 95};
+  // 当前网格度量（拖动吸附 / 尺寸换算都走这一套）
+  let layoutMetrics = {
+    width: 320,
+    cellW: 29,
+    cellH: BASE_CELL_HEIGHT,
+    stepX: 41,
+    stepY: 95,
+    bottomRows: 0,
+  };
 
   const relayout = () => {
     const width = canvas.clientWidth || 320;
-    const cols = Math.max(1, Math.floor((width + GAP) / (BASE_CARD_WIDTH + GAP)));
-    const colW = (width - GAP * (cols - 1)) / cols;
-    const cellW = (colW - GAP) / 2;
-    const cellH = (BASE_CARD_HEIGHT - GAP) / 2;
+    const cellW = Math.max(1, (width - GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS);
+    const cellH = BASE_CELL_HEIGHT;
     const stepX = cellW + GAP;
     const stepY = cellH + GAP;
-    layoutMetrics = {width, cols, colW, cellW, cellH, stepX, stepY};
+    const occupied = new Set();
+    let bottomRows = 0;
 
-    const placed = [];
-    let bottom = 0;
     for (const card of cards) {
-      let rect;
-      if (card.free) {
-        const w = clamp(card.w, 120, width);
-        const h = Math.max(86, card.h);
-        rect = {
-          x: clamp(card.x, 0, Math.max(0, width - w)),
-          y: Math.max(0, card.y),
-          w,
-          h,
-        };
-        card.w = rect.w;
-        card.x = rect.x;
-      } else {
-        const span = SIZE_SPANS[card.size] || SIZE_SPANS.medium;
-        // 宽度中/大一致（=整列），高度大卡严格等于中卡两倍
-        const w = spanWidth(span, cellW, colW);
-        const h = spanHeight(span, cellH);
-        rect = findSlot(placed, w, h, stepX, stepY, width);
-      }
-      placed.push(rect);
-      applyRect(card, rect);
-      bottom = Math.max(bottom, rect.y + rect.h);
+      const span = SIZE_SPANS[card.size] || SIZE_SPANS.medium;
+      const slot = findGridSlot(occupied, span.cols, span.rows);
+      occupy(occupied, slot.col, slot.row, span.cols, span.rows);
+
+      // 用格线反推像素边界，避免逐项四舍五入后右边/下边多出 1px。
+      const x = Math.round(slot.col * stepX);
+      const y = Math.round(slot.row * stepY);
+      const w = Math.round((slot.col + span.cols) * stepX - GAP) - x;
+      const h = Math.round((slot.row + span.rows) * stepY - GAP) - y;
+
+      applyRect(card, {x, y, w, h});
+      bottomRows = Math.max(bottomRows, slot.row + span.rows);
     }
-    canvas.style.height = `${Math.max(bottom, 140)}px`;
+
+    layoutMetrics = {width, cellW, cellH, stepX, stepY, bottomRows};
+    canvas.style.height = `${Math.max(Math.round(bottomRows * stepY - GAP), 140)}px`;
     requestAnimationFrame(() => {
       if (isVisible) cards.forEach((card) => card.chart.resize());
     });
@@ -439,16 +432,9 @@ export default async function createPerformanceTab({ debug, addon, console }) {
   // ------------------------------------------------------------ 布局持久化
   const saveLayout = () => {
     try {
-      const state = {order: cards.map((card) => card.key), cards: {}};
+      const state = {order: cards.map((card) => card.key), sizes: {}};
       for (const card of cards) {
-        state.cards[card.key] = {
-          size: card.size,
-          free: card.free,
-          x: card.x,
-          y: card.y,
-          w: card.w,
-          h: card.h,
-        };
+        state.sizes[card.key] = card.size;
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
@@ -469,16 +455,10 @@ export default async function createPerformanceTab({ debug, addon, console }) {
       saved.order.forEach((key, index) => rank.set(key, index));
       cards.sort((a, b) => (rank.has(a.key) ? rank.get(a.key) : 999) - (rank.has(b.key) ? rank.get(b.key) : 999));
     }
-    if (saved.cards && typeof saved.cards === "object") {
+    if (saved.sizes && typeof saved.sizes === "object") {
       for (const card of cards) {
-        const state = saved.cards[card.key];
-        if (!state) continue;
-        if (SIZE_ORDER.includes(state.size)) card.size = state.size;
-        if (typeof state.free === "boolean") card.free = state.free;
-        if (Number.isFinite(state.x)) card.x = state.x;
-        if (Number.isFinite(state.y)) card.y = state.y;
-        if (Number.isFinite(state.w)) card.w = state.w;
-        if (Number.isFinite(state.h)) card.h = state.h;
+        const size = saved.sizes[card.key];
+        if (SIZE_SPANS[size]) card.size = size;
       }
     }
   };
@@ -571,29 +551,24 @@ export default async function createPerformanceTab({ debug, addon, console }) {
   };
 
   const setCardSize = (card, size) => {
-    if (!SIZE_SPANS[size]) return;
+    if (!SIZE_SPANS[size] || card.size === size) return;
     card.size = size;
-    // 切档位回到自动网格：档位本身就是网格语义，保留自由坐标会和用户预期打架。
-    card.free = false;
     relayout();
     saveLayout();
   };
 
-  // 一键回到出厂布局：全部中号、自动网格排布（拖乱了不用手动一个个调）
+  // 一键回到出厂布局：默认顺序 + 全部中号，按 8 列网格自动排布。
   const resetLayout = () => {
+    const rank = new Map(DEFAULT_ORDER.map((key, index) => [key, index]));
+    cards.sort((a, b) => (rank.has(a.key) ? rank.get(a.key) : 999) - (rank.has(b.key) ? rank.get(b.key) : 999));
     for (const card of cards) {
       card.size = "medium";
-      card.free = false;
-      card.x = 0;
-      card.y = 0;
-      card.w = 0;
-      card.h = 0;
     }
     relayout();
     saveLayout();
   };
 
-  const buildMenu = (card) => {
+  const buildCardMenu = (card) => {
     menu.textContent = "";
     const index = cards.indexOf(card);
 
@@ -628,10 +603,26 @@ export default async function createPerformanceTab({ debug, addon, console }) {
     for (const size of SIZE_ORDER) {
       menuItem({
         label: translateKey(`debugger/performance-size-${size}`),
-        checked: !card.free && card.size === size,
+        checked: card.size === size,
         onSelect: () => setCardSize(card, size),
       });
     }
+    menuDivider();
+    menuItem({
+      label: translateKey("debugger/performance-menu-reset-layout"),
+      hint: "R",
+      onSelect: resetLayout,
+    });
+  };
+
+  // 空白处右键：不针对某张卡，只提供进入 / 完成编辑与重置布局。
+  const buildCanvasMenu = () => {
+    menu.textContent = "";
+    menuItem({
+      label: translateKey(editing ? "debugger/performance-menu-exit-edit" : "debugger/performance-menu-edit"),
+      hint: "E",
+      onSelect: () => setEditing(!editing),
+    });
     menuDivider();
     menuItem({
       label: translateKey("debugger/performance-menu-reset-layout"),
@@ -644,8 +635,12 @@ export default async function createPerformanceTab({ debug, addon, console }) {
     if (!content.isConnected) return;
     if (menuCard && menuCard !== card) menuCard.element.classList.remove("sa-perf-card-menu-open");
     menuCard = card;
-    card.element.classList.add("sa-perf-card-menu-open");
-    buildMenu(card);
+    if (card) {
+      card.element.classList.add("sa-perf-card-menu-open");
+      buildCardMenu(card);
+    } else {
+      buildCanvasMenu();
+    }
     menu.classList.add("sa-perf-menu-open");
     menuOpen = true;
     // 先显示再量尺寸，保证贴边翻转时不会闪一下
@@ -681,9 +676,13 @@ export default async function createPerformanceTab({ debug, addon, console }) {
   let editing = false;
 
   const setEditing = (value) => {
+    if (editing === value) return;
     editing = value;
     content.classList.toggle("sa-perf-editing", editing);
-    if (!editing) saveLayout();
+    if (!editing) {
+      closeMenu();
+      saveLayout();
+    }
   };
 
   // ---------------------------------------------------------- 键盘操作
@@ -716,7 +715,7 @@ export default async function createPerformanceTab({ debug, addon, console }) {
         return;
       }
 
-      // E：进入/退出自由编辑；R：把所有卡片恢复成默认中号布局
+      // E：进入 / 退出固定网格布局编辑；R：把所有卡片恢复成默认中号布局
       if (event.key === "e" || event.key === "E") {
         event.preventDefault();
         closeMenu();
@@ -740,7 +739,7 @@ export default async function createPerformanceTab({ debug, addon, console }) {
     return {x: clientX - rect.left, y: clientY - rect.top};
   };
 
-  // 拖动/缩放时指针贴近内容区上下边缘，就让内容区自己滚（长列表里把卡片
+  // 拖动时指针贴近内容区上下边缘，就让内容区自己滚（长列表里把卡片
   // 挪到视口外不必反复松手）。只在指针进入边缘带时滚，避免一直滚过头。
   const edgeScroll = clientY => {
     let node = content.parentElement;
@@ -765,24 +764,96 @@ export default async function createPerformanceTab({ debug, addon, console }) {
   };
 
   const beginDrag = (card, event) => {
-    if (!editing || event.button !== 0) return;
+    if (!editing || event.button !== 0 || !card.rect) return;
     event.preventDefault();
     event.stopPropagation();
+    closeMenu();
+
     const startPoint = toCanvasPoint(event.clientX, event.clientY);
-    const originX = card.rect.x;
-    const originY = card.rect.y;
-    const maxX = Math.max(0, (canvas.clientWidth || 320) - card.rect.w);
+    const span = SIZE_SPANS[card.size] || SIZE_SPANS.medium;
+    const grabX = startPoint.x - card.rect.x;
+    const grabY = startPoint.y - card.rect.y;
+    const originOrder = cards.slice();
     let cancelled = false;
+    let finished = false;
+    let moved = false;
+    let lastCol = null;
+    let lastRow = null;
+    let dropIndex = cards.indexOf(card);
+    let dropTarget = null;
+
     card.element.classList.add("sa-perf-card-dragging");
     card.element.setPointerCapture(event.pointerId);
 
-    const onMove = moveEvent => {
+    const clearDropTarget = () => {
+      if (dropTarget && dropTarget.element) {
+        dropTarget.element.classList.remove("sa-perf-card-drop-target");
+      }
+      dropTarget = null;
+    };
+
+    // dropTarget 存的是卡片数据对象，不是 DOM；统一走这里加/去 class，
+    // 避免再次把数据对象当成元素调用 classList（曾导致拖动时崩溃）。
+    const setDropTarget = (next) => {
+      if (next === dropTarget) return;
+      clearDropTarget();
+      if (!next || !next.element) return;
+      dropTarget = next;
+      dropTarget.element.classList.add("sa-perf-card-drop-target");
+    };
+
+    // 拖到哪张卡附近就在它前面/后面插入；只记录目标，不实时挪动其它卡，
+    // 避免卡片在指针下反复换位。松手后统一按固定网格重排。
+    const updateDropTarget = (point) => {
+      const others = cards.filter((other) => other !== card);
+      if (others.length === 0) {
+        dropIndex = 0;
+        clearDropTarget();
+        return;
+      }
+      let best = others[0];
+      let bestDistance = Infinity;
+      let after = false;
+      for (const other of others) {
+        const rect = other.rect;
+        const centerX = rect.x + rect.w / 2;
+        const centerY = rect.y + rect.h / 2;
+        const dx = point.x - centerX;
+        const dy = point.y - centerY;
+        const distance = dx * dx + dy * dy;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = other;
+          after = point.y > centerY || (Math.abs(point.y - centerY) <= rect.h / 2 && point.x > centerX);
+        }
+      }
+      dropIndex = others.indexOf(best) + (after ? 1 : 0);
+      setDropTarget(best);
+    };
+
+    const onMove = (moveEvent) => {
       edgeScroll(moveEvent.clientY);
       const point = toCanvasPoint(moveEvent.clientX, moveEvent.clientY);
-      const x = clamp(originX + point.x - startPoint.x, 0, maxX);
-      const y = Math.max(0, originY + point.y - startPoint.y);
-      card.element.style.left = `${Math.round(x)}px`;
-      card.element.style.top = `${Math.round(y)}px`;
+      if (!moved && Math.abs(point.x - startPoint.x) + Math.abs(point.y - startPoint.y) > DRAG_START_DISTANCE) {
+        moved = true;
+      }
+      if (!moved) return;
+
+      // 卡片只在格点上切换：指针在格子内部移动时卡片不动，跨格后才平滑滑到下一格。
+      const maxRow = Math.max(0, layoutMetrics.bottomRows - span.rows);
+      const col = clamp(
+        snapToGrid(point.x - grabX, layoutMetrics.stepX),
+        0,
+        GRID_COLUMNS - span.cols
+      );
+      const row = clamp(snapToGrid(point.y - grabY, layoutMetrics.stepY), 0, maxRow);
+      if (col !== lastCol || row !== lastRow) {
+        lastCol = col;
+        lastRow = row;
+        card.element.style.left = `${Math.round(col * layoutMetrics.stepX)}px`;
+        card.element.style.top = `${Math.round(row * layoutMetrics.stepY)}px`;
+      }
+      updateDropTarget(point);
     };
 
     const cleanup = () => {
@@ -791,41 +862,47 @@ export default async function createPerformanceTab({ debug, addon, console }) {
       card.element.removeEventListener("pointercancel", onUp);
       window.removeEventListener("keydown", onKeyDown, true);
       card.element.classList.remove("sa-perf-card-dragging");
+      clearDropTarget();
     };
 
-    const onUp = upEvent => {
+    const onUp = (upEvent) => {
+      if (finished) return;
+      finished = true;
       if (card.element.hasPointerCapture(upEvent.pointerId)) {
         card.element.releasePointerCapture(upEvent.pointerId);
       }
       cleanup();
-      // Esc 取消：回到拖动前的位置，不写入布局
+      // Esc 取消：恢复拖动前的顺序
       if (cancelled) {
+        cards.length = 0;
+        cards.push(...originOrder);
         relayout();
         return;
       }
-      // 只是点了一下（没有实际位移）就不要把卡片改成自由布局，双击切档也依赖这一点
       const endPoint = toCanvasPoint(upEvent.clientX, upEvent.clientY);
-      const moved = Math.abs(endPoint.x - startPoint.x) + Math.abs(endPoint.y - startPoint.y) > 3;
-      if (!moved) {
+      const actuallyMoved = Math.abs(endPoint.x - startPoint.x) + Math.abs(endPoint.y - startPoint.y) > DRAG_START_DISTANCE;
+      if (!actuallyMoved) {
+        // 只是点了一下：回到原来的格子（双击切档也依赖这一点）
         relayout();
         return;
       }
-      // 松手吸附到半格网格（与小/中/大三档同一套格子），位置更齐整、也更贴近档位节奏
-      const toStep = (value, step) => Math.round(value / step) * step;
-      card.free = true;
-      card.x = clamp(toStep(parseFloat(card.element.style.left) || 0, layoutMetrics.stepX), 0, maxX);
-      card.y = Math.max(0, toStep(parseFloat(card.element.style.top) || 0, layoutMetrics.stepY));
+      const from = cards.indexOf(card);
+      cards.splice(from, 1);
+      cards.splice(clamp(dropIndex, 0, cards.length), 0, card);
       relayout();
       saveLayout();
     };
 
     // Esc 中止本次拖动（捕获阶段拦下，避免顺带把调试器窗口也关掉）
-    const onKeyDown = keyEvent => {
-      if (keyEvent.key !== "Escape" || cancelled) return;
+    const onKeyDown = (keyEvent) => {
+      if (keyEvent.key !== "Escape" || cancelled || finished) return;
       keyEvent.preventDefault();
       keyEvent.stopPropagation();
       cancelled = true;
+      finished = true;
       cleanup();
+      cards.length = 0;
+      cards.push(...originOrder);
       relayout();
     };
 
@@ -835,93 +912,7 @@ export default async function createPerformanceTab({ debug, addon, console }) {
     window.addEventListener("keydown", onKeyDown, true);
   };
 
-  const beginResize = (card, event) => {
-    if (!editing || event.button !== 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const startPoint = toCanvasPoint(event.clientX, event.clientY);
-    const originW = card.rect.w;
-    const originH = card.rect.h;
-    const maxW = canvas.clientWidth || 320;
-    let cancelled = false;
-    card.element.classList.add("sa-perf-card-resizing", "sa-perf-card-dragging");
-    card.resizer.setPointerCapture(event.pointerId);
-
-    let frame = 0;
-    const onMove = moveEvent => {
-      edgeScroll(moveEvent.clientY);
-      const point = toCanvasPoint(moveEvent.clientX, moveEvent.clientY);
-      const w = clamp(originW + point.x - startPoint.x, 132, Math.max(132, maxW - card.rect.x));
-      const h = Math.max(86, originH + point.y - startPoint.y);
-      card.element.style.width = `${Math.round(w)}px`;
-      card.element.style.height = `${Math.round(h)}px`;
-      card.element.style.setProperty("--sa-perf-plot-h", `${Math.max(22, Math.round(h - (w < BASE_CARD_WIDTH * 0.72 ? 40 : 47)))}px`);
-      const sizeClass = rectSizeClass(w, h);
-      card.element.classList.toggle("sa-perf-card-small", sizeClass === "small");
-      card.element.classList.toggle("sa-perf-card-large", sizeClass === "large");
-      if (!frame) {
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          card.chart.resize();
-        });
-      }
-    };
-
-    const cleanup = () => {
-      card.resizer.removeEventListener("pointermove", onMove);
-      card.resizer.removeEventListener("pointerup", onUp);
-      card.resizer.removeEventListener("pointercancel", onUp);
-      window.removeEventListener("keydown", onKeyDown, true);
-      card.element.classList.remove("sa-perf-card-resizing", "sa-perf-card-dragging");
-    };
-
-    const onUp = upEvent => {
-      if (card.resizer.hasPointerCapture(upEvent.pointerId)) {
-        card.resizer.releasePointerCapture(upEvent.pointerId);
-      }
-      cleanup();
-      // Esc 取消：尺寸回到缩放前，不写入布局
-      if (cancelled) {
-        relayout();
-        card.chart.resize();
-        return;
-      }
-      card.free = true;
-      // 松手吸附：宽度贴近半列 / 整列、高度贴近半卡 / 一张 / 两张卡高时，
-      // 直接落到标准档位尺寸，手动拖出来的卡片也能和"小/中/大"对齐。
-      const m = layoutMetrics;
-      let w = Math.round(parseFloat(card.element.style.width) || originW);
-      let h = Math.round(parseFloat(card.element.style.height) || originH);
-      const widthHit = [m.cellW, m.colW].find(value => Math.abs(w - value) <= 10);
-      if (widthHit) w = Math.round(widthHit);
-      const heightHit = [m.cellH, BASE_CARD_HEIGHT, BASE_CARD_HEIGHT * 2].find(value => Math.abs(h - value) <= 14);
-      if (heightHit) h = Math.round(heightHit);
-      card.w = w;
-      card.h = h;
-      card.x = card.rect.x;
-      card.y = card.rect.y;
-      relayout();
-      saveLayout();
-      card.chart.resize();
-    };
-
-    const onKeyDown = keyEvent => {
-      if (keyEvent.key !== "Escape" || cancelled) return;
-      keyEvent.preventDefault();
-      keyEvent.stopPropagation();
-      cancelled = true;
-      cleanup();
-      relayout();
-      card.chart.resize();
-    };
-
-    card.resizer.addEventListener("pointermove", onMove);
-    card.resizer.addEventListener("pointerup", onUp);
-    card.resizer.addEventListener("pointercancel", onUp);
-    window.addEventListener("keydown", onKeyDown, true);
-  };
-
-  // 卡片交互统一挂一次：右键开菜单、编辑态按下拖动、手柄拖动改尺寸、双击循环切档
+  // 卡片交互统一挂一次：右键开菜单、编辑态按下拖动、双击循环切档
   for (const card of cards) {
     card.element.addEventListener("contextmenu", (event) => {
       event.preventDefault();
@@ -938,8 +929,15 @@ export default async function createPerformanceTab({ debug, addon, console }) {
       const next = SIZE_ORDER[(index < 0 ? 1 : index + 1) % SIZE_ORDER.length];
       setCardSize(card, next);
     });
-    card.resizer.addEventListener("pointerdown", (event) => beginResize(card, event));
   }
+
+  // 右键空白处：同样可以进入 / 完成编辑、重置布局
+  content.addEventListener("contextmenu", (event) => {
+    if (event.target.closest(".sa-perf-card")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openMenu(null, event.clientX, event.clientY);
+  });
 
   // ------------------------------------------------------------ 指标采集
   // CPU：包一层 runtime._step 测主线程每帧耗时（userscript 已有的包装在内层，
@@ -1118,8 +1116,9 @@ export default async function createPerformanceTab({ debug, addon, console }) {
   };
 
   let isVisible = false;
+  let pendingShowFrame = 0;
 
-  // 容器宽度变化（窗口缩放 / 侧栏开合）时重排：拖动过的卡片保持自己的坐标。
+  // 容器宽度变化（窗口缩放 / 侧栏开合）时重排：继续使用固定 8 列网格，不保留旧像素坐标。
   let resizeFrame = 0;
   const resizeObserver = new ResizeObserver(() => {
     if (resizeFrame) return;
@@ -1129,8 +1128,7 @@ export default async function createPerformanceTab({ debug, addon, console }) {
     });
   });
 
-  const show = () => {
-    isVisible = true;
+  const runShow = () => {
     // SKYEditor：每次切回性能页时重放一次卡片入场 + 图表重绘动画，让页面"醒过来"。
     if (content.isConnected) {
       content.classList.remove("sa-perf-enter");
@@ -1149,8 +1147,32 @@ export default async function createPerformanceTab({ debug, addon, console }) {
       cards.forEach((card) => playIntro(card.chart));
     });
   };
+
+  const show = () => {
+    isVisible = true;
+    cancelAnimationFrame(pendingShowFrame);
+    // 性能页可能在窗口尚未挂载时就被选中（例如首次通过预览区 FPS 按钮打开调试器）。
+    // 此时 canvas 还不在文档里、宽度为 0，直接排版会退化成单列 320px，窗口挂载后也不会
+    // 自动纠正（因为 ResizeObserver 也是在 canvas 未连接时跳过的）。等 canvas 真正接入
+    // 文档后再排版，保证首次打开就使用窗口实际宽度。
+    if (canvas.isConnected) {
+      runShow();
+      return;
+    }
+    let attempts = 0;
+    const waitForMount = () => {
+      if (!isVisible) return;
+      if (canvas.isConnected || attempts++ >= 120) {
+        runShow();
+        return;
+      }
+      pendingShowFrame = requestAnimationFrame(waitForMount);
+    };
+    pendingShowFrame = requestAnimationFrame(waitForMount);
+  };
   const hide = () => {
     isVisible = false;
+    cancelAnimationFrame(pendingShowFrame);
     closeMenu();
   };
 

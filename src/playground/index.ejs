@@ -4,19 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="google" value="notranslate">
-    <meta name="description" content="<%= htmlWebpackPlugin.options.APP_NAME %> is a Scratch mod with a compiler to run projects faster, dark mode for your eyes, a bunch of addons to improve the editor, and more." />
+    <meta name="description" content="<%= htmlWebpackPlugin.options.APP_NAME %> —— 基于 Scratch 的编辑器，内置编译器让作品运行更快，支持深色模式与丰富插件扩展。" />
     <title><%= htmlWebpackPlugin.options.title %></title>
-    <link rel="apple-touch-icon" href="<%= htmlWebpackPlugin.options.root %>images/apple-touch-icon.png">
+    <link rel="icon" type="image/svg+xml" href="<%= htmlWebpackPlugin.options.root %>images/skyeditor-favicon.svg?v=20261205">
+    <link rel="icon" type="image/x-icon" href="<%= htmlWebpackPlugin.options.root %>favicon.ico?v=20261205">
+    <link rel="apple-touch-icon" href="<%= htmlWebpackPlugin.options.root %>images/apple-touch-icon.png?v=20261205">
     <% if (htmlWebpackPlugin.options.root === "/" || htmlWebpackPlugin.options.root === "") { %>
       <link rel="manifest" href="<%= htmlWebpackPlugin.options.root %>manifest.webmanifest">
     <% } %>
     <style>
       .splash-screen {
-        position: absolute;
+        position: fixed;
         width: 100%;
         height: 100%;
         top: 0;
         left: 0;
+        z-index: 99999;
         display: flex;
         flex-direction: column;
         gap: 1rem;
@@ -24,9 +27,16 @@
         justify-content: center;
         text-align: center;
         font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        opacity: 1;
+        transition: opacity 200ms ease;
+        will-change: opacity;
       }
       .splash-screen[hidden] {
         display: none;
+      }
+      .splash-screen.splash-screen-hiding {
+        opacity: 0;
+        pointer-events: none;
       }
       .splash-screen[data-theme="dark"] {
         background-color: #333;
@@ -42,7 +52,9 @@
         height: 64px;
         border-radius: 50%;
         border: 6px solid;
-        border-color: currentColor transparent currentColor transparent;
+        /* 深色模式下由启动脚本注入当前 accent；浅色模式继续沿用
+           currentColor（编辑器底上用白色、普通页面用主题色）。 */
+        border-color: var(--splash-spinner-color, currentColor) transparent var(--splash-spinner-color, currentColor) transparent;
         animation: splash-spinner 1.2s linear infinite;
       }
       @keyframes splash-spinner {
@@ -80,13 +92,13 @@
       <div class="splash-screen">
         <div>
           <h1><%= htmlWebpackPlugin.options.APP_NAME %> requires JavaScript</h1>
-          <p>Consider using <a href="https://desktop.turbowarp.org/">TurboWarp Desktop</a> if you are afraid of remote JavaScript.</p>
+          <p>Please enable JavaScript in your browser to use <%= htmlWebpackPlugin.options.APP_NAME %>.</p>
         </div>
       </div>
     </noscript>
 
     <div class="splash-screen spash-waiting-for-js" hidden>
-      <div class="splash-spinner"></div>
+      <div class="splash-spinner" role="status" aria-label="正在载入编辑器"></div>
 
       <div class="splash-error-title" hidden>Something went wrong. <a href="https://scratch.mit.edu/users/GarboMuffin/#comments" target="_blank" rel="noreferrer">Please report</a> with the information below.</div>
       <div class="splash-errors" hidden></div>
@@ -98,7 +110,21 @@
         'use strict';
 
         var theme = '';
-        var accent = '#ff4c4c';
+        var accent = '#1c86ff';
+        var accentMap = {
+          'sky-editor': '#1c86ff',
+          purple: 'hsl(260, 60%, 60%)',
+          blue: 'hsl(215, 100%, 65%)',
+          red: '#ff4c4c',
+          rainbow: '#ff4c4c',
+          o2engine: '#00baad',
+          bilup: '#75c1c4',
+          astraeditor: '#0099ff',
+          'frost-editor': '#104f1f',
+          'cyber-cat-pink': '#fd9f89',
+          'miku-green': '#40c3bb',
+          'tianyi-blue': '#70cafc'
+        };
 
         try {
           var themeSetting = localStorage.getItem('tw:theme');
@@ -112,12 +138,10 @@
         } else if (themeSetting) {
           try {
             var parsed = JSON.parse(themeSetting);
-            if (parsed.accent === 'purple') {
-              accent = '#855cd6';
-            } else if (parsed.accent === 'blue') {
-              accent = '#4c97ff';
+            if (parsed && accentMap[parsed.accent]) {
+              accent = accentMap[parsed.accent];
             }
-            if (parsed.gui === 'dark' || parsed.gui === 'light') {
+            if (parsed && (parsed.gui === 'dark' || parsed.gui === 'light')) {
               theme = parsed.gui;
             }
           } catch (e) {
@@ -131,6 +155,11 @@
 
         var splash = document.querySelector('.spash-waiting-for-js');
         splash.setAttribute('data-theme', theme);
+        if (theme === 'dark') {
+          // 深色启动页的底色保持中性深灰，转圈环使用当前主题 accent，
+          // 不再跟着文字变成白色/灰色。
+          splash.style.setProperty('--splash-spinner-color', accent);
+        }
         if (theme !== 'dark') {
           <% if (htmlWebpackPlugin.options.isEditor) { %>
             splash.style.backgroundColor = accent;
@@ -140,6 +169,8 @@
           <% } %>
         }
         splash.hidden = false;
+        var splashShownAt = performance.now();
+        var splashClosing = false;
 
         var splashErrorTitle = document.querySelector('.splash-error-title');
         var splashError = document.querySelector('.splash-errors');
@@ -179,9 +210,25 @@
           }
         };
 
-        window.SplashEnd = () => {
-          splash.hidden = true;
+        window.SplashEnd = function () {
+          if (splashClosing) return;
+          splashClosing = true;
           window.onerror = null;
+
+          // 启动屏至少完整显示一轮，避免应用挂载过快时转圈动画只闪一下。
+          var minimumVisibleTime = 650;
+          var remaining = Math.max(0, minimumVisibleTime - (performance.now() - splashShownAt));
+          window.setTimeout(function () {
+            window.requestAnimationFrame(function () {
+              window.requestAnimationFrame(function () {
+                splash.classList.add('splash-screen-hiding');
+                window.setTimeout(function () {
+                  splash.hidden = true;
+                  splash.classList.remove('splash-screen-hiding');
+                }, 220);
+              });
+            });
+          }, remaining);
         };
       })();
     </script>

@@ -15,6 +15,7 @@ import modeReducer, {modeInitialState} from './mode';
 import monitorReducer, {monitorsInitialState} from './monitors';
 import monitorLayoutReducer, {monitorLayoutInitialState} from './monitor-layout';
 import projectChangedReducer, {projectChangedInitialState} from './project-changed';
+import projectPageReducer, {projectPageInitialState} from './project-page';
 import projectStateReducer, {projectStateInitialState} from './project-state';
 import projectTitleReducer, {projectTitleInitialState} from './project-title';
 import fontsLoadedReducer, {fontsLoadedInitialState} from './fonts-loaded';
@@ -25,8 +26,13 @@ import themeReducer, {themeInitialState} from './theme';
 import uiThemeReducer, {uiThemeInitialState} from '../Theme/public/ui-theme-reducer.js';
 import menuBarPositionReducer, {menuBarPositionInitialState} from './menu-bar-position';
 import tabLayoutReducer, {tabLayoutInitialState} from './tab-layout';
+import editorUiLayoutReducer, {editorUiLayoutInitialState} from './editor-ui-layout';
+import spritePaneStyleReducer, {spritePaneStyleInitialState} from './sprite-pane-style';
+import costumePaneStyleReducer, {costumePaneStyleInitialState} from './costume-pane-style';
 import contextMenuStyleReducer, {contextMenuStyleInitialState} from './context-menu-style';
+import categoryIconStyleReducer, {categoryIconStyleInitialState} from './category-icon-style';
 import audioEditorStyleReducer, {audioEditorStyleInitialState} from './audio-editor-style';
+import paintEngineReducer, {paintEngineInitialState} from './paint-engine';
 import musicPlayerReducer, {musicPlayerInitialState} from './music-player';
 import timeoutReducer, {timeoutInitialState} from './timeout';
 import timeTravelReducer, {timeTravelInitialState} from './time-travel';
@@ -69,6 +75,7 @@ const guiInitialState = {
     monitors: monitorsInitialState,
     monitorLayout: monitorLayoutInitialState,
     projectChanged: projectChangedInitialState,
+    projectPage: projectPageInitialState,
     projectState: projectStateInitialState,
     projectTitle: projectTitleInitialState,
     fontsLoaded: fontsLoadedInitialState,
@@ -78,8 +85,13 @@ const guiInitialState = {
     uiTheme: uiThemeInitialState,
     menuBarPosition: menuBarPositionInitialState,
     tabLayout: tabLayoutInitialState,
+    editorUiLayout: editorUiLayoutInitialState,
+    spritePaneStyle: spritePaneStyleInitialState,
+    costumePaneStyle: costumePaneStyleInitialState,
     contextMenuStyle: contextMenuStyleInitialState,
+    categoryIconStyle: categoryIconStyleInitialState,
     audioEditorStyle: audioEditorStyleInitialState,
+    paintEngine: paintEngineInitialState,
     musicPlayer: musicPlayerInitialState,
     timeout: timeoutInitialState,
     timeTravel: timeTravelInitialState,
@@ -187,6 +199,7 @@ const guiReducer = combineReducers({
     monitors: monitorReducer,
     monitorLayout: monitorLayoutReducer,
     projectChanged: projectChangedReducer,
+    projectPage: projectPageReducer,
     projectState: projectStateReducer,
     projectTitle: projectTitleReducer,
     fontsLoaded: fontsLoadedReducer,
@@ -196,8 +209,13 @@ const guiReducer = combineReducers({
     uiTheme: uiThemeReducer,
     menuBarPosition: menuBarPositionReducer,
     tabLayout: tabLayoutReducer,
+    editorUiLayout: editorUiLayoutReducer,
+    spritePaneStyle: spritePaneStyleReducer,
+    costumePaneStyle: costumePaneStyleReducer,
     contextMenuStyle: contextMenuStyleReducer,
+    categoryIconStyle: categoryIconStyleReducer,
     audioEditorStyle: audioEditorStyleReducer,
+    paintEngine: paintEngineReducer,
     musicPlayer: musicPlayerReducer,
     timeout: timeoutReducer,
     timeTravel: timeTravelReducer,

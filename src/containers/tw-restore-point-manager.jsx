@@ -12,6 +12,16 @@ import RestorePointWindow from '../Theme/sky-editor/components/restore-point-win
 import RestorePointAPI from '../lib/tw-restore-point-api';
 import log from '../lib/log';
 import downloadBlob from '../lib/download-blob.js';
+import {exportProjectArchive} from '../lib/project-formats/export-formats';
+import {
+    PROJECT_KIND,
+    PROJECT_KIND_LABELS,
+    getExportOption,
+    getExportOptionsForProjectKind,
+    getProjectKindFromRuntime,
+    normalizeProjectKind,
+    sanitizeExportFilename
+} from '../lib/project-formats/export-options';
 
 /* eslint-disable no-alert */
 
@@ -59,7 +69,8 @@ class TWRestorePointManager extends React.Component {
             'handleChangeInterval',
             'handleClickExport',
             'handleClickLoad',
-            'isExportingRestorePoint'
+            'isExportingRestorePoint',
+            'refreshState'
         ]);
         this.state = {
             loading: true,
@@ -113,8 +124,11 @@ class TWRestorePointManager extends React.Component {
     }
 
     handleClickDelete (id) {
-        const projectTitle = this.state.restorePoints.find(i => i.id === id).title;
-        if (!confirm(this.props.intl.formatMessage(messages.confirmDelete, {projectTitle}))) {
+        const target = this.state.restorePoints.find(i => i.id === id);
+        const projectTitle = target ? target.title : '';
+        // SKY 主题下由窗口内的确认条负责确认，不再叠加浏览器原生 confirm
+        if (this.props.uiTheme !== 'sky-editor' &&
+            !confirm(this.props.intl.formatMessage(messages.confirmDelete, {projectTitle}))) {
             return;
         }
 
@@ -131,7 +145,8 @@ class TWRestorePointManager extends React.Component {
     }
 
     handleClickDeleteAll () {
-        if (!confirm(this.props.intl.formatMessage(messages.confirmDeleteAll))) {
+        if (this.props.uiTheme !== 'sky-editor' &&
+            !confirm(this.props.intl.formatMessage(messages.confirmDeleteAll))) {
             return;
         }
 
@@ -152,16 +167,28 @@ class TWRestorePointManager extends React.Component {
             // Loading a project now will break the state machine
             return false;
         }
-        if (this.props.projectChanged && !confirm(this.props.intl.formatMessage(messages.confirmLoad))) {
+        if (this.props.projectChanged &&
+            this.props.uiTheme !== 'sky-editor' &&
+            !confirm(this.props.intl.formatMessage(messages.confirmLoad))) {
             return false;
         }
         return true;
     }
 
-    handleClickExport (id) {
+    handleClickExport (id, format) {
         if (this.isExportingRestorePoint(id)) {
-            return;
+            return Promise.resolve();
         }
+
+        const target = this.state.restorePoints.find(item => item.id === id);
+        const cachedKind = normalizeProjectKind(target && target.projectKind) || PROJECT_KIND.TWO_D;
+        if (!getExportOptionsForProjectKind(cachedKind).some(item => item.value === format)) {
+            return Promise.reject(new Error(
+                `该还原点为 ${PROJECT_KIND_LABELS[cachedKind]}，不支持此下载格式`
+            ));
+        }
+
+        const option = getExportOption(format);
 
         this.setState(oldState => ({
             exportingRestorePoints: [...oldState.exportingRestorePoints, id]
@@ -173,17 +200,34 @@ class TWRestorePointManager extends React.Component {
             }));
         };
 
-        RestorePointAPI.exportRestorePoint(id)
+        return RestorePointAPI.exportRestorePoint(id)
             .then(result => {
-                downloadBlob(`${result.title}.sb3`, result.blob);
-                removeFromExportingList();
+                const projectKind = normalizeProjectKind(result.projectKind) || cachedKind;
+                if (!getExportOptionsForProjectKind(projectKind).some(item => item.value === option.value)) {
+                    throw new Error(`该还原点为 ${PROJECT_KIND_LABELS[projectKind]}，不支持此下载格式`);
+                }
+                const mode = projectKind === PROJECT_KIND.HYBRID ? 'hybrid' :
+                    (projectKind === PROJECT_KIND.THREE_D ? 'pure' : '');
+                const safeTitle = sanitizeExportFilename(result.title);
+                return exportProjectArchive(result.blob, option.value, {
+                    title: safeTitle,
+                    mode
+                })
+                    .then(blob => {
+                        downloadBlob(`${safeTitle}${option.extension}`, blob);
+                        removeFromExportingList();
+                    });
             })
             .catch(error => {
                 log.error(error);
+                removeFromExportingList();
+                if (this.props.uiTheme === 'sky-editor') {
+                    // SKY 窗口自己展示失败提示，不再弹浏览器原生 alert
+                    throw error;
+                }
                 alert(this.props.intl.formatMessage(messages.exportError, {
                     error
                 }));
-                removeFromExportingList();
             });
     }
 
@@ -318,12 +362,21 @@ class TWRestorePointManager extends React.Component {
                 onChangeInterval: this.handleChangeInterval,
                 isExporting: this.isExportingRestorePoint,
                 isLoading: this.state.loading,
+                projectTitle: this.props.projectTitle,
                 totalSize: this.state.totalSize,
                 restorePoints: this.state.restorePoints,
+                projectChanged: this.props.projectChanged,
+                currentProjectKind: getProjectKindFromRuntime(this.props.vm && this.props.vm.runtime),
                 error: this.state.error
             };
             if (this.props.uiTheme === 'sky-editor') {
-                return <RestorePointWindow {...bodyProps} />;
+                return (
+                    <RestorePointWindow
+                        {...bodyProps}
+                        onClickCreate={this.handleClickCreate}
+                        onClickRefresh={this.refreshState}
+                    />
+                );
             }
             return (
                 <TWRestorePointModal
@@ -356,6 +409,9 @@ TWRestorePointManager.propTypes = {
         off: PropTypes.func.isRequired,
         loadProject: PropTypes.func.isRequired,
         stop: PropTypes.func.isRequired,
+        runtime: PropTypes.shape({
+            sky3d: PropTypes.object
+        }),
         renderer: PropTypes.shape({
             draw: PropTypes.func.isRequired
         })

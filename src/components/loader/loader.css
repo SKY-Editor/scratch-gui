@@ -25,6 +25,12 @@
     z-index: $z-index-stage-wrapper-overlay;
 }
 
+/* SKYEditor：全屏加载页要盖住左侧 Dock（4000）和顶部菜单栏（9000）。
+   否则新建/载入项目时 Dock 会浮在蓝色加载页上面。 */
+:global(html.sky-editor-theme) .fullscreen {
+    z-index: 9500;
+}
+
 .block-animation {
     width: 125px;
     height: 150px;

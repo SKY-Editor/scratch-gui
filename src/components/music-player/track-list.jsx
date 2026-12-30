@@ -2,7 +2,7 @@ import React, {memo, useEffect, useRef, useState} from 'react';
 import {injectIntl} from 'react-intl';
 import styles from './music-player.css';
 import {mpMessage} from './i18n';
-import {ListIcon, MusicIcon, NoteIcon, PlayIcon, PlusIcon, SearchIcon} from './icons.jsx';
+import {ListIcon, MusicIcon, NoteIcon, PlayIcon, PlusIcon, SearchIcon, ImageIcon} from './icons.jsx';
 import TrackRow from './track-row.jsx';
 import TrackCover from './cover.jsx';
 import {buildFavoriteKey} from './utils';
@@ -51,7 +51,11 @@ const TrackList = memo(function TrackList ({
     onImportFiles,
     onRowContextMenu,
     onBlankContextMenu,
-    loading
+    loading,
+    // 歌单头图（自建歌单才可能有）：cover 存在时替换 HERO 大封面；
+    // onCoverContextMenu 存在表示允许右键改头图（本地音乐 / 收藏 / 网络歌单不传，故右键无菜单）
+    sourceCover,
+    onCoverContextMenu
 }) {
     const t = (key, values) => mpMessage(intl, key, values);
     // 排序下拉：与表头共用 sortKey / sortAsc，二者双向同步（表头点击同样反映到下拉按钮文案）
@@ -170,8 +174,30 @@ const TrackList = memo(function TrackList ({
 
     return (
         <div className={styles.main}>
-            <div className={styles.hero}>
-                <TrackCover track={firstTrack} className={styles.heroCover} iconSize={28} />
+            <div key={`hero-${sourceId}`} className={styles.hero}>
+                {/* 歌单头图：自定义头图优先，否则回退首曲封面；自建歌单可右键改头图 */}
+                <div
+                    className={styles.heroCoverWrap}
+                    data-music-player-context="hero-cover"
+                    onContextMenu={onCoverContextMenu ? event => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onCoverContextMenu(event);
+                    } : undefined}
+                    title={onCoverContextMenu ? '右键修改歌单头图' : undefined}
+                >
+                    {sourceCover ? (
+                        <img className={styles.heroCoverImage} src={sourceCover} alt="" />
+                    ) : (
+                        <TrackCover track={firstTrack} className={styles.heroCover} iconSize={28} />
+                    )}
+                    {onCoverContextMenu ? (
+                        <span className={styles.heroCoverHint}>
+                            <ImageIcon size={12} />
+                            <span>右键改头图</span>
+                        </span>
+                    ) : null}
+                </div>
                 <div className={styles.heroInfo}>
                     <div className={styles.heroTitle} title={sourceName}>{sourceName}</div>
                     <div className={styles.heroDesc}>
@@ -229,7 +255,7 @@ const TrackList = memo(function TrackList ({
                     </div>
                 </div>
             </div>
-            <div className={styles.listToolbar}>
+            <div key={`toolbar-${sourceId}`} className={styles.listToolbar}>
                 <div className={styles.sortControl} ref={sortRef}>
                     <button
                         className={styles.sortBtn}
@@ -293,6 +319,7 @@ const TrackList = memo(function TrackList ({
                 </div>
             </div>
             <div
+                data-music-player-context="track-list-blank"
                 className={dropActive
                     ? `${styles.listArea} ${styles.listAreaDrop}`
                     : styles.listArea}
@@ -305,6 +332,7 @@ const TrackList = memo(function TrackList ({
                     // 行内右键已 stopPropagation，不会冒泡到这里重复弹菜单
                     if (!onBlankContextMenu) return;
                     event.preventDefault();
+                    event.stopPropagation();
                     onBlankContextMenu(event);
                 }}
             >
@@ -320,7 +348,7 @@ const TrackList = memo(function TrackList ({
                         ))}
                     </div>
                 ) : isEmpty ? (
-                    <div className={styles.emptyState}>
+                    <div key={`empty-${sourceId}`} className={styles.emptyState}>
                         <NoteIcon size={48} />
                         <p className={styles.emptyText}>{t('noTracksInSource')}</p>
                         <button className={styles.emptyBtn} onClick={onPickLocalFiles}>
@@ -330,7 +358,7 @@ const TrackList = memo(function TrackList ({
                     </div>
                 ) : (
                     <React.Fragment>
-                        <div className={styles.tableHeader}>
+                        <div key={`table-head-${sourceId}`} className={styles.tableHeader}>
                             <div className={`${styles.headerCell} ${styles.headerIndex}`} />
                             {COLUMNS.map(([key, label]) => (
                                 <div
@@ -353,13 +381,17 @@ const TrackList = memo(function TrackList ({
                             ))}
                             <div className={`${styles.headerCell} ${styles.headerFav}`} />
                         </div>
-                        <div className={styles.tracklist}>
+                        <div
+                            key={`tracks-${sourceId}-${sortKey}-${sortAsc ? 'asc' : 'desc'}-${searchText}`}
+                            className={styles.tracklist}
+                        >
                             {tracks.map(({track, index}, rowIndex) => (
                                 <TrackRow
                                     key={index}
                                     track={track}
                                     index={index}
                                     displayIndex={rowIndex + 1}
+                                    animationIndex={rowIndex}
                                     isActive={index === currentIndex}
                                     isPlaying={isPlaying}
                                     onSelect={onSelectTrack}

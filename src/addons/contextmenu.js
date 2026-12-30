@@ -42,6 +42,9 @@ const onReactContextMenu = function (e) {
   } else {
     return;
   }
+  // 文件夹卡片等没有自定义菜单的条目不会渲染 ContextMenu，
+  // 这里必须提前返回，避免把 null 当成菜单去读 children 导致编辑器崩溃。
+  if (!ctxMenu) return;
   const ctx = {
     menuItem: ctxMenu,
     target: ctxTarget,

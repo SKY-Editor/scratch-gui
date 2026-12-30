@@ -50,7 +50,62 @@ can set a width for example or what it should do in a flex box (eg. grow).
 
 /* --- SKY theme scoped overrides (TW keeps upstream values) --- */
 :global(html.sky-editor-theme) .title-field {
+    height: var(--sky-menu-control-height, 30px);
+    padding: 0 10px;
+    box-sizing: border-box;
     border-radius: var(--sky-radius);
     -webkit-border-radius: var(--sky-radius);
     -moz-border-radius: var(--sky-radius);
+}
+
+/* 浅色 UI：单独一套浅色底板，不再沿用暗色主题底板。
+   菜单栏使用主题色时取 accent 的淡化版（浅色主题色）；关闭主题色时回到中性浅色。 */
+:global(html.sky-editor-theme:not([data-ui-dark='true']):not([data-sky-menubar-theme='plain'])) .title-field:not(:hover):not(:focus) {
+    background-color: #eef5ff;
+    background-color: color-mix(in srgb, var(--sky-accent, #1c86ff) 8%, #ffffff);
+    border-color: rgba(0, 0, 0, 0.12);
+    color: #1f2430;
+}
+
+:global(html.sky-editor-theme:not([data-ui-dark='true']):not([data-sky-menubar-theme='plain'])) .title-field:hover {
+    background-color: #e1eeff;
+    background-color: color-mix(in srgb, var(--sky-accent, #1c86ff) 14%, #ffffff);
+    border-color: rgba(0, 0, 0, 0.16);
+    color: #1f2430;
+}
+
+:global(html.sky-editor-theme:not([data-ui-dark='true'])[data-sky-menubar-theme='plain']) .title-field:not(:hover):not(:focus) {
+    background-color: #ffffff;
+    border-color: rgba(0, 0, 0, 0.12);
+    color: #1f2430;
+}
+
+:global(html.sky-editor-theme:not([data-ui-dark='true'])[data-sky-menubar-theme='plain']) .title-field:hover {
+    background-color: #f1f3f5;
+    border-color: rgba(0, 0, 0, 0.16);
+    color: #1f2430;
+}
+
+:global(html.sky-editor-theme:not([data-ui-dark='true'])) .title-field::placeholder {
+    color: rgba(31, 36, 48, 0.50);
+    opacity: 1;
+}
+
+:global(html.sky-editor-theme:not([data-ui-dark='true'])) .title-field:focus {
+    background-color: #ffffff;
+    border-color: rgba(0, 0, 0, 0.22);
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.10);
+    color: #1f2430;
+}
+
+/* 菜单栏使用主题色：取当前 accent 派生出的深色版；hover / focus 不覆盖，
+   让 input.css 的 0.25s ease-out 继续负责颜色、边框、外轮廓的过渡。 */
+:global(html.sky-editor-theme[data-ui-dark='true']:not([data-sky-menubar-theme='plain'])) .title-field:not(:hover):not(:focus) {
+    background-color: var(--sky-project-title-bg, #2a2d33);
+}
+
+/* 关闭菜单栏主题色：暗色下直接使用中性深灰。
+   hover / focus 同样交还给原样式，保留非线性过渡和外轮廓动画。 */
+:global(html.sky-editor-theme[data-ui-dark='true'][data-sky-menubar-theme='plain']) .title-field:not(:hover):not(:focus) {
+    background-color: #2a2d33;
 }

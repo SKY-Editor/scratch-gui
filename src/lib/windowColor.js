@@ -51,6 +51,33 @@ export const parseColor = value => {
     if (rgb) {
         return {r: Math.round(+rgb[1]), g: Math.round(+rgb[2]), b: Math.round(+rgb[3])};
     }
+    // 主题色里有 hsla()（如 blue / purple），标题栏明暗判断也要能解析
+    const hsl = /^hsla?\(\s*([\d.]+)(?:deg)?\s*[,\s]\s*([\d.]+)%\s*[,\s]\s*([\d.]+)%/i.exec(raw);
+    if (hsl) {
+        const h = ((+hsl[1] % 360) + 360) % 360 / 360;
+        const s = Math.min(Math.max(+hsl[2], 0), 100) / 100;
+        const l = Math.min(Math.max(+hsl[3], 0), 100) / 100;
+        if (s === 0) {
+            const value = Math.round(l * 255);
+            return {r: value, g: value, b: value};
+        }
+        const q = l < 0.5 ? l * (1 + s) : (l + s) - (l * s);
+        const p = (2 * l) - q;
+        const hueToRgb = t => {
+            let value = t;
+            if (value < 0) value += 1;
+            if (value > 1) value -= 1;
+            if (value < 1 / 6) return p + ((q - p) * 6 * value);
+            if (value < 1 / 2) return q;
+            if (value < 2 / 3) return p + ((q - p) * ((2 / 3) - value) * 6);
+            return p;
+        };
+        return {
+            r: Math.round(hueToRgb(h + (1 / 3)) * 255),
+            g: Math.round(hueToRgb(h) * 255),
+            b: Math.round(hueToRgb(h - (1 / 3)) * 255)
+        };
+    }
     return null;
 };
 
@@ -71,10 +98,12 @@ export const relativeLuminance = value => {
 
 /**
  * 判断背景是否为深色（深色背景需要白色前景，浅色背景需要黑色前景）
+ * 0.30 为标题栏/图标的实用分界：品牌蓝、红、紫、深绿仍取白字；
+ * 浅粉、浅青、浅蓝等 pastel 背景改用近黑字/黑图标，保证可读。
  * @param {string} value
  * @returns {boolean}
  */
-export const isDarkColor = value => relativeLuminance(value) < 0.46;
+export const isDarkColor = value => relativeLuminance(value) < 0.30;
 
 /**
  * 取与给定背景对比度最高的前景色（仅黑白两档，符合"深底转白、浅底转黑"）
@@ -90,11 +119,12 @@ export const oppositeForeground = value => (isDarkColor(value) ?
  * 优先级：窗口自定义色 > 主题色（仅"主题色窗口标签栏"开启时）> 白色
  * @param {object} options
  * @param {string} [options.customColor] 该窗口自己的配色
- * @param {string} [options.accentColor] 主题色模式下的主题色
+ * @param {string} [options.accentColor] 主题色模式下的主题色（可能是渐变）
+ * @param {string} [options.accentBaseColor] 主题色的纯色基准（用于判断明暗，渐变无法直接测亮度）
  * @param {boolean} [options.useAccent] 是否允许回退到主题色
  * @returns {{background: string, foreground: string, tone: string, source: string}}
  */
-export const resolveTitlebarTheme = ({customColor, accentColor, useAccent}) => {
+export const resolveTitlebarTheme = ({customColor, accentColor, accentBaseColor, useAccent}) => {
     const custom = normalizeHexColor(customColor);
     if (custom) {
         return {
@@ -105,12 +135,15 @@ export const resolveTitlebarTheme = ({customColor, accentColor, useAccent}) => {
         };
     }
     if (useAccent && accentColor) {
-        // 主题色可能是渐变（menu-bar-background-image），无法按单色算亮度；
-        // 沿用既有约定：主题色标题栏一律白字，保证与改造前完全一致。
+        // 主题色可能是渐变（menu-bar-background-image），不能直接按整串算亮度；
+        // 用同一个 accent 的纯色基准判断明暗，浅色主题（粉 / 青 / 浅蓝）改用深色字，
+        // 否则白字压在浅粉标题栏上几乎不可读。
+        const base = parseColor(accentBaseColor) || parseColor(accentColor);
+        const tone = base && !isDarkColor(accentBaseColor || accentColor) ? 'light' : 'dark';
         return {
             background: accentColor,
-            foreground: TITLEBAR_FOREGROUND_DARK,
-            tone: 'dark',
+            foreground: tone === 'dark' ? TITLEBAR_FOREGROUND_DARK : TITLEBAR_FOREGROUND_LIGHT,
+            tone,
             source: 'accent'
         };
     }

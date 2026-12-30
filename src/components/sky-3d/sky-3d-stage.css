@@ -1,0 +1,263 @@
+/* 3D 舞台视口（测试阶段）：盖在 2D 渲染画布之上，DOM 顺序在监视器之前，
+   让变量监视器仍然显示在最上层。 */
+
+.layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    background-color: #0a0a0a;
+    /* 外层容器在 2D 项目里也要“摸不到”：否则一个透明的全屏 div 会挡住
+       舞台上的角色拖拽与点击。只有真正激活（display:block）时下面这层
+       才恢复鼠标事件。 */
+    pointer-events: auto;
+}
+
+.canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+}
+
+.canvas:active {
+    cursor: grabbing;
+}
+
+.hud {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px 4px 4px;
+    border-radius: 999px;
+    background-color: rgba(20, 20, 20, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(232, 232, 232, 0.92);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 11px;
+    line-height: 1;
+    pointer-events: none;
+    user-select: none;
+}
+
+.badge {
+    padding: 3px 6px;
+    border-radius: 999px;
+    background-image: linear-gradient(135deg, #e6e6e6, #a8a8a8);
+    color: #141414;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.hudText {
+    white-space: nowrap;
+}
+
+.hudDivider {
+    width: 1px;
+    height: 10px;
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+.resetButton {
+    pointer-events: auto;
+    margin-left: 2px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background-color: rgba(40, 40, 40, 0.92);
+    color: rgba(235, 235, 235, 0.95);
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.chip,
+.chipActive {
+    pointer-events: auto;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background-color: rgba(32, 32, 32, 0.88);
+    color: rgba(178, 178, 178, 0.85);
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.chipActive {
+    border-color: rgba(255, 255, 255, 0.5);
+    background-color: rgba(230, 230, 230, 0.92);
+    color: #141414;
+}
+
+.error {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    max-width: 80%;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background-color: rgba(40, 12, 12, 0.9);
+    border: 1px solid rgba(230, 120, 120, 0.5);
+    color: rgba(255, 216, 216, 0.95);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.resetButton:hover {
+    background-color: rgba(56, 56, 56, 0.95);
+}
+
+.hint {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background-color: rgba(20, 20, 20, 0.6);
+    color: rgba(170, 170, 170, 0.8);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 10px;
+    line-height: 1.4;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* 场景树：像引擎一样把相机 / 灯光 / 物体列出来，点一行就选中 */
+.panel {
+    position: absolute;
+    top: 46px;
+    left: 8px;
+    width: 172px;
+    max-height: 58%;
+    display: flex;
+    flex-direction: column;
+    border-radius: 8px;
+    background-color: rgba(20, 20, 20, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 11px;
+    color: rgba(232, 232, 232, 0.92);
+}
+
+.panelHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 6px 5px 10px;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: rgba(160, 160, 160, 0.9);
+    background-color: rgba(46, 46, 46, 0.7);
+}
+
+.panelToggle {
+    width: 18px;
+    height: 18px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: rgba(200, 200, 200, 0.9);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.panelToggle:hover {
+    background-color: rgba(70, 70, 70, 0.7);
+}
+
+.panelShow {
+    position: absolute;
+    top: 46px;
+    left: 8px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background-color: rgba(20, 20, 20, 0.8);
+    color: rgba(232, 232, 232, 0.9);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.panelBody {
+    display: flex;
+    flex-direction: column;
+    padding: 4px;
+    overflow-y: auto;
+}
+
+.row,
+.rowActive {
+    display: block;
+    width: 100%;
+    padding: 4px 8px;
+    border: none;
+    border-radius: 5px;
+    background-color: transparent;
+    color: rgba(226, 226, 226, 0.9);
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.row:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.rowActive {
+    background-color: rgba(255, 255, 255, 0.2);
+    color: #141414;
+}
+
+.rowMuted {
+    padding: 4px 8px;
+    color: rgba(150, 150, 150, 0.75);
+    line-height: 1.5;
+}
+
+/* 运行统计：FPS / 三角面 / 绘制调用 */
+.stats {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background-color: rgba(20, 20, 20, 0.65);
+    color: rgba(190, 190, 190, 0.9);
+    font-family: "SF Mono", Consolas, "PingFang SC", monospace;
+    font-size: 10px;
+    line-height: 1.4;
+    pointer-events: none;
+    user-select: none;
+}
+
+.statDivider {
+    width: 1px;
+    height: 9px;
+    background-color: rgba(255, 255, 255, 0.2);
+}
+

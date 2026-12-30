@@ -4,24 +4,21 @@ import {FormattedMessage} from 'react-intl';
 
 import styles from './framerate-indicator.css';
 
-const FramerateIndicator = ({framerate, interpolation}) => (
+const FramerateIndicator = ({framerate, interpolation, onClick}) => (
     <React.Fragment>
-        {/* 0 is technically a valid framerate that means "at monitor refresh rate" */}
-        {/* we won't display anything for that yet because we don't know how to explain it */}
-        {framerate !== 30 && framerate !== 0 && (
-            <div className={styles.framerateContainer}>
-                <div className={styles.framerateLabel}>
-                    <FormattedMessage
-                        defaultMessage="{framerate} FPS"
-                        description="Label to indicate custom framerate"
-                        id="tw.fps"
-                        values={{
-                            framerate: framerate
-                        }}
-                    />
-                </div>
-            </div>
-        )}
+        {/* 固定输出「数字 + FPS」：FPS 是通用缩写，不随界面语言翻译；
+            任何帧率（30 / 60 / 自定义）都常显，便于随时确认当前运行帧率。
+            点击打开调试器并定位到性能页。 */}
+        <button
+            className={`${styles.framerateContainer} ${styles.framerateButton}`}
+            title="FPS"
+            type="button"
+            onClick={onClick}
+        >
+            <span className={styles.framerateLabel}>
+                {`${framerate} FPS`}
+            </span>
+        </button>
         {interpolation && (
             <div className={styles.framerateContainer}>
                 <div className={styles.framerateLabel}>
@@ -38,7 +35,8 @@ const FramerateIndicator = ({framerate, interpolation}) => (
 
 FramerateIndicator.propTypes = {
     framerate: PropTypes.number,
-    interpolation: PropTypes.bool
+    interpolation: PropTypes.bool,
+    onClick: PropTypes.func
 };
 
 export default FramerateIndicator;

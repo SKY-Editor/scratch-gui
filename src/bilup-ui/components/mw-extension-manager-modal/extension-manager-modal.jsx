@@ -615,7 +615,6 @@ const ExtensionManagerModal = props => {
                                         onDragEnd={handleDragEnd}
                                         onDragOver={handleDragOver}
                                         onDrop={handleDrop}
-                                        style={extensionColor ? {borderLeft: `4px solid ${extensionColor}`} : null}
                                     >
                                         <div className={styles.extensionInfo}>
                                             <span

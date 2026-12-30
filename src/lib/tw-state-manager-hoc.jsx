@@ -11,6 +11,7 @@ import {
 } from '../reducers/tw';
 import {
     defaultProjectId,
+    markShowingWithoutId,
     setProjectId
 } from '../reducers/project-state';
 import {
@@ -371,7 +372,18 @@ const TWStateManager = function (WrappedComponent) {
                 onSetIsFullScreen: this.onSetIsFullScreen
             };
             this.router = createRouter(this.props.routingStyle, routerCallbacks);
-            this.router.onhashchange();
+            // SKYEditor：编辑器首页不预载默认作品。只有 URL 明确要求某个项目
+            // （#id / project_url）时才走原来的路由加载；否则直接把状态置为
+            // 「显示无 ID 项目」，让首页立即出来，首次新建 / 打开时再装载 VM。
+            const hasExplicitProject = Boolean(readHashProjectId()) ||
+                urlParams.has('project_url');
+            const shouldDeferDefaultProject = this.props.deferDefaultProject &&
+                this.props.uiTheme === 'sky-editor';
+            if (shouldDeferDefaultProject && !hasExplicitProject) {
+                this.props.onMarkShowingWithoutId();
+            } else {
+                this.router.onhashchange();
+            }
             window.addEventListener('hashchange', this.handleHashChange);
             window.addEventListener('popstate', this.handlePopState);
         }
@@ -516,9 +528,11 @@ const TWStateManager = function (WrappedComponent) {
                 isFullScreen,
                 isPlayerOnly,
                 isEmbedded,
+                uiTheme,
                 projectChanged,
                 compilerOptions,
                 runtimeOptions,
+                deferDefaultProject,
                 highQualityPen,
                 framerate,
                 interpolation,
@@ -526,6 +540,7 @@ const TWStateManager = function (WrappedComponent) {
                 onSetIsFullScreen,
                 onSetIsPlayerOnly,
                 onSetProjectId,
+                onMarkShowingWithoutId,
                 onSetUsername,
                 reduxProjectId,
                 routingStyle,
@@ -547,9 +562,11 @@ const TWStateManager = function (WrappedComponent) {
             width: PropTypes.number,
             height: PropTypes.number
         }),
+        deferDefaultProject: PropTypes.bool,
         isFullScreen: PropTypes.bool,
         isPlayerOnly: PropTypes.bool,
         isEmbedded: PropTypes.bool,
+        uiTheme: PropTypes.string,
         projectChanged: PropTypes.bool,
         projectId: PropTypes.string,
         compilerOptions: PropTypes.shape({
@@ -568,6 +585,7 @@ const TWStateManager = function (WrappedComponent) {
         onSetIsFullScreen: PropTypes.func,
         onSetIsPlayerOnly: PropTypes.func,
         onSetProjectId: PropTypes.func,
+        onMarkShowingWithoutId: PropTypes.func,
         onSetUsername: PropTypes.func,
         reduxProjectId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
         routingStyle: PropTypes.oneOf(Object.keys(routers)),
@@ -582,6 +600,7 @@ const TWStateManager = function (WrappedComponent) {
         isFullScreen: state.scratchGui.mode.isFullScreen,
         isPlayerOnly: state.scratchGui.mode.isPlayerOnly,
         isEmbedded: state.scratchGui.mode.isEmbedded,
+        uiTheme: state.scratchGui.uiTheme,
         projectChanged: state.scratchGui.projectChanged,
         reduxProjectId: state.scratchGui.projectState.projectId,
         compilerOptions: state.scratchGui.tw.compilerOptions,
@@ -597,6 +616,7 @@ const TWStateManager = function (WrappedComponent) {
         onSetIsFullScreen: isFullScreen => dispatch(setFullScreen(isFullScreen)),
         onSetIsPlayerOnly: isPlayerOnly => dispatch(setPlayer(isPlayerOnly)),
         onSetProjectId: projectId => dispatch(setProjectId(projectId)),
+        onMarkShowingWithoutId: () => dispatch(markShowingWithoutId()),
         onSetUsername: username => dispatch(setUsername(username))
     });
     return injectIntl(connect(

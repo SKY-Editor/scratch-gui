@@ -665,6 +665,14 @@ html[data-ui-dark='true'] .container {
     align-items: center;
 }
 
+/* SKY Mods 插件库：header 最右侧的「显示范围」下拉 */
+.header-extra {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    padding-left: 10px;
+}
+
 .container .search-container {
     display: flex;
     align-items: center;
@@ -807,10 +815,7 @@ html[data-ui-dark='true'] .container {
 .container .addon:hover {
     border-color: var(--ad-line-strong);
 }
-/* 已启用卡片：左侧强调色细条（inset 阴影，不影响布局） */
-.container .addon:has(.switch[state="on"]) {
-    box-shadow: inset 3px 0 0 var(--ad-accent);
-}
+/* 已启用卡片：不再绘制左侧强调色细条（按需求移除内容框左侧竖条，仅靠开关状态表达启用） */
 .container .addon-dirty {
     background-color: var(--ad-surface);
 }

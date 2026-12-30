@@ -5,7 +5,13 @@
  * 由用户选择导出格式后再落盘：
  *   .sb3   标准 Scratch 3 工程，最通用
  *   .star  StartEditor（Bilup）工程
- *   .rj    RemixWarp 工程
+ *   .rj    RemixWarp JSON 分片工程
+ *   .rj2   RemixWarp XML 积木工程
+ *   .rj3   RemixWarp AI 友好工程
+ *
+ * 落盘方式：
+ *   完成格式选择后直接触发浏览器下载（downloadBlob），文件进入系统下载目录，
+ *   不弹出「另存为」对话框 —— 导出保持一步完成。
  *
  * 窗口外壳走 ThemedWindow：SKYEditor 主题 → Win11Window；
  * 其它主题 → TurboWarp 原生 Modal，保证 TW 主题观感不被改变。
@@ -18,72 +24,38 @@ import {connect} from 'react-redux';
 import ThemedWindow from '../tw-themed-window/themed-window.jsx';
 import ThemedButton from '../tw-themed-button/themed-button.jsx';
 import downloadBlob from '../../lib/download-blob';
-import {FORMAT} from '../../lib/project-formats/detect';
 import {exportProjectArchive} from '../../lib/project-formats/export-formats';
+import {flushThumbnails} from '../../lib/sky-3d-thumbnails.js';
+import notificationCenter from '../../lib/sky-notification-center.js';
+import {
+    getExportOption as getOption,
+    getExportOptionsFor,
+    sanitizeExportFilename as sanitizeFilename
+} from '../../lib/project-formats/export-options';
 import styles from './export-window.css';
 
 const TEXT = {
     windowTitle: '导出作品',
-    sectionFormat: '选择导出格式',
+    sectionFormat: '导出格式',
     recommended: '推荐',
-    tipIcon: 'i',
-    tipSb3Strong: '.sb3 是最通用的格式',
-    tipSb3Body: '：Scratch 3 官方、TurboWarp 以及几乎所有改版编辑器都能直接打开。' +
-        '要分享给别人、或不确定对方用什么编辑器时，优先选它。',
-    tipOtherStrong: ' 为该编辑器专用格式',
-    tipOtherBody: '：只有对应编辑器能直接打开，其它编辑器可能无法识别。' +
-        '需要通用分享时请改用 .sb3。',
     filenameLabel: '文件名',
     errorPrefix: '导出失败：',
-    footerHint: '导出后会保存到浏览器的下载目录',
     cancel: '取消',
     exporting: '正在导出…',
-    exportPrefix: '导出 '
+    exportPrefix: '导出为 '
 };
-
-const FORMAT_OPTIONS = [
-    {
-        value: FORMAT.SB3,
-        extension: '.sb3',
-        badge: 'sb3',
-        title: 'Scratch 3 标准工程',
-        description: '兼容 Scratch 3、TurboWarp 与绝大多数改版编辑器，任何情况下都能打开。',
-        recommended: true
-    },
-    {
-        value: FORMAT.STAR,
-        extension: '.star',
-        badge: '★',
-        title: 'Bilup 工程',
-        description: 'Bilup / StartEditor 系（.star）格式，供该体系编辑器直接导入。'
-    },
-    {
-        value: FORMAT.RJ,
-        extension: '.rj',
-        badge: 'RJ',
-        title: 'RemixWarp 工程',
-        description: 'RemixWarp（.rj）格式，元数据与实体分离，适合与使用该编辑器的伙伴交换工程。'
-    }
-];
 
 const MAX_TITLE_LENGTH = 100;
-
-const getOption = value => (
-    FORMAT_OPTIONS.find(option => option.value === value) || FORMAT_OPTIONS[0]
-);
-
-const sanitizeFilename = value => {
-    const raw = typeof value === 'string' ? value : '';
-    // 去掉文件名非法字符，避免 Windows / macOS 上无法落盘
-    const cleaned = raw.replace(/[\\/:*?"<>|]/g, ' ').trim();
-    return cleaned || 'project';
-};
 
 class ExportWindow extends React.Component {
     constructor (props) {
         super(props);
+        // 3D / 混合项目优先 .skye3d；纯 3D 另给 .ocb，2D 项目走 sb3 / skye / star / rj / rj2 / rj3 / ocb
+        const runtime = props.vm && props.vm.runtime;
+        const mode = runtime && runtime.sky3d ? runtime.sky3d.mode : '';
+        this.availableOptions = getExportOptionsFor(props.projectKind, mode);
         this.state = {
-            format: FORMAT.SB3,
+            format: this.availableOptions[0].value,
             filename: sanitizeFilename(props.projectTitle).substring(0, MAX_TITLE_LENGTH),
             busy: false,
             error: null
@@ -93,6 +65,37 @@ class ExportWindow extends React.Component {
         this.handleChangeFilename = this.handleChangeFilename.bind(this);
         this.handleExport = this.handleExport.bind(this);
         this.handleCancel = this.handleCancel.bind(this);
+        this.buildBlob = this.buildBlob.bind(this);
+        this.collectThumbnails = this.collectThumbnails.bind(this);
+        this.fallbackDownload = this.fallbackDownload.bind(this);
+    }
+    /**
+     * 收集角色缩略图，交给 .skye3d 打包进 .thumbs/。
+     * 只收内容层、且当前内存里确实有图（拍失败或被清掉的就不写，免得留空图）。
+     * @returns {Array<{targetId: string, name: string, dataUrl: string,
+     *     models: Array<{modelId: string, modelName: string, dataUrl: string}>}>} 缩略图
+     */
+    collectThumbnails () {
+        const runtime = this.props.vm && this.props.vm.runtime;
+        if (!runtime || !runtime.targets) return [];
+        return runtime.targets
+            .filter(target => target && !target.isStage && target.space === 'content' && target.thumbnail)
+            .map(target => {
+                const modelThumbs = target.modelThumbnails || {};
+                const models = (Array.isArray(target.models) ? target.models : [])
+                    .filter(model => model && model.id && modelThumbs[model.id])
+                    .map(model => ({
+                        modelId: model.id,
+                        modelName: model.name || '',
+                        dataUrl: modelThumbs[model.id]
+                    }));
+                return {
+                    targetId: target.id,
+                    name: target.getName ? target.getName() : 'sprite',
+                    dataUrl: target.thumbnail,
+                    models: models
+                };
+            });
     }
     handleFormatCardClick (event) {
         if (this.state.busy) return;
@@ -116,28 +119,38 @@ class ExportWindow extends React.Component {
     handleCloseBlocked () {
         // 导出进行中：忽略外壳的关闭请求，避免半途中断
     }
-    handleExport () {
-        if (this.state.busy) return;
-        if (!this.props.saveProjectSb3) {
-            this.setState({error: `${TEXT.errorPrefix}项目尚未就绪`});
-            return;
-        }
-
+    buildBlob () {
         const option = getOption(this.state.format);
-        const filename = `${sanitizeFilename(this.state.filename)}${option.extension}`;
-
-        // 先进入加载态，避免大工程导出过程中被重复点击
-        this.setState({busy: true, error: null});
-
-        this.props.saveProjectSb3()
+        if (!this.props.saveProjectSb3) return Promise.reject(new Error('项目尚未就绪'));
+        const runtime = this.props.vm && this.props.vm.runtime;
+        // 防抖队列里可能还有刚改完的模型：先同步补拍，再收集缩略图，
+        // 否则用户改完模型立刻导出，包里会是上一张图。
+        flushThumbnails(this.props.vm);
+        return this.props.saveProjectSb3()
             .then(sb3Blob => exportProjectArchive(sb3Blob, option.value, {
-                title: sanitizeFilename(this.state.filename)
-            }))
+                title: sanitizeFilename(this.state.filename),
+                mode: runtime && runtime.sky3d ? runtime.sky3d.mode : '',
+                thumbnails: this.collectThumbnails()
+            }));
+    }
+    fallbackDownload (filename) {
+        this.setState({busy: true, error: null});
+        return this.buildBlob()
             .then(blob => {
                 downloadBlob(filename, blob);
+                notificationCenter.success(`已导出 ${filename}`, {
+                    key: 'project-export',
+                    duration: 4000
+                });
                 this.setState({busy: false});
                 if (this.props.onClose) this.props.onClose();
-            })
+            });
+    }
+    handleExport () {
+        if (this.state.busy) return;
+        const option = getOption(this.state.format);
+        const filename = `${sanitizeFilename(this.state.filename)}${option.extension}`;
+        this.fallbackDownload(filename)
             .catch(error => {
                 this.setState({
                     busy: false,
@@ -165,7 +178,12 @@ class ExportWindow extends React.Component {
                     {option.recommended && (
                         <span className={styles.recommendTag}>{TEXT.recommended}</span>
                     )}
-                    <span className={selected ? styles.radioDotSelected : styles.radioDot} />
+                    <span
+                        className={styles.checkMark}
+                        aria-hidden="true"
+                    >
+                        {selected ? '✓' : ''}
+                    </span>
                 </div>
                 <div className={styles.formatTitle}>{option.title}</div>
                 <div className={styles.formatDescription}>{option.description}</div>
@@ -174,12 +192,11 @@ class ExportWindow extends React.Component {
     }
     render () {
         const option = getOption(this.state.format);
-        const isSb3 = option.value === FORMAT.SB3;
         return (
             <ThemedWindow
                 title={TEXT.windowTitle}
-                width={820}
-                height={560}
+                width={780}
+                height={520}
                 disableMaximize
                 disableResize
                 className={styles.modalContent}
@@ -189,27 +206,15 @@ class ExportWindow extends React.Component {
                 <div className={styles.body}>
                     <div className={styles.sectionLabel}>{TEXT.sectionFormat}</div>
                     <div className={styles.cardRow}>
-                        {FORMAT_OPTIONS.map(item => this.renderOption(item))}
+                        {this.availableOptions.map(item => this.renderOption(item))}
                     </div>
+                    <div className={styles.formatTip}>{option.tip}</div>
 
-                    <div className={styles.tipBar}>
-                        <span className={styles.tipIcon}>{TEXT.tipIcon}</span>
-                        <div className={styles.tipText}>
-                            {isSb3 ? (
-                                <span>
-                                    <strong>{TEXT.tipSb3Strong}</strong>{TEXT.tipSb3Body}
-                                </span>
-                            ) : (
-                                <span>
-                                    <strong>
-                                        {option.extension}
-                                        {TEXT.tipOtherStrong}
-                                    </strong>
-                                    {TEXT.tipOtherBody}
-                                </span>
-                            )}
+                    {this.state.error && (
+                        <div className={styles.errorBar}>
+                            {this.state.error}
                         </div>
-                    </div>
+                    )}
 
                     <div className={styles.filenameRow}>
                         <span className={styles.filenameLabel}>{TEXT.filenameLabel}</span>
@@ -226,14 +231,7 @@ class ExportWindow extends React.Component {
                         </div>
                     </div>
 
-                    {this.state.error && (
-                        <div className={styles.errorBar}>
-                            {this.state.error}
-                        </div>
-                    )}
-
                     <div className={styles.footer}>
-                        <span className={styles.footerHint}>{TEXT.footerHint}</span>
                         <div className={styles.footerButtons}>
                             <ThemedButton
                                 variant="secondary"
@@ -261,18 +259,28 @@ class ExportWindow extends React.Component {
 
 ExportWindow.propTypes = {
     onClose: PropTypes.func,
+    projectKind: PropTypes.oneOf(['2d', '3d']),
     projectTitle: PropTypes.string,
-    saveProjectSb3: PropTypes.func
+    saveProjectSb3: PropTypes.func,
+    vm: PropTypes.object
 };
 
 ExportWindow.defaultProps = {
+    projectKind: '2d',
     projectTitle: ''
 };
 
-const mapStateToProps = state => ({
-    projectTitle: state.scratchGui.projectTitle,
-    saveProjectSb3: state.scratchGui.vm.saveProjectSb3.bind(state.scratchGui.vm)
-});
+const mapStateToProps = state => {
+    const vm = state.scratchGui.vm;
+    const runtime = vm && vm.runtime;
+    return {
+        projectTitle: state.scratchGui.projectTitle,
+        // 有 sky3d 场景就是 3D / 混合项目，出口只有 .skye3d
+        projectKind: runtime && runtime.sky3d ? '3d' : '2d',
+        vm: vm,
+        saveProjectSb3: vm.saveProjectSb3.bind(vm)
+    };
+};
 
 export default connect(
     mapStateToProps,

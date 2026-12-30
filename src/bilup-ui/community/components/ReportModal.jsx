@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useRef} from 'react';
+import React, {useState} from 'react';
 import {useIntl} from '../../lib/tw-use-intl.jsx';
 import {Flag} from 'lucide-react';
 import api from '../api';
@@ -25,11 +25,6 @@ const ReportModal = ({type, target, context, onClose}) => {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [sent, setSent] = useState(false);
-    const firstRef = useRef(null);
-
-    useEffect(() => {
-        if (firstRef.current) firstRef.current.focus();
-    }, []);
 
     const submit = async () => {
         if (busy) return;
@@ -83,7 +78,6 @@ const ReportModal = ({type, target, context, onClose}) => {
                 <React.Fragment>
                     <label className={styles.label}>{t('mw.community.report.whatWrong', 'What is wrong?')}</label>
                     <select
-                        ref={firstRef}
                         className={styles.select}
                         value={category}
                         onChange={e => setCategory(e.target.value)}

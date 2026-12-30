@@ -64,7 +64,6 @@ const UsernameModalComponent = props => (
             ) : null}
             <Box>
                 <input
-                    autoFocus
                     className={styles.textInput}
                     value={props.value}
                     onChange={props.onChange}

@@ -4,6 +4,16 @@
     box-shadow: 0 0 0 1px $ui-black-transparent;
 }
 
+/* SKYEditor：描边改画在按钮内部（inset）。
+   原因：该按钮所在槽位为了做收起动画带 overflow:hidden，且槽位宽度与
+   按钮一致，向外扩的 1px box-shadow 会被左右两侧裁掉，只剩半条边——
+   在主题色顶栏上就表现为一边粗一边细、发灰发脏的描边。改成 inset 后
+   描边完整落在按钮内，颜色跟随当前前景色：主题色顶栏是白描边，
+   plain 顶栏自动变成深色描边。 */
+:global(html.sky-editor-theme) .community-button {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 50%, transparent);
+}
+
 .community-button-icon {
     height: 1.25rem;
 }

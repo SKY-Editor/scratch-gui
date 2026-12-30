@@ -30,6 +30,7 @@ import FrostedGlassPage from './frosted-glass-page.jsx';
 import ShortcutManager from '../shortcut-manager/shortcut-manager.jsx';
 import {takeSettingsModalInitialView} from '../../lib/settings/modal-view.js';
 import isScratchDesktop from '../../lib/utils/isScratchDesktop.js';
+import {getDesktopBridge} from '../../../platform/host.js';
 
 import {Settings, Zap, Blocks, Palette, PanelTop, Bug, GitBranch, Variable, Radio,
     Globe, SunMoon, Wallpaper, Type, Monitor, Keyboard, ChevronLeft,
@@ -778,7 +779,7 @@ const TabLooksSelect = props => (
 TabLooksSelect.propTypes = {value: PropTypes.string, onChange: PropTypes.func, intl: intlShape};
 
 const WindowStyleSelect = props => {
-    if (typeof window.EditorPreload !== 'undefined') {
+    if (isScratchDesktop()) {
         return (
             <p>
                 <FormattedMessage
@@ -1870,7 +1871,11 @@ class DesktopPage extends React.Component {
 
     componentDidMount () {
         try {
-            this.setState({settings: window.EditorPreload.getDesktopSettings()});
+            const bridge = getDesktopBridge();
+            this.setState({
+                settings: bridge && typeof bridge.getDesktopSettings === 'function' ?
+                    bridge.getDesktopSettings() : null
+            });
         } catch (e) {
             this.setState({settings: null});
         }
@@ -1888,7 +1893,9 @@ class DesktopPage extends React.Component {
                 [key]: value
             }
         }));
-        const result = window.EditorPreload.setDesktopSetting(key, value);
+        const bridge = getDesktopBridge();
+        const result = bridge && typeof bridge.setDesktopSetting === 'function' ?
+            bridge.setDesktopSetting(key, value) : null;
         if (result && typeof result.catch === 'function') {
             result.catch(error => console.error('Failed to set desktop setting:', key, error));
         }
@@ -2051,7 +2058,12 @@ class DesktopPage extends React.Component {
                 />
                 <button
                     className={styles.button}
-                    onClick={() => window.EditorPreload.openUserData()}
+                    onClick={() => {
+                        const bridge = getDesktopBridge();
+                        if (bridge && typeof bridge.openUserData === 'function') {
+                            bridge.openUserData();
+                        }
+                    }}
                 >
                     <FormattedMessage
                         defaultMessage="Open user data folder"
@@ -2270,7 +2282,7 @@ class SettingsModalComponent extends React.Component {
             }
         ];
 
-        if (typeof window.EditorPreload !== 'undefined') {
+        if (isScratchDesktop()) {
             sidebarGroups.splice(sidebarGroups.length - 1, 0, {
                 id: 'desktop',
                 label: intl.formatMessage({id: 'mw.settings.groupDesktop', defaultMessage: 'Desktop'}),

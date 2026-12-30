@@ -64,6 +64,7 @@ const ManagePane = function (props) {
             </div>
 
             <div className={styles.manageBody}>
+                <div key={segment} className={styles.manageStage}>
                 {segment === 'songs' ? (
                     <React.Fragment>
                         <div className={styles.manageSectionHead}>
@@ -118,6 +119,7 @@ const ManagePane = function (props) {
                                         [styles.manageTrackRowSelected]: selected.indexOf(index) >= 0
                                     })}
                                     key={`${track.title}-${index}`}
+                                    style={{'--mp-i': Math.min(index, 10)}}
                                     onContextMenu={event => {
                                         event.preventDefault();
                                         event.stopPropagation();
@@ -172,18 +174,21 @@ const ManagePane = function (props) {
                             <div className={styles.manageEmpty}>{t('manageNoPlaylist')}</div>
                         ) : (
                             <div className={styles.manageCardGrid}>
-                                {sources.map(source => (
+                                {sources.map((source, cardIndex) => (
                                     <div
                                         className={classNames(styles.manageCard, {
                                             [styles.manageCardActive]: source.id === currentSourceId
                                         })}
+                                        data-music-player-context="manage-card"
                                         key={source.id}
+                                        style={{'--mp-i': Math.min(cardIndex, 8)}}
                                         onClick={() => {
                                             onSelectSource(source.id);
                                             setSegment('songs');
                                         }}
                                         onContextMenu={event => {
                                             event.preventDefault();
+                                            event.stopPropagation();
                                             onPlaylistContextMenu(event, source);
                                         }}
                                         role="button"
@@ -256,6 +261,7 @@ const ManagePane = function (props) {
                         <div className={styles.manageNote}>{t('manageNeteaseHint')}</div>
                     </React.Fragment>
                 ) : null}
+                </div>
             </div>
         </div>
     );

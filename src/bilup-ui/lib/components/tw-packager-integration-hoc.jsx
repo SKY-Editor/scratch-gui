@@ -29,9 +29,17 @@ const PackagerIntegrationHOC = function (WrappedComponent) {
                 return;
             }
 
-            if (packagerWindow && packagerWindow.isVisible) {
-                packagerWindow.bringToFront();
-                return;
+            if (packagerWindow) {
+                // 最小化不等于关闭：再次点打包入口必须恢复原窗口，
+                // 不能把它当成“不可见”而新建第二个打包窗口。
+                if (packagerWindow.isMinimized) {
+                    packagerWindow.restore();
+                    return;
+                }
+                if (packagerWindow.isVisible) {
+                    packagerWindow.bringToFront();
+                    return;
+                }
             }
 
             packagerWindow = windowManager.createWindow({

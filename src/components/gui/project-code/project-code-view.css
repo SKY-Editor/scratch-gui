@@ -1,0 +1,436 @@
+/* SKYEditor：左侧 Dock「代码」内容标签页 —— 当前项目 .js 文件代码编辑器。
+   语法高亮层 + 透明输入层精确重叠：继续保留行号、2 空格缩进与 JSON/JS 着色，
+   同时支持直接编辑、Tab/Shift+Tab 缩进与 Ctrl+S / 保存按钮写回工程。
+   中性纯色卡片；明暗两套色值由根节点 data-ui-dark 切换。 */
+
+.view {
+    --pc-bg: #ffffff;
+    --pc-header-bg: #f7f8fa;
+    --pc-border: var(--sky-stroke, rgba(0, 0, 0, 0.14));
+    --pc-text: var(--sky-content-text, rgba(0, 0, 0, 0.88));
+    --pc-muted: var(--sky-content-text-secondary, #64707d);
+    --pc-gutter: #98a1ad;
+    --pc-gutter-bg: #f8f9fa;
+    --pc-line-hover: rgba(0, 0, 0, 0.035);
+    --pc-key: #1f5fbf;
+    --pc-string: #2f7d32;
+    --pc-number: #b45309;
+    --pc-boolean: #7c3aed;
+    --pc-null: #8b5cf6;
+    --pc-punctuation: #6b7280;
+    --pc-notice-bg: #fff7e6;
+    --pc-notice-fg: #8a5a00;
+    --pc-error-bg: #fef0f0;
+    --pc-error-fg: #b42318;
+    --pc-selection: rgba(64, 131, 251, 0.24);
+    --pc-mono-font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --pc-gutter-width: 56px;
+    --pc-code-pad-left: 70px;
+
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    margin: 6px 6px 6px 0;
+    overflow: hidden;
+    border: 1px solid var(--pc-border);
+    border-radius: var(--sky-radius, 12px);
+    background-color: var(--pc-bg);
+    color: var(--pc-text);
+    text-align: left;
+    transition: border-color 0.15s ease;
+}
+
+:global(html[data-ui-dark='true']) .view {
+    --pc-bg: #17181b;
+    --pc-header-bg: #1f2125;
+    --pc-border: var(--sky-stroke, rgba(255, 255, 255, 0.14));
+    --pc-text: rgba(238, 240, 244, 0.92);
+    --pc-muted: var(--sky-content-text-secondary, #9ca3ad);
+    --pc-gutter: #6f7784;
+    --pc-gutter-bg: #1c1d21;
+    --pc-line-hover: rgba(255, 255, 255, 0.035);
+    --pc-key: #8ab4ff;
+    --pc-string: #9ecb8f;
+    --pc-number: #e6b06a;
+    --pc-boolean: #c59cf0;
+    --pc-null: #b9a4ee;
+    --pc-punctuation: #8f98a6;
+    --pc-notice-bg: rgba(230, 176, 106, 0.12);
+    --pc-notice-fg: #e6b06a;
+    --pc-error-bg: rgba(229, 72, 77, 0.12);
+    --pc-error-fg: #ff8f8f;
+    --pc-selection: rgba(64, 131, 251, 0.34);
+}
+
+.view:focus-within {
+    border-color: var(--sky-accent, #4083fb);
+}
+
+.header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: 38px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--pc-border);
+    background-color: var(--pc-header-bg);
+}
+
+.fileGroup {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.fileBadge {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 18px;
+    border-radius: 4px;
+    background-color: var(--sky-accent, #4083fb);
+    color: #ffffff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1;
+}
+
+.fileName {
+    overflow: hidden;
+    color: var(--pc-text);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.statusPill {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    height: 18px;
+    padding: 0 7px;
+    border: 1px solid var(--pc-border);
+    border-radius: 999px;
+    background-color: transparent;
+    color: var(--pc-muted);
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.statusDirty {
+    border-color: transparent;
+    background-color: var(--pc-line-hover);
+    color: var(--pc-text);
+}
+
+.statusBusy {
+    opacity: 0.72;
+}
+
+.statusError {
+    border-color: transparent;
+    background-color: var(--pc-error-bg);
+    color: var(--pc-error-fg);
+}
+
+.actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.lineCount {
+    color: var(--pc-muted);
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--pc-border);
+    border-radius: 6px;
+    background-color: transparent;
+    color: var(--pc-text);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+
+.button:hover:not(:disabled) {
+    background-color: var(--pc-line-hover);
+}
+
+.button:active:not(:disabled) {
+    opacity: 0.78;
+}
+
+.button:disabled {
+    opacity: 0.42;
+    cursor: default;
+}
+
+.saveButton {
+    border-color: transparent;
+    background-color: var(--sky-accent, #4083fb);
+    color: #ffffff;
+}
+
+.saveButton:hover:not(:disabled) {
+    border-color: transparent;
+    background-color: var(--sky-accent-strong, #2f6fe0);
+}
+
+.saveButton:disabled {
+    border-color: transparent;
+    background-color: var(--pc-line-hover);
+    color: var(--pc-muted);
+    opacity: 1;
+}
+
+.notice {
+    flex: 0 0 auto;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--pc-border);
+    font-size: 11px;
+    line-height: 1.5;
+    word-break: break-word;
+}
+
+.noticeWarn {
+    background-color: var(--pc-notice-bg);
+    color: var(--pc-notice-fg);
+}
+
+.noticeError {
+    background-color: var(--pc-error-bg);
+    color: var(--pc-error-fg);
+}
+
+.editorShell {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background-color: var(--pc-bg);
+}
+
+.gutter {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    width: var(--pc-gutter-width);
+    overflow: hidden;
+    border-right: 1px solid var(--pc-border);
+    background-color: var(--pc-gutter-bg);
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.gutterInner {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    padding: 12px 10px 16px 8px;
+    color: var(--pc-gutter);
+    font-family: var(--pc-mono-font);
+    font-size: 11.5px;
+    line-height: 20px;
+    text-align: right;
+    will-change: transform;
+}
+
+.lineNumber {
+    display: block;
+    height: 20px;
+    font-size: 11.5px;
+    line-height: 20px;
+}
+
+.codeLayer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.highlight {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin: 0;
+    padding: 12px 16px 16px var(--pc-code-pad-left);
+    color: var(--pc-text);
+    font-family: var(--pc-mono-font);
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 20px;
+    white-space: pre;
+    font-variant-ligatures: none;
+    tab-size: 2;
+    will-change: transform;
+}
+
+.highlight code {
+    display: block;
+    font: inherit;
+}
+
+.highlightComposing {
+    visibility: hidden;
+}
+
+.line {
+    display: block;
+    height: 20px;
+    line-height: 20px;
+    white-space: pre;
+}
+
+.tokenKey {
+    color: var(--pc-key);
+}
+
+.tokenString {
+    color: var(--pc-string);
+}
+
+.tokenNumber {
+    color: var(--pc-number);
+}
+
+.tokenBoolean {
+    color: var(--pc-boolean);
+}
+
+.tokenNull {
+    color: var(--pc-null);
+}
+
+.tokenPunctuation {
+    color: var(--pc-punctuation);
+}
+
+/* 透明输入层：文字由下方高亮层显示，这里只保留光标与选区。
+   字体、字号、行高、内边距必须与 .highlight 完全一致，否则光标会错位。 */
+.editorInput {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 12px 16px 16px var(--pc-code-pad-left);
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    resize: none;
+    background-color: transparent;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    caret-color: var(--pc-text);
+    font-family: var(--pc-mono-font);
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 20px;
+    font-variant-ligatures: none;
+    tab-size: 2;
+    white-space: pre;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--pc-border) transparent;
+    scrollbar-width: thin;
+}
+
+.editorInput::selection {
+    background-color: var(--pc-selection);
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+}
+
+/* 输入法组合期间临时显示输入层纯文本并隐藏高亮层，避免候选字不可见或文字重影。 */
+.editorInputComposing {
+    color: var(--pc-text);
+    -webkit-text-fill-color: var(--pc-text);
+}
+
+/* 全站 #theme-fonts 用 *:not(...)!important（权重 0,8,0）统一界面字体，
+   代码区必须保留等宽字体才能让缩进和列对齐；用 #app 提权 + !important 覆盖。 */
+:global(#app) .gutterInner,
+:global(#app) .gutterInner *,
+:global(#app) .highlight,
+:global(#app) .highlight *,
+:global(#app) .editorInput {
+    font-family: var(--pc-mono-font) !important;
+}
+
+:global(#app) .gutterInner .lineNumber {
+    font-size: 11.5px !important;
+    line-height: 20px !important;
+}
+
+:global(#app) .highlight {
+    font-size: 12.5px !important;
+    line-height: 20px !important;
+}
+
+:global(#app) .editorInput {
+    font-size: 12.5px !important;
+    line-height: 20px !important;
+}
+
+.empty {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 0;
+    padding: 24px;
+    color: var(--pc-muted);
+    font-size: 12.5px;
+    line-height: 1.55;
+    text-align: center;
+}
+
+.emptyTitle {
+    color: var(--pc-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+    .lineCount {
+        display: none;
+    }
+}

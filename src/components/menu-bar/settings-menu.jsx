@@ -28,7 +28,9 @@ const SettingsMenu = ({
     onRequestClose,
     onRequestOpen,
     settingsMenuOpen,
-    uiTheme
+    uiTheme,
+    skyControlId,
+    embeddedTriggerTestId
 }) => {
     const titleMessage = (
         <FormattedMessage
@@ -42,6 +44,8 @@ const SettingsMenu = ({
         return (
             <div
                 className={`${menuBarStyles.menuBarItem} ${menuBarStyles.hoverable}`}
+                data-sky-agent-control={skyControlId || undefined}
+                data-testid={embeddedTriggerTestId || undefined}
                 // eslint-disable-next-line react/jsx-no-bind
                 onClick={() => onOpenSettingsWindow('account')}
             >
@@ -133,7 +137,13 @@ SettingsMenu.propTypes = {
     onRequestClose: PropTypes.func,
     onRequestOpen: PropTypes.func,
     settingsMenuOpen: PropTypes.bool,
-    uiTheme: PropTypes.string
+    uiTheme: PropTypes.string,
+    skyControlId: PropTypes.string,
+    embeddedTriggerTestId: PropTypes.string
+};
+
+SettingsMenu.defaultProps = {
+    skyControlId: 'editor.openSettings'
 };
 
 export default SettingsMenu;

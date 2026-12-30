@@ -32,7 +32,9 @@ export default async function ({ addon, console, msg }) {
       // e.key is not enough because on macOS, option+x types ≈ and shift+option+x types ˛
       // e.keyCode is always 88 when pressing x regardless of modifier keys, so that's how we'll handle macOS.
       // Because keyCode is deprecated we'll still check e.key in case keyCode is not as reliable as we think it is
-      if (e.altKey && (e.key.toLowerCase() === "x" || e.keyCode === 88) && !addon.self.disabled) {
+      // 输入法组合输入时 key 可能缺失，先归一化再比较，避免捕获阶段抛 TypeError。
+      const key = typeof e.key === "string" ? e.key.toLowerCase() : "";
+      if (e.altKey && (key === "x" || e.keyCode === 88) && !addon.self.disabled) {
         e.preventDefault();
         e.stopImmediatePropagation();
         setPaused(!isPaused());

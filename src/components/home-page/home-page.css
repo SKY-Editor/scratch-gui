@@ -1,0 +1,403 @@
+/* ===========================================================================
+ * 编辑器首页（仿 VS Code 欢迎页）
+ * ---------------------------------------------------------------------------
+ * 纯色背景：不铺渐变、不画卡片，只用「大字标语 + 主题色文字型动作行」。
+ * 页面在主内容区内绝对定位，占满项目标签栏以下的编辑区，四周留 6px 模块缝。
+ * 深浅模式各自一套纯色底与文字色，跟随 html[data-ui-dark='true']。
+ * =========================================================================== */
+
+.home {
+    position: absolute;
+    /* 首页改成和舞台、代码区、角色区一致的浮动卡片：
+       与项目标签栏、屏幕右缘、屏幕底边各留 6px 模块缝。
+       顶部 = 主内容区顶部 + 6px 缝。 */
+    top: 6px;
+    right: 6px;
+    /* 状态栏常驻保留 26px 占位后，首页卡片向下延伸 20px（26px 状态栏 - 6px 底缝），
+       视觉上仍与屏幕底边留 6px 模块缝。 */
+    bottom: -20px;
+    left: 6px;
+    z-index: 486; /* 高于编辑区，低于标签栏 489 / 菜单栏 491 */
+    box-sizing: border-box;
+    /* 纯色底，不做任何渐变 */
+    background: #ffffff;
+    color: var(--sky-content-text, #41464d);
+    font-family: inherit;
+    overflow: hidden;
+    border: 1px solid var(--ui-black-transparent);
+    border-radius: var(--sky-radius);
+}
+
+/* 竖向 Dock 存在时，首页左缘让出浮动 Dock 的总占位：
+   8px 左缝 + 52px Dock + 8px 右缝 = 68px。 */
+
+.home-with-dock {
+    left: 68px;
+}
+
+/* 首页所有内容跟随明暗切换时走同一套颜色过渡（图标 fill/stroke 一并覆盖） */
+
+.home,
+.home * {
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease,
+        box-shadow 160ms ease, fill 160ms ease, stroke 160ms ease;
+}
+
+html[data-ui-dark='true'] .home {
+    background: #1f1f1f;
+    color: var(--sky-content-text, #c9c9c9);
+}
+
+.scroll {
+    height: 100%;
+    box-sizing: border-box;
+    padding: 44px 64px 40px;
+    overflow: auto;
+}
+
+.inner {
+    max-width: 1180px;
+}
+
+.file-input {
+    display: none;
+}
+
+/* ── 大字标语 ───────────────────────────────────────────────────────── */
+
+.title {
+    margin: 0;
+    padding: 0 0 22px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    font-size: 34px;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: 0.2px;
+    color: var(--sky-content-text-strong, #30353b);
+}
+
+html[data-ui-dark='true'] .title {
+    border-bottom-color: rgba(255, 255, 255, 0.07);
+    color: var(--sky-content-text-strong, #d8d8d8);
+}
+
+/* ── 两栏 ───────────────────────────────────────────────────────────── */
+
+.columns {
+    display: grid;
+    grid-template-columns: minmax(320px, 1fr) 340px;
+    gap: 72px;
+    align-items: start;
+    margin: 34px 0 0;
+}
+
+.main-column,
+.side-column {
+    min-width: 0;
+}
+
+/* 「最近项目」被「最近项目」按钮触发时轻微高亮，提示用户看这里 */
+
+.recent-flash {
+    animation: skyHomeRecentFlash 1.2s ease-out 1;
+}
+
+@keyframes skyHomeRecentFlash {
+    0% {
+    background: var(--sky-accent-soft, rgba(77, 170, 252, 0.16));
+    }
+    100% {
+        background: transparent;
+    }
+}
+
+.section-title {
+    margin: 0 0 10px;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--sky-content-text-secondary, #5f656d);
+}
+
+html[data-ui-dark='true'] .section-title {
+    color: var(--sky-content-text-secondary, #a3a3a3);
+}
+
+/* ── 启动动作 ───────────────────────────────────────────────────────── */
+
+.action-list,
+.recent-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.action {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 5px 6px;
+    margin: 0 0 4px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    /* 内容文字用灰黑，图标单独取主题色，避免整行都是高饱和强调色 */
+    color: var(--sky-content-text, #41464d);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+}
+
+.action:hover .action-text {
+    color: var(--sky-content-text-strong, #30353b);
+    text-decoration: underline;
+}
+
+.action:focus-visible {
+    outline: 1px solid var(--sky-accent-strong, #005fb8);
+    outline-offset: -1px;
+}
+
+.action-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--sky-icon-color, var(--sky-accent-strong, #005fb8));
+    opacity: 0.95;
+}
+
+.action-text {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* ── 「新建项目」下拉（2D / 3D） ─────────────────────────────────────── */
+
+.new-entry {
+    position: relative;
+}
+
+.new-caret {
+    flex: none;
+    margin-left: 2px;
+    font-size: 10px;
+    line-height: 1;
+    opacity: 0.7;
+}
+
+.new-menu {
+    position: absolute;
+    top: calc(100% - 1px);
+    left: 0;
+    z-index: 2;
+    width: 260px;
+    padding: 5px;
+    box-sizing: border-box;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: 0 10px 24px rgba(21, 46, 82, 0.18);
+}
+
+html[data-ui-dark='true'] .new-menu {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: #252526;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.new-menu-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    padding: 7px 10px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.new-menu-item:hover {
+    background: var(--sky-accent-soft, rgba(0, 95, 184, 0.1));
+}
+
+html[data-ui-dark='true'] .new-menu-item:hover {
+    background: var(--sky-accent-soft, rgba(77, 170, 252, 0.18));
+}
+
+.new-menu-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    line-height: 1.3;
+    color: var(--sky-content-text, #41464d);
+}
+
+html[data-ui-dark='true'] .new-menu-title {
+    color: var(--sky-content-text, #c9c9c9);
+}
+
+.new-menu-badge {
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--sky-accent-soft, rgba(0, 95, 184, 0.12));
+    color: var(--sky-accent-strong, #005fb8);
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+html[data-ui-dark='true'] .new-menu-badge {
+    background: var(--sky-accent-soft, rgba(77, 170, 252, 0.18));
+    color: var(--sky-accent, #4daafc);
+}
+
+.new-menu-hint {
+    font-size: 11px;
+    line-height: 1.3;
+    color: var(--sky-content-text-secondary, #5f656d);
+}
+
+html[data-ui-dark='true'] .new-menu-hint {
+    color: var(--sky-content-text-secondary, #a3a3a3);
+}
+
+html[data-ui-dark='true'] .action {
+    color: var(--sky-content-text, #c9c9c9);
+}
+
+html[data-ui-dark='true'] .action:focus-visible {
+    outline-color: var(--sky-accent, #4daafc);
+}
+
+/* ── 最近项目 ───────────────────────────────────────────────────────── */
+
+.empty {
+    margin: 0;
+    padding: 4px 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--sky-content-text-secondary, #5f656d);
+}
+
+html[data-ui-dark='true'] .empty {
+    color: var(--sky-content-text-secondary, #a3a3a3);
+}
+
+.recent-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 5px 6px;
+    margin: 0 0 4px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--sky-content-text, #41464d);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+}
+
+.recent-item:hover .recent-name {
+    color: var(--sky-content-text-strong, #30353b);
+    text-decoration: underline;
+}
+
+.recent-item:focus-visible {
+    outline: 1px solid var(--sky-accent-strong, #005fb8);
+    outline-offset: -1px;
+}
+
+html[data-ui-dark='true'] .recent-item {
+    color: var(--sky-content-text, #c9c9c9);
+}
+
+html[data-ui-dark='true'] .recent-item:focus-visible {
+    outline-color: var(--sky-accent, #4daafc);
+}
+
+.recent-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--sky-icon-color, var(--sky-accent-strong, #005fb8));
+    opacity: 0.95;
+}
+
+.recent-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.recent-dirty {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.7;
+}
+
+.recent-active {
+    flex: none;
+    margin-left: 2px;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--sky-accent-soft, rgba(0, 95, 184, 0.12));
+    font-size: 11px;
+    line-height: 18px;
+    color: inherit;
+    opacity: 0.9;
+}
+
+html[data-ui-dark='true'] .recent-active {
+    background: var(--sky-accent-soft, rgba(77, 170, 252, 0.18));
+}
+
+/* 首页独立页面：窄窗口下两栏改为单栏，避免旧版 1180px 内宽把页面撑出横向滚动。 */
+@media (max-width: 920px) {
+    .scroll {
+        padding: 32px 32px 28px;
+    }
+
+    .columns {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 30px;
+        margin-top: 26px;
+    }
+}
+
+@media (max-width: 640px) {
+    .scroll {
+        padding: 24px 20px;
+    }
+
+    .title {
+        font-size: 28px;
+    }
+}

@@ -21,6 +21,7 @@ import {connect} from 'react-redux';
 import {compose} from 'redux';
 import {FormattedMessage, defineMessages, injectIntl, intlShape} from 'react-intl';
 import {getIsLoading} from '../reducers/project-state.js';
+import {PROJECT_PAGE_HOME} from '../reducers/project-page.js';
 import AppStateHOC from '../lib/app-state-hoc.jsx';
 import ErrorBoundaryHOC from '../lib/error-boundary-hoc.jsx';
 import TWProjectMetaFetcherHOC from '../lib/tw-project-meta-fetcher-hoc.jsx';
@@ -31,6 +32,7 @@ import SettingsStore from '../addons/settings-store-singleton';
 import '../lib/tw-fix-history-api';
 import GUI from './render-gui.jsx';
 import MenuBar from '../components/menu-bar/menu-bar.jsx';
+import PlayerProjectTabs from '../containers/player-project-tabs.jsx';
 import ProjectInput from '../components/tw-project-input/project-input.jsx';
 import FeaturedProjects from '../components/tw-featured-projects/featured-projects.jsx';
 import Description from '../components/tw-description/description.jsx';
@@ -43,6 +45,7 @@ import {loadServiceWorker} from './load-service-worker';
 import runAddons from '../addons/entry';
 import InvalidEmbed from '../components/tw-invalid-embed/invalid-embed.jsx';
 import {APP_NAME} from '../lib/brand.js';
+import {peekSkyPlayerSession} from '../lib/sky-tab-session.js';
 
 import styles from './interface.css';
 
@@ -57,7 +60,7 @@ const handleClickAddonSettings = addonId => {
 
 const messages = defineMessages({
     defaultTitle: {
-        defaultMessage: 'Run Scratch projects faster',
+        defaultMessage: '愿此行，终抵群星',
         description: 'Title of homepage',
         id: 'tw.guiDefaultTitle'
     }
@@ -159,7 +162,11 @@ const Footer = () => (
                     </a>
                 </div>
                 <div className={styles.footerSection}>
-                    <a href="https://scratch.mit.edu/users/GarboMuffin/#comments">
+                    <a
+                        href="feedback.html"
+                        rel="noopener noreferrer"
+                        target="_blank"
+                    >
                         <FormattedMessage
                             defaultMessage="Feedback & Bugs"
                             description="Link to feedback/bugs page"
@@ -189,15 +196,53 @@ const Footer = () => (
 class Interface extends React.Component {
     constructor (props) {
         super(props);
+        this.state = {
+            skyPlayerSession: props.skyPlayerSession || null,
+            skyPlayerLoading: !!(props.skyPlayerLoadSession && !props.skyPlayerSession)
+        };
+        this.mounted = false;
         this.handleUpdateProjectTitle = this.handleUpdateProjectTitle.bind(this);
     }
-    componentDidUpdate (prevProps) {
+    componentDidMount () {
+        this.mounted = true;
+        if (this.props.skyPlayerLoadSession && !this.props.skyPlayerSession) {
+            peekSkyPlayerSession().then(
+                session => {
+                    if (!this.mounted) return;
+                    this.setState({skyPlayerSession: session || null, skyPlayerLoading: false});
+                },
+                () => {
+                    if (!this.mounted) return;
+                    this.setState({skyPlayerSession: null, skyPlayerLoading: false});
+                }
+            );
+        }
+        this.handleUpdateProjectTitle(this.props.projectTitle);
+    }
+    componentWillUnmount () {
+        this.mounted = false;
+    }
+    componentDidUpdate (prevProps, prevState) {
         if (prevProps.isLoading && !this.props.isLoading) {
             loadServiceWorker();
         }
+        if (prevProps.activePage !== this.props.activePage ||
+            prevProps.projectTitle !== this.props.projectTitle ||
+            prevState.skyPlayerSession !== this.state.skyPlayerSession) {
+            this.handleUpdateProjectTitle(this.props.projectTitle);
+        }
     }
     handleUpdateProjectTitle (title, isDefault) {
-        if (isDefault || !title) {
+        const skyPlayerProject = this.state.skyPlayerSession &&
+            this.state.skyPlayerSession.activeProject;
+        if (skyPlayerProject && skyPlayerProject.title) {
+            document.title = `${skyPlayerProject.title} - ${APP_NAME}`;
+            return;
+        }
+        const isSkyEditorHome = !this.props.isPlayerOnly &&
+            this.props.uiTheme === 'sky-editor' &&
+            this.props.activePage === PROJECT_PAGE_HOME;
+        if (isSkyEditorHome || isDefault || !title) {
             document.title = `${APP_NAME} - ${this.props.intl.formatMessage(messages.defaultTitle)}`;
         } else {
             document.title = `${title} - ${APP_NAME}`;
@@ -206,6 +251,9 @@ class Interface extends React.Component {
     render () {
         if (isInvalidEmbed) {
             return <InvalidEmbed />;
+        }
+        if (this.state.skyPlayerLoading) {
+            return <div className={styles.container} />;
         }
 
         const {
@@ -218,21 +266,28 @@ class Interface extends React.Component {
             isPlayerOnly,
             isRtl,
             projectId,
+            skyPlayerLoadSession,
+            uiTheme,
             /* eslint-enable no-unused-vars */
             ...props
         } = this.props;
-        const isHomepage = isPlayerOnly && !isFullScreen;
+        const skyPlayerSession = this.state.skyPlayerSession;
+        const isSkyProjectPlayer = isPlayerOnly && !isFullScreen &&
+            uiTheme === 'sky-editor' && !!skyPlayerSession &&
+            !!skyPlayerSession.activeProject;
+        const isPlayerChrome = isPlayerOnly && !isFullScreen;
+        const isHomepage = isPlayerChrome && !isSkyProjectPlayer;
         const isEditor = !isPlayerOnly;
         return (
             <div
                 className={classNames(styles.container, {
-                    [styles.playerOnly]: isHomepage,
+                    [styles.playerOnly]: isPlayerChrome,
                     [styles.editor]: isEditor
                 })}
                 dir={isRtl ? 'rtl' : 'ltr'}
             >
                 <TWWindchimeSubmitter />
-                {isHomepage ? (
+                {isPlayerChrome ? (
                     <div className={styles.menu}>
                         <WrappedMenuBar
                             canChangeLanguage
@@ -241,6 +296,9 @@ class Interface extends React.Component {
                             enableSeeInside
                             onClickAddonSettings={handleClickAddonSettings}
                         />
+                        {uiTheme === 'sky-editor' ? (
+                            <PlayerProjectTabs session={skyPlayerSession} />
+                        ) : null}
                     </div>
                 ) : null}
                 <div
@@ -256,6 +314,7 @@ class Interface extends React.Component {
                         backpackVisible
                         backpackHost="_local_"
                         {...props}
+                        skyPlayerSession={skyPlayerSession}
                     />
                     {isHomepage ? (
                         <React.Fragment>
@@ -353,6 +412,7 @@ class Interface extends React.Component {
 }
 
 Interface.propTypes = {
+    activePage: PropTypes.string,
     intl: intlShape,
     hasCloudVariables: PropTypes.bool,
     customStageSize: PropTypes.shape({
@@ -367,10 +427,23 @@ Interface.propTypes = {
     isLoading: PropTypes.bool,
     isPlayerOnly: PropTypes.bool,
     isRtl: PropTypes.bool,
-    projectId: PropTypes.string
+    projectId: PropTypes.string,
+    projectTitle: PropTypes.string,
+    skyPlayerLoadSession: PropTypes.bool,
+    skyPlayerSession: PropTypes.shape({
+        activeId: PropTypes.string,
+        tabs: PropTypes.array,
+        activeProject: PropTypes.shape({
+            id: PropTypes.string,
+            title: PropTypes.string,
+            snapshot: PropTypes.any
+        })
+    }),
+    uiTheme: PropTypes.string
 };
 
 const mapStateToProps = state => ({
+    activePage: state.scratchGui.projectPage.activePage,
     hasCloudVariables: state.scratchGui.tw.hasCloudVariables,
     customStageSize: state.scratchGui.customStageSize,
     description: state.scratchGui.tw.description,
@@ -378,7 +451,9 @@ const mapStateToProps = state => ({
     isLoading: getIsLoading(state.scratchGui.projectState.loadingState),
     isPlayerOnly: state.scratchGui.mode.isPlayerOnly,
     isRtl: state.locales.isRtl,
-    projectId: state.scratchGui.projectState.projectId
+    projectId: state.scratchGui.projectState.projectId,
+    projectTitle: state.scratchGui.projectTitle,
+    uiTheme: state.scratchGui.uiTheme
 });
 
 const mapDispatchToProps = () => ({});

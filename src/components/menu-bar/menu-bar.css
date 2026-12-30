@@ -95,7 +95,7 @@
     top: 50%;
     left: 0;
     right: 0;
-    height: 34px;
+    height: var(--sky-menu-control-height, 30px);
     transform: translateY(-50%);
     border-radius: var(--sky-radius-sm);
     background-color: $ui-black-transparent;
@@ -110,6 +110,53 @@
 .title-field-growable {
     flex-grow: 1;
     width: 2rem;
+}
+
+/* SKY：首页隐藏项目名称框，项目页展开。
+   不再用 CSS transition 动画 max-width / margin / padding：这些属性会逐帧
+   触发布局重排，和项目页首次渲染抢主线程时会让展开动画整段卡住。
+   隐藏/显示占位一次切到终态，由 MenuBar 的 FLIP（仅 transform / opacity）
+   完成邻近控件让位和名称框淡入；这里的 padding/负 margin 仍用于给聚焦外圈留空间。 */
+.title-slot {
+    /* SKY 修复：标题框聚焦外圈（box-shadow 4px）会在左右被 overflow:hidden 裁切。
+       用 4px 内边距给外圈留出绘制空间，再用等量负外边距抵消，保持原占位与输入框宽度不变。 */
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: calc(#{$menu-bar-item-max-width} + 8px);
+    overflow: hidden;
+    padding-left: 4px;
+    padding-right: 4px;
+    opacity: 1;
+    margin-left: -4px;
+    margin-right: -4px;
+}
+.title-slot.title-slot-home {
+    max-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    margin-left: -0.5rem;
+    margin-right: -0.5rem;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* SKY：「查看作品页面」按钮只在作品页出现。
+   与作品名称框共用同一套展开策略：布局占位直接切终态，
+   位移/淡入由 MenuBar 的 transform / opacity 动画承担，不再过渡宽度和外边距。 */
+.community-button-slot {
+    min-width: 0;
+    max-width: $menu-bar-item-max-width;
+    overflow: hidden;
+    opacity: 1;
+    margin-left: 0;
+    margin-right: 0;
+}
+.community-button-slot.community-button-slot-home {
+    max-width: 0;
+    margin-left: -0.5rem;
+    margin-right: -0.5rem;
+    opacity: 0;
+    pointer-events: none;
 }
 
 .file-group {
@@ -128,52 +175,172 @@
     z-index: $z-index-menu-bar;
 }
 
+/* 文件 → 新建：二级菜单（悬停「新建」向右展开的浮层）
+   ─────────────────────────────────────────────────────────────────────────
+   不复用 MenuComponent 的 Submenu：顶栏菜单 Portal 到 body 且旧规则把
+   [class*='submenu'] 压成 visibility:hidden / max-height:0，点不到。
+   这里用宿主 + 绝对定位浮层自行实现，配色直接取顶栏下拉的统一令牌
+   --sky-ctx2-*（与右键菜单同一套），深浅主题自动跟随。 */
+.new-project-flyout-host {
+    position: relative;
+}
+
+.new-project-caret {
+    margin-left: 8px;
+    font-size: 10px;
+    opacity: 0.7;
+}
+
+.new-project-flyout {
+    position: absolute;
+    /* 上沿对齐所属「新建」按钮，与主菜单外沿留 4px 间距 */
+    top: 0;
+    left: calc(100% + 4px + var(--sky-ctx2-pad, 0px) + var(--sky-ctx2-bw, 0px));
+    z-index: 2;
+    width: 236px;
+    padding: 5px;
+    box-sizing: border-box;
+    background-color: var(--sky-ctx2-outer-bg, #ffffff);
+    color: var(--sky-ctx2-fg, #1f2430);
+    border: 1px solid var(--sky-ctx2-border, rgba(0, 0, 0, 0.12));
+    border-radius: var(--sky-ctx2-radius, 12px);
+    box-shadow: var(--sky-ctx2-shadow, 0 10px 24px rgba(21, 46, 82, 0.2));
+    animation: skyNewProjectSubIn 120ms ease-out both;
+}
+
+/* 悬停桥：穿过二级菜单与主菜单之间的间隙不收起 */
+.new-project-flyout::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    width: calc(4px + var(--sky-ctx2-pad, 0px) + var(--sky-ctx2-bw, 0px));
+    pointer-events: auto;
+}
+
+/* 与右键菜单入场动效一致：淡入 + 向下 6px 滑入 */
+@keyframes skyNewProjectSubIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .new-project-flyout {
+        animation: none;
+    }
+}
+
+.new-project-flyout-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    padding: 7px 10px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: var(--sky-ctx2-inner, 6px);
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.new-project-flyout-item + .new-project-flyout-item {
+    margin-top: var(--sky-ctx2-gap, 2px);
+}
+
+.new-project-flyout-item:hover {
+    background-color: var(--sky-ctx2-hover-bg, var(--sky-accent-soft, rgba(76, 151, 255, 0.14)));
+}
+
+.new-project-flyout-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 1.3;
+}
+
+/* 「新建 3D 项目」右侧的测试标记：小号胶囊，不抢标题的视觉重量 */
+.new-project-flyout-badge {
+    padding: 1px 5px;
+    border-radius: 999px;
+    background-color: var(--sky-accent-soft, rgba(76, 151, 255, 0.16));
+    color: var(--sky-accent-strong, #2f6fd0);
+    font-size: 10px;
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+}
+
+.new-project-flyout-hint {
+    font-size: 11px;
+    line-height: 1.3;
+    opacity: 0.62;
+}
+
 .feedback-link {
     color: $menu-bar-background;
     text-decoration: none;
 }
 
-/* SKY: 深色模式下顶栏与按钮底色都偏深，若文字仍用品牌蓝，会与按钮底色
-   几乎同色（实拍：按钮底色 rgb(83,129,210)、文字 rgb(50,105,201)，看不清）。
-   深色模式一律跟随顶栏前景色，保证「SKYEditor 反馈」正常显示。 */
-:global(html[data-ui-dark='true']) .feedback-link {
-    color: var(--menu-bar-foreground, #ffffff);
-}
-
+/* SKY: 深色模式下「SKYEditor 反馈」固定白底，文字用主题色（白底上取原色压暗版，
+   保证任何 accent 都有足够对比）。不再跟随顶栏前景色，也不再使用半透明底。 */
 :global(html.sky-editor-theme) {
-    /* 反馈按钮底色：顶栏为深色时用半透明白，避免"只见白块" */
+    --sky-menu-control-height: 30px;
     --sky-menu-feedback-bg: #ffffff;
 }
 
 :global(html.sky-editor-theme[data-ui-dark='true']) {
-    --sky-menu-feedback-bg: rgba(255, 255, 255, 0.16);
-}
-
-/* SKY: 暗色模式 + 顶栏使用主题色时，顶栏本身就是品牌亮色（如 #1c86ff），
-   再叠 16% 半透明白会让胶囊比顶栏更亮，白字几乎糊进底色（实拍：反馈按钮看不清）。
-   这一态改用半透明黑底，既保留按钮形态，又拉回白字对比；
-   关闭主题色的暗色顶栏是深底 #1E2027，仍沿用上面的半透明白底即可。 */
-:global(html.sky-editor-theme[data-ui-dark='true']:not([data-sky-menubar-theme='plain'])) {
-    --sky-menu-feedback-bg: rgba(0, 0, 0, 0.20);
+    --sky-menu-feedback-bg: #ffffff;
 }
 
 /* SKY: 关闭「编辑器菜单栏使用主题色」后顶栏是白底，白色胶囊会与顶栏融成一片，
-   改用极淡黑底，让「SKYEditor 反馈」仍保留按钮形态（文字为品牌蓝，两态都可读）。 */
+   改用极淡黑底，让「SKYEditor 反馈」仍保留按钮形态（文字为主题色，两态都可读）。 */
 :global(html.sky-editor-theme[data-sky-menubar-theme='plain']:not([data-ui-dark='true'])) {
     --sky-menu-feedback-bg: rgba(0, 0, 0, 0.05);
+}
+
+/* 首页隐藏作品名称栏和「查看作品页面」后，两个收起占位的负外边距
+   会把「工具」与「SKYEditor 反馈」之间的间距一并抵消；这里只给首页
+   反馈入口补回一个标准菜单间距，项目页布局不受影响。 */
+.feedback-home {
+    margin-left: 0.5rem;
 }
 
 .feedback-button {
     /* 上游官方原值：TurboWarp 主题下保持白底直角的官方胶囊按钮 */
     background-color: white;
-    color: inherit;
+    color: #575e75;
     height: 34px;
 }
 
-/* SKYEditor 皮肤：底色改为跟随顶栏明暗，并与「音乐」按钮统一圆角 */
+/* SKYEditor 皮肤：白底 + 主题色文字（plain 顶栏下改极淡黑底，见上） */
 :global(html.sky-editor-theme) .feedback-button {
     background-color: var(--sky-menu-feedback-bg);
+    color: var(--sky-accent-on-light, var(--sky-accent, #1c86ff));
+    border: 1px solid var(--sky-theme-border, rgba(28, 134, 255, 0.24));
+    border-color: color-mix(in srgb, var(--sky-accent, #1c86ff) 24%, transparent);
     border-radius: var(--sky-radius-sm);
+    box-sizing: border-box;
+    height: var(--sky-menu-control-height, 30px);
+}
+
+/* 深色 / 主题色顶栏下同样是白底 + 主题色文字，hover 保持白底 */
+:global(html.sky-editor-theme[data-ui-dark='true']) .feedback-button,
+:global(html.sky-editor-theme) .feedback-button:hover,
+:global(html.sky-editor-theme) .feedback-button:active {
+    background-color: var(--sky-menu-feedback-bg);
+    color: var(--sky-accent-on-light, var(--sky-accent, #1c86ff));
 }
 
 /* SKY: 音乐播放器按钮——避免复用 feedback-button 的硬编码白底导致深色
@@ -183,7 +350,7 @@
     background: transparent;
     color: inherit;
     border: none;
-    height: 34px;
+    height: var(--sky-menu-control-height, 34px);
     padding: 0 12px;
     border-radius: 6px;
     display: inline-flex;
@@ -215,6 +382,10 @@
 
 .menu-bar-button {
     height: $menu-bar-button-size;
+}
+
+:global(html.sky-editor-theme) .menu-bar-button {
+    height: var(--sky-menu-control-height, 30px);
 }
 
 .remix-button {
@@ -398,8 +569,7 @@
 }
 
 /* ③ 关闭主题色（浅色模式）：白底 + 近黑字。
-      文字与按钮走 inherit（.menu-item-link / .feedback-button / .music-player-button
-      都是 color: inherit），因此这一条同时把顶栏文字和按钮变成黑色。 */
+      文字走 inherit；「SKYEditor 反馈」按钮单独保持白底 + 主题色文字。 */
 :global(html.sky-editor-theme[data-sky-menubar-theme='plain']:not([data-ui-dark='true'])) .menu-bar {
     background-color: #f7f8fa;
     background-image: none;
@@ -443,4 +613,25 @@
 }
 :global(html.sky-editor-theme) .profile-icon {
     border-radius: var(--sky-radius-sm);
+}
+
+/* 桌面壳：菜单栏同时充当窗口标题栏（无边框窗口）。
+   右侧 138px 留给 DesktopWindowControls，其余空白区域可拖动窗口。 */
+.desktop-titlebar {
+    -webkit-app-region: drag;
+    padding-right: 138px;
+}
+
+.desktop-titlebar * {
+    -webkit-app-region: no-drag;
+}
+
+.desktop-titlebar .main-menu,
+.desktop-titlebar .menu-bar-spacer,
+.desktop-titlebar .account-area {
+    -webkit-app-region: drag;
+}
+
+.desktop-titlebar .main-menu > * {
+    -webkit-app-region: no-drag;
 }
