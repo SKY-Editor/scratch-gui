@@ -370,9 +370,9 @@ const resolveMediaPath = SB => {
         return SB.pathToMedia;
     }
     try {
-        return new URL('/static/blocks-media/default/', window.location.href).href;
+        return new URL('static/blocks-media/default/', window.location.href).href;
     } catch (error) {
-        return '/static/blocks-media/default/';
+        return 'static/blocks-media/default/';
     }
 };
 

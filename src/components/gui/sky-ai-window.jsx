@@ -12,7 +12,7 @@ import {accounts} from '../../../../skyeditor-account/src/index.js';
 import skyAiIcon from './icon--sky-ai.svg';
 
 // skyeditor-agent UMD 脚本路径：经 scratch-gui 静态目录（static/ 由 server.js 托管）
-const AGENT_SCRIPT_URL = '/static/skyeditor-agent.js';
+const AGENT_SCRIPT_URL = 'static/skyeditor-agent.js';
 // 默认尺寸交给统一窗口壳（ThemedWindow）管理，与 Packager / 设置窗口同源。
 // 数值取参考图（2560×1440 物理像素、DPR 1.25 → 2048×1152 CSS 视口）实测换算：
 //   窗口外框 1426×878 物理 px → 1141×702 CSS px。
